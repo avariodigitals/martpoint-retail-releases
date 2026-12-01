@@ -4,7 +4,7 @@
   var contact = root.querySelector('[data-auth-contact]'), code = root.querySelector('[data-auth-code]');
   var status = root.querySelector('[data-auth-status]'), error = root.querySelector('[data-auth-error]');
   if (root.dataset.preview === '1') { status.textContent = 'Sign-in is disabled in theme preview.'; root.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); return; }
-  var method = 'phone', busy = false;
+  var method = root.dataset.method === 'email' ? 'email' : 'phone', busy = false;
   function choose(next) {
     if (busy) return; method = next;
     root.querySelectorAll('[data-auth-method]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.authMethod === method)); });
@@ -30,6 +30,7 @@
     finally { busy = false; root.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); }
   }
   root.querySelectorAll('[data-auth-method]').forEach(function (b) { b.addEventListener('click', function () { choose(b.dataset.authMethod); }); });
+  choose(method);
   contact.addEventListener('submit', async function (e) {
     e.preventDefault(); if (!contact.reportValidity()) return;
     var result = await submit(root.dataset.send, fields());

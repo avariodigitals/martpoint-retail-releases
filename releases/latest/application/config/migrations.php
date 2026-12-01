@@ -745,4 +745,11 @@ return [
 	'4.0.9.318v' => '4.0.9.318_item_discount_dates.sql',
 	// Clarify item discounts as percentage off, amount off, or an explicit final sale price; allow clearing a product image without deleting shared media.
 	'4.0.9.319v' => '4.0.9.319_item_final_sale_price_and_image_controls.sql',
+	// Show product photos on mobile and support shared-image selection and galleries from the mobile product editor.
+	'4.0.9.320v' => [
+		'4.0.9.320_mobile_product_media_controls.sql',
+		'4.0.9.320_storefront_customer_verification_preference.sql',
+	],
+	// Add an explicit free delivery mode and improve shared storefront checkout spacing.
+	'4.0.9.321v' => '4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql',
 ];

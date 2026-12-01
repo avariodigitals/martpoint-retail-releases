@@ -118,6 +118,7 @@
   /* Payment/Shipping option rows — hairline borders, tinted active state */
   .mp-payment-options { display:flex; flex-direction:column; gap:8px; }
   .mp-payment-option { display:flex; align-items:center; gap:12px; padding:14px 16px; border:1px solid var(--mp-border); border-radius:var(--mp-radius-sm); cursor:pointer; background:var(--mp-white); transition:border-color .15s, background .15s; }
+  .mp-fulfilment-copy { flex:1; min-width:0; display:block; }
   .mp-payment-option:hover { border-color:var(--mp-primary); }
   .mp-payment-option.active { border-color:var(--mp-primary); background:#EFF6FF; }
   .mp-pay-divider { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--mp-gray); margin:14px 0 4px; display:flex; align-items:center; gap:10px; }
@@ -126,8 +127,16 @@
   .mp-payment-option > div { flex:1; min-width:0; }
   .mp-pay-label { font-size:14px; font-weight:600; color:var(--mp-dark); }
   .mp-pay-desc { font-size:12px; color:var(--mp-gray); margin-top:2px; line-height:1.45; }
+  .mp-fulfilment-copy .mp-pay-label, .mp-fulfilment-copy .mp-pay-desc { display:block; }
   .mp-cart-hint { font-size:12px; color:var(--mp-gray); margin-top:10px; line-height:1.45; }
   .mp-pay-fee { font-size:13.5px; font-weight:700; color:var(--mp-primary); white-space:nowrap; }
+  @media(max-width:560px){
+    .mp-cart-section { padding-left:12px!important; padding-right:12px!important; }
+    .mp-checkout-card { padding:16px!important; margin-bottom:14px!important; }
+    .mp-checkout-card-title { gap:10px; line-height:1.3; margin-bottom:16px; }
+    .mp-payment-option { gap:10px; padding:13px 12px; }
+    .mp-pay-fee { font-size:12px; }
+  }
 
   /* Primary action — consistent radius, no heavy shadow */
   .mp-cart-checkout { width:100%; padding:15px; border-radius:var(--mp-radius-sm); background:var(--mp-button); color:#fff; font-weight:700; border:none; cursor:pointer; font-size:15px; margin-top:16px; transition:background .2s, transform .1s; }
@@ -324,8 +333,8 @@ function renderCart(){
     stepNum++;
     const deliveryMethods=SHIPPING_METHODS.filter(m=>!PICKUP_METHODS.some(p=>p.name===m.name));
     html += '<div class="mp-payment-options" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px;">';
-    html += '<button type="button" class="mp-payment-option" id="fulfil-delivery" onclick="setFulfilment(\'delivery\')" style="text-align:left;cursor:pointer"><span><span class="mp-pay-label">Deliver</span><span class="mp-pay-desc">Choose your address and see the delivery fee</span></span></button>';
-    if(PICKUP_METHODS.length) html += '<button type="button" class="mp-payment-option" id="fulfil-pickup" onclick="setFulfilment(\'pickup\')" style="text-align:left;cursor:pointer"><span><span class="mp-pay-label">Pickup</span><span class="mp-pay-desc">Collect your order from the store</span></span></button>';
+    html += '<button type="button" class="mp-payment-option" id="fulfil-delivery" onclick="setFulfilment(\'delivery\')" style="text-align:left;cursor:pointer"><span class="mp-fulfilment-copy"><span class="mp-pay-label">Deliver</span><span class="mp-pay-desc">Choose your address and see the delivery fee</span></span></button>';
+    if(PICKUP_METHODS.length) html += '<button type="button" class="mp-payment-option" id="fulfil-pickup" onclick="setFulfilment(\'pickup\')" style="text-align:left;cursor:pointer"><span class="mp-fulfilment-copy"><span class="mp-pay-label">Pickup</span><span class="mp-pay-desc">Collect your order from the store</span></span></button>';
     html += '</div><div id="delivery-fields" style="display:none">';
     if(SHIPPING_NOTICE){
       html += '<div class="mp-ship-notice"><i class="fa fa-info-circle"></i><span>' + SHIPPING_NOTICE.replace(/</g,'&lt;') + '</span></div>';
@@ -370,7 +379,7 @@ function renderCart(){
     } else if(deliveryMethods.length > 0){
       html += '<div class="mp-payment-options">';
       deliveryMethods.forEach((m,idx)=>{
-        const feeLabel = (m.quote ? 'Quoted after order' : (m.fee > 0 ? formatMoney(m.fee) : 'Free'));
+        const feeLabel = (m.quote ? 'Confirmed after order' : (m.free || !(parseFloat(m.fee)>0) ? 'Free' : formatMoney(m.fee)));
         const active = idx === 0 ? ' active' : '';
         const checked = idx === 0 ? ' checked' : '';
         html += '<div class="mp-payment-option'+active+'" onclick="selShip(this,\''+m.name.replace(/'/g,"\\'")+'\')">';
@@ -385,7 +394,7 @@ function renderCart(){
     if(PICKUP_METHODS.length){
       html += '<div id="pickup-options" style="display:none"><div class="mp-payment-options">';
       PICKUP_METHODS.forEach((m)=>{
-        const feeLabel=(m.quote?'Quoted after order':(m.fee>0?formatMoney(m.fee):'Free'));
+        const feeLabel=(m.quote?'Confirmed after order':(m.free||!(parseFloat(m.fee)>0)?'Free':formatMoney(m.fee)));
         html += '<div class="mp-payment-option" onclick="selShip(this,\''+m.name.replace(/'/g,"\\'")+'\')"><input type="radio" name="shipmethod" value="'+m.name.replace(/"/g,'&quot;')+'"><div><div class="mp-pay-label">'+m.name.replace(/</g,'&lt;')+'</div>';
         if(m.description) html += '<div class="mp-pay-desc">'+m.description.replace(/</g,'&lt;')+'</div>';
         html += '</div><div class="mp-pay-fee">'+feeLabel+'</div></div>';
@@ -569,7 +578,7 @@ function addUpsellToCart(index){
 function getShipFee(){
   if(selectedShippingMethod && PICKUP_METHODS.some(m=>m.name===selectedShippingMethod)){
     const pickup=PICKUP_METHODS.find(m=>m.name===selectedShippingMethod);
-    return pickup.quote?0:(parseFloat(pickup.fee)||0);
+    return (pickup.quote||pickup.free)?0:(parseFloat(pickup.fee)||0);
   }
   if(cityShipMode){
     const z=CITY_SHIPPING[selectedCityIdx];
@@ -581,7 +590,7 @@ function getShipFee(){
   }
   if(!selectedShippingMethod) return 0;
   const sm=SHIPPING_METHODS.find(m=>m.name===selectedShippingMethod);
-  return sm?(sm.quote?0:(parseFloat(sm.fee)||0)):0;
+  return sm?(sm.quote||sm.free?0:(parseFloat(sm.fee)||0)):0;
 }
 function selectedShipIsQuote(){
   const sm=SHIPPING_METHODS.find(m=>m.name===selectedShippingMethod);

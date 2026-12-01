@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.319",
-    "previous_version": "4.0.9.316",
-    "release_date": "2026-12-01",
+    "version": "4.0.9.321",
+    "previous_version": "4.0.9.319",
+    "release_date": "2026-12-02",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -1841,8 +1841,8 @@
         },
         {
             "path": "application/views/themes/shared/cart.php",
-            "hash": "353c1340f99042ecd9862fdb5a9518abf6b930c9bca5167c911ddc7d4b49e267",
-            "size": 82112
+            "hash": "b80d84303079f0519afa0dfdb86b45209abce5d1461f1bf5f4681a3be005b81e",
+            "size": 82759
         },
         {
             "path": "application/views/themes/shared/blog.php",
@@ -1866,8 +1866,8 @@
         },
         {
             "path": "application/views/themes/shared/verify.php",
-            "hash": "bfce3843c931b8820a25b5fb11b11054ae80a94cc802780b90019391f5d35122",
-            "size": 2930
+            "hash": "7fff59597a9e0aec7b5323e6c6080120af3103b83bafd904d46852d257b83543",
+            "size": 3530
         },
         {
             "path": "application/views/themes/shared/_shared_css.php",
@@ -2921,8 +2921,8 @@
         },
         {
             "path": "application/views/mobile/online_store/settings.php",
-            "hash": "2ab23150c0d075c573821e855da525de2f9a67c60e52e3264d43ae0da3d81ef5",
-            "size": 22423
+            "hash": "e049a04f19cfd232d8d426377485cb01f4daba635ee36e8d4e933f3ac4db1962",
+            "size": 24533
         },
         {
             "path": "application/views/mobile/online_store/qr_codes.php",
@@ -4106,8 +4106,8 @@
         },
         {
             "path": "application/views/online_store/settings.php",
-            "hash": "883f34867d086a2e5976949d2505655fe6f8193c4e076efd2cac907e25a89d0b",
-            "size": 43126
+            "hash": "0a99c46952ded47557a35e7ffd44604b566ec80eff3cdf9c2c468fa5f011b93e",
+            "size": 45323
         },
         {
             "path": "application/views/online_store/qr_codes.php",
@@ -5436,8 +5436,8 @@
         },
         {
             "path": "application/views/mp_sidebar.php",
-            "hash": "48814bb3b5c47b51cf48d36bb51038ca2268f476b2329bfdd225db1a0e0a4474",
-            "size": 128524
+            "hash": "7ed2884e7c1d539985e2cbf0a2ffc733a60746655973e15fd77712e1e654f5d2",
+            "size": 128667
         },
         {
             "path": "application/views/report-stock.php",
@@ -7201,8 +7201,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "06ba3e7e1dd6c24002b356fefa897b0d66ae5cd98c2ad3983917da2817db31cf",
-            "size": 50127
+            "hash": "e3e9104ddbe87214ef3e5e71299e6a23e482280cd7e5cddb3b2151f13877741a",
+            "size": 50549
         },
         {
             "path": "application/config/routes.php",
@@ -8721,8 +8721,8 @@
         },
         {
             "path": "application/controllers/Online_store.php",
-            "hash": "fff22eff1b008a2f52bf66516f8f4cfaf515c3bd834c739f09f20a015c4c66a9",
-            "size": 232288
+            "hash": "23e9a7a5b223a845ea74fd9bc0b437e6a63cee5c575adbe683a2ddbb9c2df09e",
+            "size": 232806
         },
         {
             "path": "application/controllers/Intake_slots.php",
@@ -9071,8 +9071,8 @@
         },
         {
             "path": "application/controllers/Storefront.php",
-            "hash": "a1a23dfac1b92523e8e027f7f7d66926f6d6d7450c44b99b07017d7464f613e8",
-            "size": 225402
+            "hash": "3f2a989f871198481f363e52f01c60b50329bed4de4c04845ac3a6b256b31575",
+            "size": 227151
         },
         {
             "path": "application/controllers/Sh4_import.php",
@@ -9086,8 +9086,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "49a0ef14645003086506d42f9f6be6440e76399a40c5e855e7e206427eeba0dd",
-            "size": 451463
+            "hash": "c70d385e74875137ba52dbae46bdf9b5d9923dd2c559ca92ef5f0ebb64d3e0e0",
+            "size": 452118
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13736,7 +13736,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "24416dcfa81f12690d651e34e830d0ae7009d524dd4b02efe4bb4e550435eb45",
+            "hash": "3127392a0cc763e7de826edad9ac212bc023ebe521c28e48e7da44d6ab454cf6",
             "size": 137993
         },
         {
@@ -14736,8 +14736,8 @@
         },
         {
             "path": "theme/js/html_theme_auth.js",
-            "hash": "d4232b4d202b2c4fe790092ab33904b3e3d5451506e4c1e2f10ffa7fdb52400c",
-            "size": 3132
+            "hash": "951ea7f735f2936941b46ff5fcffd7be4b66c68ca4a6a80b6c82714bf11cd3fb",
+            "size": 3194
         },
         {
             "path": "theme/js/services/services.js",
@@ -20865,7 +20865,10 @@
         "4.0.9.316_invoice_level_debt_reminders.sql",
         "4.0.9.317_meta_storefront_app_id.sql",
         "4.0.9.318_item_discount_dates.sql",
-        "4.0.9.319_item_final_sale_price_and_image_controls.sql"
+        "4.0.9.319_item_final_sale_price_and_image_controls.sql",
+        "4.0.9.320_mobile_product_media_controls.sql",
+        "4.0.9.320_storefront_customer_verification_preference.sql",
+        "4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20874,6 +20877,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "1f99aa5a4c954946d78d71009128acf38eba800f03678482b0cdd2407709dbab42c8708bf8a0c6c795c8727a09591b0d291cbe7eccac7b091baf3e9f16ff5f06",
-    "changelog": "Release 4.0.9.319"
+    "signature": "ff92173d067598bbcccf404f91bca8c0ea7b27af56c35efe68a2e70a108f0989203938f61c000defdf9820c3c2d3c5e99bb18a58d683ca0816ab75f589322c06",
+    "changelog": "Release 4.0.9.321"
 }

@@ -2061,6 +2061,7 @@ class Storefront extends CI_Controller {
 		// server-side so it can't be tampered with.
 		$shippingFee = 0;
 		$deliveryQuotePending = 0;
+		$deliveryMethodFree = false;
 		$cityZones = json_decode($settings->city_shipping_json ?? '', true);
 		// Pickup is exempt from city-zone resolution: when the posted method
 		// is an enabled pickup-type method, no delivery city is required and
@@ -2072,7 +2073,8 @@ class Storefront extends CI_Controller {
 				foreach($smList as $sm){
 					if(($sm['name'] ?? '') === $shippingMethod && !empty($sm['enabled'])){
 						$isPickupMethod = true;
-						$shippingFee = !empty($sm['quote']) ? 0 : (float)($sm['fee'] ?? 0);
+						$deliveryMethodFree = !empty($sm['free']);
+						$shippingFee = (!empty($sm['quote']) || $deliveryMethodFree) ? 0 : (float)($sm['fee'] ?? 0);
 						if(!empty($sm['quote'])) $deliveryQuotePending = 1;
 						break;
 					}
@@ -2142,7 +2144,8 @@ class Storefront extends CI_Controller {
 					if(($sm['name'] ?? '') === $shippingMethod && ($sm['enabled'] ?? 0)){
 						// "Fee on quote" methods carry no charged amount — the
 						// merchant sets the delivery fee when confirming.
-						$shippingFee = !empty($sm['quote']) ? 0 : (float)($sm['fee'] ?? 0);
+						$deliveryMethodFree = !empty($sm['free']);
+						$shippingFee = (!empty($sm['quote']) || $deliveryMethodFree) ? 0 : (float)($sm['fee'] ?? 0);
 						if(!empty($sm['quote'])) $deliveryQuotePending = 1;
 						break;
 					}
@@ -2151,7 +2154,7 @@ class Storefront extends CI_Controller {
 		}
 		// Pharmacy location fees are resolved from the selected outlet, while
 		// ordinary storefronts retain their existing configured method fee.
-		if($isPharmacyOrder && $selectedOutlet && !$isPickupMethod && $shippingMethod !== '' && isset($selectedOutlet->delivery_fee)){
+		if($isPharmacyOrder && $selectedOutlet && !$isPickupMethod && !$deliveryMethodFree && !$deliveryQuotePending && $shippingMethod !== '' && isset($selectedOutlet->delivery_fee)){
 			$shippingFee = (float)$selectedOutlet->delivery_fee;
 		}
 		// Storefront coupon — reuses the existing promotion engine. The code is
@@ -3591,6 +3594,15 @@ class Storefront extends CI_Controller {
 
 	public function verify($storeSlug = ''){
 		$settings = $this->_getSettingsOr404($storeSlug);
+		$verificationMode = $settings->customer_verification_mode ?? 'sms';
+		if(!in_array($verificationMode, ['sms','email','off'], true)) $verificationMode = 'sms';
+		if($verificationMode === 'off'){
+			// Disabling OTP permits guest shopping only. Never create an authenticated
+			// customer session without proving control of the customer's contact.
+			$destination = $this->input->get('return') === 'cart' ? '/cart' : '';
+			redirect(base_url('store/' . rawurlencode($settings->store_slug) . $destination));
+			return;
+		}
 		$storeId = $settings->store_id;
 		$store = get_store_details($storeId);
 		$previewTheme = $this->_previewThemeForVisitor($settings);
@@ -3599,6 +3611,7 @@ class Storefront extends CI_Controller {
 		$prefillPhone = $this->input->get('phone');
 		$data = [
 			'settings' => $settings,
+			'verification_mode' => $verificationMode,
 			'store' => $store,
 			'seo_title' => 'Verify Phone - ' . ($store->store_name ?? 'Store'),
 			'prefill_phone' => $prefillPhone,
@@ -3623,7 +3636,13 @@ class Storefront extends CI_Controller {
 	public function send_otp($storeSlug = ''){
 		$settings = $this->_getSettingsOr404($storeSlug);
 		$storeId = $settings->store_id;
-		$method = trim($this->input->post('method', TRUE) ?: 'phone');
+		$verificationMode = $settings->customer_verification_mode ?? 'sms';
+		if(!in_array($verificationMode, ['sms','email','off'], true)) $verificationMode = 'sms';
+		$method = $verificationMode === 'email' ? 'email' : 'phone';
+		if($verificationMode === 'off'){
+			$this->output->set_content_type('application/json')->set_output(json_encode(['status'=>false,'message'=>'Customer sign-in is unavailable. You can continue shopping as a guest.','csrf_hash'=>$this->security->get_csrf_hash()]));
+			return;
+		}
 		$phone = trim($this->input->post('phone', TRUE) ?: '');
 		$email = trim($this->input->post('email', TRUE) ?: '');
 		$name = trim($this->input->post('name', TRUE) ?: '');
@@ -3673,7 +3692,9 @@ class Storefront extends CI_Controller {
 		if(!empty($sent['ok'])){
 			echo json_encode(['status' => true, 'message' => 'OTP sent', 'csrf_hash' => $this->security->get_csrf_hash()]);
 		} else {
-			$msg = $sent['message'] ?? (($method === 'email') ? 'Could not send email. Please try again or use phone.' : 'Could not send OTP. Please try again or use email.');
+			$msg = ($method === 'email')
+				? 'Email verification is currently unavailable. Please try again later or contact the store.'
+				: 'SMS verification is currently unavailable. You can continue shopping as a guest or contact the store.';
 			echo json_encode(['status' => false, 'message' => $msg, 'csrf_hash' => $this->security->get_csrf_hash()]);
 		}
 	}
@@ -3681,7 +3702,13 @@ class Storefront extends CI_Controller {
 	public function verify_otp($storeSlug = ''){
 		$settings = $this->_getSettingsOr404($storeSlug);
 		$storeId = $settings->store_id;
-		$method = trim($this->input->post('method', TRUE) ?: 'phone');
+		$verificationMode = $settings->customer_verification_mode ?? 'sms';
+		if(!in_array($verificationMode, ['sms','email','off'], true)) $verificationMode = 'sms';
+		$method = $verificationMode === 'email' ? 'email' : 'phone';
+		if($verificationMode === 'off'){
+			$this->output->set_content_type('application/json')->set_output(json_encode(['status'=>false,'message'=>'Customer sign-in is unavailable. You can continue shopping as a guest.','csrf_hash'=>$this->security->get_csrf_hash()]));
+			return;
+		}
 		$phone = preg_replace('/[^0-9]/', '', trim($this->input->post('phone', TRUE) ?: ''));
 		$email = trim($this->input->post('email', TRUE) ?: '');
 		$otp = trim($this->input->post('otp', TRUE) ?: '');

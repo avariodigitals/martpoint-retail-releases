@@ -18,7 +18,7 @@
 .os-settings-summary-copy small{font-size:12px!important;font-weight:400!important;color:var(--mp-muted)!important;line-height:1.45!important}
 .os-settings-panel{padding:0 18px 18px!important}
 .os-settings-panel>.os-section-title:first-child{margin-top:4px!important}
-@media(max-width:700px){.os-form-grid,.os-check-list{grid-template-columns:1fr!important}.os-settings-group>summary{padding:14px!important}.os-settings-panel{padding:0 14px 14px!important}.os-ship-row{align-items:stretch!important}}
+@media(max-width:700px){.os-form-grid,.os-check-list{grid-template-columns:1fr!important}.os-settings-group>summary{padding:14px!important}.os-settings-panel{padding:0 14px 14px!important}.os-ship-row{align-items:stretch!important}.os-ship-name,.os-ship-fee,.os-ship-desc{flex:1 1 100%!important;min-width:0!important}.os-ship-mode-group{flex:1 1 100%!important;display:flex!important;gap:10px!important;flex-wrap:wrap!important}.os-ship-mode-group .os-ship-en{flex:1 1 auto!important;padding:8px 10px!important;border:1px solid var(--mp-border)!important;border-radius:8px!important}}
 .os-check-list{display:grid!important;grid-template-columns:1fr 1fr!important;gap:12px 24px!important}
 .os-check-list label{display:inline-flex!important;align-items:center!important;gap:10px!important;font-size:13px!important;font-weight:600!important;color:var(--mp-ink)!important;cursor:pointer!important;margin:0!important;padding:10px 14px!important;border:1px solid var(--mp-border)!important;border-radius:10px!important;background:var(--mp-surface)!important}
 .os-check-list input[type=checkbox]{width:18px!important;height:18px!important;cursor:pointer!important}
@@ -108,6 +108,15 @@
         <label><input type="checkbox" id="allow_pay_on_delivery" name="allow_pay_on_delivery" <?= ($settings->allow_pay_on_delivery ?? 1) ? 'checked' : ''; ?>> Allow Pay on Delivery</label>
       </div>
 
+      <div class="os-section-title"><i class="fa fa-lock"></i> Customer sign-in verification</div>
+      <p class="mp-form-hint" style="margin-bottom:10px;">Choose how customers verify access to their account. If you turn verification off, customers can still browse and order as guests; account sign-in and saved wishlists remain unavailable until verification is enabled.</p>
+      <div class="os-check-list">
+        <?php $verifyMode = $settings->customer_verification_mode ?? 'sms'; ?>
+        <label><input type="radio" name="customer_verification_mode" value="sms" <?= $verifyMode === 'sms' ? 'checked' : ''; ?>> SMS code</label>
+        <label><input type="radio" name="customer_verification_mode" value="email" <?= $verifyMode === 'email' ? 'checked' : ''; ?>> Email code</label>
+        <label><input type="radio" name="customer_verification_mode" value="off" <?= $verifyMode === 'off' ? 'checked' : ''; ?>> Turn off verification (guest checkout only)</label>
+      </div>
+
       <div class="os-section-title"><i class="fa fa-user"></i> Customer pricing sign-in popup</div>
       <?php if ($this->db->field_exists('customer_pricing_notice_enabled', 'db_storefront_settings')): ?>
         <div class="os-check-list">
@@ -176,7 +185,7 @@
         <div class="os-settings-panel">
       <div class="os-section-title"><i class="fa fa-truck"></i> Shipping</div>
       <div class="mp-form-group" style="margin-bottom:14px;"><label for="shipping_notice">Shipping Notice</label><textarea class="mp-form-control" id="shipping_notice" name="shipping_notice" rows="3" placeholder="e.g. We deliver within Lagos only. Orders placed after 4pm ship next day."><?= htmlspecialchars($settings->shipping_notice ?? ''); ?></textarea><div class="mp-form-hint">Shown to customers at checkout above the shipping options.</div></div>
-      <div class="mp-form-group"><label>Shipping Methods</label><div class="mp-form-hint" style="margin-bottom:10px;">Add store-wide options such as pickup or delivery by quote. Destination zones below set location-based delivery rates and take priority for delivery.</div>
+      <div class="mp-form-group"><label>Shipping Methods</label><div class="mp-form-hint" style="margin-bottom:10px;">Choose a fixed fee, mark an option Free, or confirm its fee with the customer after the order. Destination zones below set location-based delivery rates and take priority for delivery.</div>
         <div id="shipping-methods-container">
           <?php
             $savedMethods = json_decode($settings->shipping_methods_json ?? '', true);
@@ -190,7 +199,10 @@
             <input type="text" class="os-ship-name sm-name" name="sm_name[]" value="<?= htmlspecialchars($m['name'] ?? ''); ?>" placeholder="Method name (e.g. Home Delivery)">
             <input type="number" step="0.01" min="0" class="os-ship-fee sm-fee" name="sm_fee[]" value="<?= htmlspecialchars($m['fee'] ?? ''); ?>" placeholder="Fee 0.00">
             <input type="text" class="os-ship-desc sm-desc" name="sm_desc[]" value="<?= htmlspecialchars($m['description'] ?? ''); ?>" placeholder="Description (optional)">
-            <label class="os-ship-en"><input type="checkbox" class="sm-quote" name="sm_quote[<?= $idx; ?>]" value="1" <?= !empty($m['quote']) ? 'checked' : ''; ?>> Fee on quote</label>
+            <div class="os-ship-mode-group">
+              <label class="os-ship-en"><input type="checkbox" class="sm-free" name="sm_free[<?= $idx; ?>]" value="1" <?= !empty($m['free']) ? 'checked' : ''; ?>> Free</label>
+              <label class="os-ship-en"><input type="checkbox" class="sm-quote" name="sm_quote[<?= $idx; ?>]" value="1" <?= !empty($m['quote']) ? 'checked' : ''; ?>> Fee confirmed after order</label>
+            </div>
             <label class="os-ship-en"><input type="checkbox" class="sm-enabled" name="sm_enabled[<?= $idx; ?>]" value="1" <?= ($m['enabled'] ?? 1) ? 'checked' : ''; ?>> Enabled</label>
             <button type="button" class="os-ship-rm sm-remove" onclick="removeShippingMethod(this)"><i class="fa fa-trash"></i></button>
           </div>
@@ -374,7 +386,8 @@ function addShippingMethod(){
     + '<input type="text" class="os-ship-name sm-name" name="sm_name[]" value="" placeholder="Method name (e.g. Home Delivery)">'
     + '<input type="number" step="0.01" min="0" class="os-ship-fee sm-fee" name="sm_fee[]" value="" placeholder="Fee 0.00">'
     + '<input type="text" class="os-ship-desc sm-desc" name="sm_desc[]" value="" placeholder="Description (optional)">'
-    + '<label class="os-ship-en"><input type="checkbox" class="sm-quote" name="sm_quote[' + i + ']" value="1"> Fee on quote</label>'
+    + '<div class="os-ship-mode-group"><label class="os-ship-en"><input type="checkbox" class="sm-free" name="sm_free[' + i + ']" value="1"> Free</label>'
+    + '<label class="os-ship-en"><input type="checkbox" class="sm-quote" name="sm_quote[' + i + ']" value="1"> Fee confirmed after order</label></div>'
     + '<label class="os-ship-en"><input type="checkbox" class="sm-enabled" name="sm_enabled[' + i + ']" value="1" checked> Enabled</label>'
     + '<button type="button" class="os-ship-rm sm-remove" onclick="removeShippingMethod(this)"><i class="fa fa-trash"></i></button>';
   container.appendChild(row);
@@ -384,6 +397,13 @@ function removeShippingMethod(btn){
   if(container.children.length <= 1){ return; }
   btn.closest('.shipping-method-row').remove();
 }
+document.getElementById('shipping-methods-container')?.addEventListener('change', function(event){
+  var target = event.target;
+  if(!target.matches('.sm-free, .sm-quote') || !target.checked) return;
+  var row = target.closest('.shipping-method-row');
+  var other = row && row.querySelector(target.classList.contains('sm-free') ? '.sm-quote' : '.sm-free');
+  if(other) other.checked = false;
+});
 function addCityZone(){
   var container = document.getElementById('city-zones-container');
   var node=document.getElementById('mp-zone-row-template').content.firstElementChild.cloneNode(true);

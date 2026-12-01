@@ -3977,6 +3977,8 @@ class Mobile extends MY_Controller {
 			$data['price'] = $data['purchase_price'] = $data['sales_price'] = '0';
 		}
 		$data['alert_qty'] = $data['seller_points'] = $data['custom_barcode'] = $data['description'] = '';
+		$data['item_image'] = '';
+		$data['gallery_images'] = [];
 		$data['discount_type'] = 'Percentage';
 		$data['tax_type'] = 'Exclusive';
 		$data['item_group'] = 'Single';
@@ -4015,6 +4017,11 @@ class Mobile extends MY_Controller {
 			$data['seller_points'] = $item->seller_points;
 			$data['custom_barcode'] = $item->custom_barcode ?? '';
 			$data['description'] = $item->description ?? '';
+			$data['item_image'] = $item->item_image ?? '';
+			if($this->db->table_exists('db_item_images')){
+				$data['gallery_images'] = $this->db->where('store_id', $store_id)->where('item_id', $id)
+					->order_by('sort_order', 'ASC')->order_by('id', 'ASC')->get('db_item_images')->result();
+			}
 			$data['discount_type'] = $item->discount_type;
 			$data['tax_type'] = $item->tax_type;
 			$data['item_group'] = $item->item_group;
@@ -4085,10 +4092,10 @@ class Mobile extends MY_Controller {
 
 		// Pre-validate image before items_model::save_record tries an exit-on-fail upload
 		if(!empty($_FILES['item_image']['name'])){
-			$allowed = ['image/jpeg','image/png','image/gif','image/webp'];
+			$allowed = ['image/jpeg','image/png','image/gif','image/webp','image/avif'];
 			$ext = strtolower(pathinfo($_FILES['item_image']['name'], PATHINFO_EXTENSION));
-			if(!in_array($_FILES['item_image']['type'], $allowed) || !in_array($ext, ['jpg','jpeg','png','gif','webp'])){
-				echo json_encode(['status' => 'error', 'message' => 'Invalid image type. Only jpg, png, gif, webp allowed.']);
+			if(!in_array($_FILES['item_image']['type'], $allowed) || !in_array($ext, ['jpg','jpeg','png','gif','webp','avif'])){
+				echo json_encode(['status' => 'error', 'message' => 'Invalid image type. Only jpg, png, gif, webp or avif allowed.']);
 				return;
 			}
 			if($_FILES['item_image']['size'] > (1024 * 1024)){
@@ -4910,6 +4917,11 @@ class Mobile extends MY_Controller {
 		$data['item'] = $item;
 		$data['category'] = $this->db->where('id', $item->category_id)->where('store_id', $store_id)->get('db_category')->row();
 		$data['brand'] = $this->db->where('id', $item->brand_id)->where('store_id', $store_id)->get('db_brands')->row();
+		$data['gallery_images'] = [];
+		if($this->db->table_exists('db_item_images')){
+			$data['gallery_images'] = $this->db->where('store_id', $store_id)->where('item_id', (int)$id)
+				->order_by('sort_order', 'ASC')->order_by('id', 'ASC')->get('db_item_images')->result();
+		}
 
 		// Child variants for this product
 		$data['child_items'] = [];

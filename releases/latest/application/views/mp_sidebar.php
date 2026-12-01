@@ -55,6 +55,7 @@ $is_printing = function_exists('mp_is_print_shop') && mp_is_print_shop();
 // never see links to screens that do not apply to them.
 $is_building_workspace = ($industry === 'building_materials')
   || in_array((string)($garden_sidebar_profile['theme_key'] ?? ''), ['framework_atelier', 'vector_systems'], true);
+$is_lumiere_workspace = in_array((string)($garden_sidebar_profile['theme_key'] ?? ''), ['lumiere', 'skinora'], true);
 // RestaurantOS workspace: the restaurant/food presets get their own rail,
 // built from mp_restaurant_nav_items() so every link carries the permission
 // its destination controller checks. Shared business groups below still
@@ -843,7 +844,7 @@ $mp_icons = [
           <a href="<?= base_url('online_store/testimonials'); ?>" class="mp-nav-item online_store-testimonials-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Testimonials</a>
           <a href="<?= base_url('online_store/instagram'); ?>" class="mp-nav-item online_store-instagram-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Instagram</a>
           <a href="<?= base_url('online_store/journal'); ?>" class="mp-nav-item online_store-journal-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= $is_building_workspace ? 'Applications, projects &amp; insights' : 'Journal articles'; ?></a>
-          <?php if($is_building_workspace): ?><a href="<?= base_url('online_store/theme_content'); ?>" class="mp-nav-item online_store-theme_content-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Theme content</a><?php endif; ?>
+          <?php if($is_building_workspace || $is_lumiere_workspace): ?><a href="<?= base_url('online_store/theme_content'); ?>" class="mp-nav-item online_store-theme_content-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Theme content</a><?php endif; ?>
           <a href="<?= base_url('online_store/content_settings'); ?>" class="mp-nav-item online_store-content_settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Store pages &amp; product features</a>
           <a href="<?= base_url('online_store/how_to_order'); ?>" class="mp-nav-item online_store-how_to_order-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> How to order</a>
           <a href="<?= base_url('online_store/faqs'); ?>" class="mp-nav-item online_store-faqs-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> FAQs</a>

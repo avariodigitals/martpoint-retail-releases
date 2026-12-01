@@ -325,6 +325,7 @@ class Online_store extends MY_Controller {
 				'allow_paystack' => $this->input->post('allow_paystack') ? 1 : 0,
 				'allow_whatsapp' => $this->input->post('allow_whatsapp') ? 1 : 0,
 				'allow_pay_on_delivery' => $this->input->post('allow_pay_on_delivery') ? 1 : 0,
+				'customer_verification_mode' => in_array($this->input->post('customer_verification_mode', TRUE), ['sms','email','off'], true) ? $this->input->post('customer_verification_mode', TRUE) : 'sms',
 				'shipping_notice' => trim($this->input->post('shipping_notice')),
 				'shipping_methods_json' => $this->_build_shipping_methods_json(),
 				'city_shipping_enabled' => $this->input->post('city_shipping_enabled') ? 1 : 0,
@@ -365,6 +366,7 @@ class Online_store extends MY_Controller {
 				$data['customer_pricing_notice_text'] = mb_substr(trim((string)$this->input->post('customer_pricing_notice_text', TRUE)) ?: 'Sign in to My Account to check whether the store has assigned your account to a customer pricing group.', 0, 500);
 				$data['customer_pricing_notice_link_text'] = mb_substr(trim((string)$this->input->post('customer_pricing_notice_link_text', TRUE)) ?: 'Sign in to My Account', 0, 80);
 			}
+			if(!$this->db->field_exists('customer_verification_mode', 'db_storefront_settings')) unset($data['customer_verification_mode']);
 			// Multi-currency checkout is an independent, explicit store opt-in.
 			// Rates use the single convention: 1 foreign unit = X base units.
 			if($this->db->field_exists('storefront_tax_enabled','db_storefront_settings')){
@@ -419,6 +421,7 @@ class Online_store extends MY_Controller {
 		$descs = $this->input->post('sm_desc');
 		$enabled = $this->input->post('sm_enabled');
 		$quote = $this->input->post('sm_quote');
+		$free = $this->input->post('sm_free');
 		$rowids = $this->input->post('sm_rowid');
 		if(!is_array($names)) return json_encode([]);
 		$methods = [];
@@ -426,12 +429,15 @@ class Online_store extends MY_Controller {
 			$name = trim($name);
 			if($name === '') continue;
 			$rowKey = (is_array($rowids) && isset($rowids[$i])) ? $rowids[$i] : $i;
+			$isQuote = is_array($quote) && isset($quote[$rowKey]);
+			$isFree = !$isQuote && is_array($free) && isset($free[$rowKey]);
 			$methods[] = [
 				'name' => $name,
-				'fee' => (float)($fees[$i] ?? 0),
+				'fee' => ($isQuote || $isFree) ? 0 : (float)($fees[$i] ?? 0),
 				'description' => trim($descs[$i] ?? ''),
 				'enabled' => (is_array($enabled) && isset($enabled[$rowKey])) ? 1 : 0,
-				'quote' => (is_array($quote) && isset($quote[$rowKey])) ? 1 : 0
+				'quote' => $isQuote ? 1 : 0,
+				'free' => $isFree ? 1 : 0
 			];
 		}
 		return json_encode($methods);

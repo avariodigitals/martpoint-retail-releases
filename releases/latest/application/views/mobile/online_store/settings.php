@@ -42,6 +42,10 @@
     .check input { width: 20px; height: 20px; }
     .sm-card { background: #F8FAFC; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
     .sm-grid { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; }
+    .sm-fee-modes { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-top:10px; }
+    .sm-fee-modes .check { margin:0; min-height:40px; }
+    .sm-fee-modes input { flex:0 0 auto; }
+    @media (max-width:380px) { .sm-grid { grid-template-columns:1fr; } .sm-fee-modes { align-items:flex-start; flex-direction:column; gap:4px; } }
     .btn { display: block; width: 100%; padding: 14px; border-radius: 12px; border: none; font-weight: 600; font-size: 15px; cursor: pointer; }
     .btn-primary { background: var(--mp-primary); color: #fff; }
     .btn-ghost { background: #F1F5F9; color: var(--mp-ink); border: 1px solid var(--mp-border); }
@@ -149,6 +153,19 @@
         </div>
 
         <div class="card">
+          <div class="card-title">Customer sign-in verification</div>
+          <div class="form-group">
+            <p class="hint" style="margin-bottom:12px;">Choose how customers verify account access. When turned off, customers can still browse and order as guests; account sign-in and saved wishlists stay unavailable until verification is enabled.</p>
+            <?php $verifyMode = $settings->customer_verification_mode ?? 'sms'; ?>
+            <div class="choice-group" role="radiogroup" aria-label="Customer sign-in verification">
+              <label class="choice"><input type="radio" name="customer_verification_mode" value="sms" <?= $verifyMode === 'sms' ? 'checked' : ''; ?>>SMS code</label>
+              <label class="choice"><input type="radio" name="customer_verification_mode" value="email" <?= $verifyMode === 'email' ? 'checked' : ''; ?>>Email code</label>
+              <label class="choice"><input type="radio" name="customer_verification_mode" value="off" <?= $verifyMode === 'off' ? 'checked' : ''; ?>>Off — guest checkout only</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
           <div class="card-title">Shipping</div>
           <div class="form-group">
             <label class="form-label">Shipping Notice</label>
@@ -166,11 +183,12 @@
                 <input type="hidden" name="sm_rowid[]" value="<?= $idx; ?>">
                 <input type="text" name="sm_name[]" class="form-control" value="<?= htmlspecialchars($m['name'] ?? ''); ?>" placeholder="Method name" style="margin-bottom:10px;">
                 <div class="sm-grid">
-                  <input type="number" step="0.01" min="0" name="sm_fee[]" class="form-control" value="<?= htmlspecialchars($m['fee'] ?? ''); ?>" placeholder="Fee">
+                  <input type="number" step="0.01" min="0" name="sm_fee[]" class="form-control sm-fee" value="<?= htmlspecialchars($m['fee'] ?? ''); ?>" placeholder="Fee">
                   <input type="text" name="sm_desc[]" class="form-control" value="<?= htmlspecialchars($m['description'] ?? ''); ?>" placeholder="Description">
                 </div>
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;gap:8px;flex-wrap:wrap;">
-                  <label class="check" style="margin:0;"><input type="checkbox" name="sm_quote[<?= $idx; ?>]" value="1" <?= !empty($m['quote']) ? 'checked' : ''; ?>> Fee on quote</label>
+                <div class="sm-fee-modes">
+                  <label class="check"><input type="checkbox" class="sm-free" name="sm_free[<?= $idx; ?>]" value="1" <?= !empty($m['free']) ? 'checked' : ''; ?>> Free delivery/pickup</label>
+                  <label class="check"><input type="checkbox" class="sm-quote" name="sm_quote[<?= $idx; ?>]" value="1" <?= !empty($m['quote']) ? 'checked' : ''; ?>> Fee confirmed after order</label>
                   <label class="check" style="margin:0;"><input type="checkbox" name="sm_enabled[<?= $idx; ?>]" value="1" <?= ($m['enabled'] ?? 1) ? 'checked' : ''; ?>> Enabled</label>
                   <button type="button" class="btn btn-danger" onclick="removeShippingMethod(this)" style="width:auto;padding:8px 12px;font-size:12px;"><i class="fa fa-trash"></i> Remove</button>
                 </div>
@@ -283,9 +301,10 @@
       d.className = 'sm-card';
       d.innerHTML = '<input type="hidden" name="sm_rowid[]" value="' + i + '">'
         + '<input type="text" name="sm_name[]" class="form-control" placeholder="Method name" style="margin-bottom:10px;">'
-        + '<div class="sm-grid"><input type="number" step="0.01" min="0" name="sm_fee[]" class="form-control" placeholder="Fee"><input type="text" name="sm_desc[]" class="form-control" placeholder="Description"></div>'
-        + '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">'
-        + '<label class="check" style="margin:0;"><input type="checkbox" name="sm_quote[' + i + ']" value="1"> Fee on quote</label>'
+        + '<div class="sm-grid"><input type="number" step="0.01" min="0" name="sm_fee[]" class="form-control sm-fee" placeholder="Fee"><input type="text" name="sm_desc[]" class="form-control" placeholder="Description"></div>'
+        + '<div class="sm-fee-modes">'
+        + '<label class="check"><input type="checkbox" class="sm-free" name="sm_free[' + i + ']" value="1"> Free delivery/pickup</label>'
+        + '<label class="check"><input type="checkbox" class="sm-quote" name="sm_quote[' + i + ']" value="1"> Fee confirmed after order</label>'
         + '<label class="check" style="margin:0;"><input type="checkbox" name="sm_enabled[' + i + ']" value="1" checked> Enabled</label>'
         + '<button type="button" class="btn btn-danger" onclick="removeShippingMethod(this)" style="width:auto;padding:8px 12px;font-size:12px;"><i class="fa fa-trash"></i> Remove</button></div>';
       c.appendChild(d);
@@ -295,6 +314,13 @@
       if(c.children.length <= 1) return;
       btn.closest('.sm-card').remove();
     }
+    document.getElementById('shipping-methods-container')?.addEventListener('change', function(event){
+      const target=event.target;
+      if(!target.matches('.sm-free, .sm-quote') || !target.checked) return;
+      const row=target.closest('.sm-card');
+      const other=row && row.querySelector(target.classList.contains('sm-free')?'.sm-quote':'.sm-free');
+      if(other) other.checked=false;
+    });
     function addCityZone(){
       const c = document.getElementById('city-zones-container');
       const node=document.getElementById('mp-zone-row-template').content.firstElementChild.cloneNode(true);
