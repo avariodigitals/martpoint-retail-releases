@@ -4,6 +4,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class Paystack_model extends CI_Model {
 
 	var $table = 'db_paystack_settings';
+	const PLATFORM_FEE_PERCENT = 2.0;
+	const PLATFORM_FEE_FIXED = 0.0;
+	const PLATFORM_FEE_CAP = 3000.0;
 	protected $fleet_credentials_cleared = false;
 	protected $fleet_settings_loaded = false;
 	protected $fleet_settings_cache = null;
@@ -291,17 +294,11 @@ class Paystack_model extends CI_Model {
 	{
 		$account = $this->get_payout_account($store_id);
 		$settings = $this->get_settings($store_id);
-		$fee_percent = max(0, (float)($settings->platform_fee_percent ?? 0));
-		$fee_fixed = max(0, (float)($settings->platform_fee_fixed ?? 0));
-		// Older installs may not have the composite fee columns yet. Preserve
-		// their existing percentage/flat configuration until the migration runs.
-		if(!isset($settings->platform_fee_percent) && !isset($settings->platform_fee_fixed)){
-			$legacy_type = strtolower((string)($settings->platform_fee_type ?? 'none'));
-			$legacy_value = max(0, (float)($settings->platform_fee_value ?? 0));
-			$fee_percent = $legacy_type === 'percentage' ? $legacy_value : 0;
-			$fee_fixed = $legacy_type === 'flat' ? $legacy_value : 0;
-		}
-		$platform_fee = round(($amount * $fee_percent / 100) + $fee_fixed, 2);
+		// MartPoint's fleet charge is fixed by policy: 2%, with no fixed fee,
+		// capped at ₦3,000. Paystack's customer processing-fee preference is
+		// configured separately in Paystack Dashboard.
+		$amount = max(0, (float)$amount);
+		$platform_fee = min(self::PLATFORM_FEE_CAP, round($amount * self::PLATFORM_FEE_PERCENT / 100, 2));
 		if($platform_fee > $amount){
 			return array('status'=>false, 'message'=>'The configured platform fee cannot exceed the payment amount');
 		}
@@ -323,6 +320,7 @@ class Paystack_model extends CI_Model {
 		return $this->db->where('provider', 'paystack')->where('store_id', (int)$store_id)
 			->get('db_payment_subaccounts')->row();
 	}
+
 
 	/** Refresh the locally displayed verification state from Paystack's current record. */
 	public function refresh_payout_account_status($store_id = null)
@@ -355,15 +353,9 @@ class Paystack_model extends CI_Model {
 			->order_by('id', 'DESC')->limit(1)->get('db_payment_subaccount_acceptances')->row();
 		$settings = $this->get_settings($store_id);
 		if(!$acceptance || !$settings || empty($settings->public_key)){ return false; }
-		$percent = max(0, (float)($settings->platform_fee_percent ?? 0));
-		$fixed = max(0, (float)($settings->platform_fee_fixed ?? 0));
-		if(!isset($settings->platform_fee_percent) && !isset($settings->platform_fee_fixed)){
-			$type = strtolower((string)($settings->platform_fee_type ?? 'none'));
-			$value = max(0, (float)($settings->platform_fee_value ?? 0));
-			$percent = $type === 'percentage' ? $value : 0;
-			$fixed = $type === 'flat' ? $value : 0;
-		}
-		return $acceptance->terms_version === 'martpoint-pay-fees-2026-11-v1'
+		$percent = self::PLATFORM_FEE_PERCENT;
+		$fixed = self::PLATFORM_FEE_FIXED;
+		return $acceptance->terms_version === 'martpoint-pay-fees-2026-11-v2'
 			&& abs((float)$acceptance->platform_fee_percent - $percent) < 0.00005
 			&& abs((float)$acceptance->platform_fee_fixed - $fixed) < 0.005
 			&& $acceptance->fee_bearer === (($settings->fee_bearer ?? 'platform') === 'merchant' ? 'merchant' : 'platform');
@@ -406,10 +398,7 @@ class Paystack_model extends CI_Model {
 		$business_name = trim((string)($data['business_name'] ?? ($store->store_name ?? 'MartPoint Merchant')));
 		$existing = $this->get_payout_account($store_id);
 		$gateway_settings = $this->get_settings($store_id);
-		$percentage_charge = isset($gateway_settings->platform_fee_percent)
-			? max(0, (float)$gateway_settings->platform_fee_percent)
-			: (strtolower((string)($gateway_settings->platform_fee_type ?? 'none')) === 'percentage'
-				? max(0, (float)($gateway_settings->platform_fee_value ?? 0)) : 0);
+		$percentage_charge = self::PLATFORM_FEE_PERCENT;
 		$payload = array(
 			'business_name' => $business_name,
 			'description' => 'MartPoint merchant payout account',
@@ -477,21 +466,15 @@ class Paystack_model extends CI_Model {
 		if(!$this->db->table_exists('db_payment_subaccount_acceptances')){ return false; }
 		$settings = $this->get_settings($store_id);
 		if(!$settings){ return false; }
-		$percent = max(0, (float)($settings->platform_fee_percent ?? 0));
-		$fixed = max(0, (float)($settings->platform_fee_fixed ?? 0));
-		if(!isset($settings->platform_fee_percent) && !isset($settings->platform_fee_fixed)){
-			$type = strtolower((string)($settings->platform_fee_type ?? 'none'));
-			$value = max(0, (float)($settings->platform_fee_value ?? 0));
-			$percent = $type === 'percentage' ? $value : 0;
-			$fixed = $type === 'flat' ? $value : 0;
-		}
+		$percent = self::PLATFORM_FEE_PERCENT;
+		$fixed = self::PLATFORM_FEE_FIXED;
 		$fee_bearer = ($settings->fee_bearer ?? 'platform') === 'merchant' ? 'merchant' : 'platform';
 		$example_amount = 10000.00;
-		$example_platform_fee = round($example_amount * $percent / 100 + $fixed, 2);
-		$terms = 'MartPoint Pay platform charge is '.number_format($percent, 2, '.', '').'% plus NGN '.number_format($fixed, 2, '.', '').' per successful online payment, deducted from the fleet settlement. On NGN 10,000, this platform charge is NGN '.number_format($example_platform_fee, 2, '.', '').'. Payment processing fees are borne by '.($fee_bearer === 'merchant' ? 'the fleet' : 'MartPoint').'. No separate payment surcharge is added to the customer checkout.';
+		$example_platform_fee = min(self::PLATFORM_FEE_CAP, round($example_amount * $percent / 100, 2));
+		$terms = 'MartPoint Pay platform charge is 2% of the payment, capped at NGN 3,000, with no fixed fee. It is deducted from the fleet settlement. On NGN 10,000, this platform charge is NGN '.number_format($example_platform_fee, 2, '.', '').'. Paystack processing fees are controlled by the separate Paystack Dashboard customer-fee setting; the customer-fee setting must be confirmed there.';
 		return $this->db->insert('db_payment_subaccount_acceptances', array(
 			'provider'=>'paystack', 'store_id'=>(int)$store_id,
-			'terms_version'=>'martpoint-pay-fees-2026-11-v1',
+			'terms_version'=>'martpoint-pay-fees-2026-11-v2',
 			'platform_fee_percent'=>$percent, 'platform_fee_fixed'=>$fixed,
 			'fee_bearer'=>$fee_bearer, 'example_amount'=>$example_amount,
 			'example_platform_fee'=>$example_platform_fee,
@@ -506,10 +489,18 @@ class Paystack_model extends CI_Model {
 		$result = $this->api_request('GET', '/transaction/verify/' . rawurlencode($reference), null, $store_id);
 		if($result['status'] && !empty($result['data'])) {
 			$data = $result['data'];
+			$amount = ((float)($data['amount'] ?? 0)) / 100;
+			$requestedAmount = isset($data['requested_amount']) && is_numeric($data['requested_amount'])
+				? ((float)$data['requested_amount']) / 100
+				: $amount;
 			return array(
 				'status' => true,
 				'reference' => $data['reference'] ?? $reference,
-				'amount' => ((float)($data['amount'] ?? 0)) / 100,
+				'amount' => $amount,
+				// The amount requested from MartPoint may differ from the total
+				// customer debit when Paystack adds its dashboard fee.
+				'requested_amount' => $requestedAmount,
+				'fees' => ((float)($data['fees'] ?? 0)) / 100,
 				'currency' => $data['currency'] ?? 'NGN',
 				'channel' => $data['channel'] ?? '',
 				'paid_at' => $data['paid_at'] ?? null,

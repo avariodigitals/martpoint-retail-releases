@@ -35,6 +35,7 @@ $lmHeroButtonUrl = lm_banner_link($lmHeroBanner->button_url ?? '', $lmSlug, $lmH
 $lmPromoBanners = $promo_banners ?? [];
 $lmPromoIndex = 0;
 ?>
+<?php if (!empty($lmHeroImage)): ?><link rel="preload" as="image" href="<?= lm_escape($lmHeroImage); ?>" fetchpriority="high"><?php endif; ?>
 <main id="home" class="lm-home">
 <?php foreach ($lmSections as $lmKey => $lmSection):
   $lmType = preg_replace('/_\d+$/', '', $lmKey);
@@ -103,7 +104,7 @@ $lmPromoIndex = 0;
     $lmPromoUrl = lm_banner_link($lmPromo->button_url ?? '', $lmSlug, $lmHome . '/products'); ?>
     <section class="lm-promo-banner"><div class="wrap"><div class="lm-promo-copy"><div class="eyebrow"><?= lm_escape(lm_section_copy($lmSection, 'THE LUMIÈRE EDIT', 'eyebrow')); ?></div><h2><?= lm_escape($lmPromoTitle); ?></h2><p><?= lm_escape($lmPromoSubtitle); ?></p><a class="btn" href="<?= lm_escape($lmPromoUrl); ?>"><?= lm_escape($lmPromoButton); ?> ↗</a></div><?php if ($lmPromoImage): ?><img src="<?= lm_escape($lmPromoImage); ?>" alt="<?= lm_escape($lmPromoTitle); ?>" loading="lazy"><?php endif; ?></div></section>
   <?php break;
-  case 'store_info': lm_editorial_section($lmSection, $lmHome); break;
+  case 'store_info': lm_editorial_section($lmSection, $lmHome, $settings); break;
   case 'testimonials': if (empty($testimonials)) break; ?>
     <section id="reviews" class="section"><div class="wrap"><div class="heading"><div><div class="eyebrow">THE LUMIÈRE EXPERIENCE</div><h2><?= lm_escape(lm_section_copy($lmSection, 'Your skin, your story.')); ?></h2><p><?= lm_escape(lm_section_copy($lmSection, 'Kind words from our customers.', 'subtitle')); ?></p></div></div><div class="testimonials"><?php foreach (array_slice($testimonials, 0, 3) as $lmReview): ?><div class="quote"><div class="stars">✧ ✧ ✧ ✧ ✧</div><p>“<?= lm_escape($lmReview->testimonial_text ?? $lmReview->message ?? ''); ?>”</p><b><?= lm_escape($lmReview->customer_name ?? $lmReview->author ?? 'Customer'); ?></b></div><?php endforeach; ?></div></div></section>
   <?php break;

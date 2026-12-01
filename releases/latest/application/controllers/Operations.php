@@ -1887,7 +1887,9 @@ class Operations extends MY_Controller {
         $no = 1;
         foreach($items as $item){
             $effectivePrice = $item->sales_price;
-            if($item->discount_type == 'Fixed' && $item->discount > 0){
+            if(strtolower((string)$item->discount_type) === 'finalprice' && $item->discount > 0){
+                $effectivePrice = min((float)$item->sales_price, (float)$item->discount);
+            } elseif($item->discount_type == 'Fixed' && $item->discount > 0){
                 $effectivePrice = max(0, $item->sales_price - $item->discount);
             } elseif($item->discount_type == 'Percentage' && $item->discount > 0){
                 $effectivePrice = max(0, $item->sales_price - ($item->sales_price * $item->discount / 100));

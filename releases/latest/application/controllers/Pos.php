@@ -166,6 +166,10 @@ class Pos extends MY_Controller {
 				return isset($itemFields[$name]) ? 'a.'. $name : $fallback;
 			};
 			$mrp = $itemColumn('mrp', '0');
+			$separateRetailPrice = mp_feature_enabled('auto_retail_markup');
+			$cataloguePrice = $separateRetailPrice
+				? "COALESCE(NULLIF($mrp,0), 0)"
+				: "COALESCE(NULLIF(a.sales_price,0), NULLIF($mrp,0), 0)";
 			$onlinePrice = $itemColumn('online_price', 'NULL');
 			$discountType = $itemColumn('discount_type', "'Percentage'");
 			$discount = $itemColumn('discount', '0');
@@ -199,7 +203,7 @@ class Pos extends MY_Controller {
 				? "($childBit = 1 OR (($childBit = 0 OR $childBit IS NULL) AND ($parentId IS NULL OR $parentId = 0) AND NOT EXISTS (SELECT 1 FROM db_items c WHERE c.parent_id = a.id)))"
 				: "($childBit = 1 OR $childBit IS NULL OR $childBit = 0)";
 			$products_query = $this->db->query("
-				SELECT a.id, a.item_name AS name, COALESCE(NULLIF($mrp,0), a.sales_price) AS price,
+				SELECT a.id, a.item_name AS name, $cataloguePrice AS price,
 			       a.sales_price AS wholesale, $mrp AS mrp, $onlinePrice AS online_price, $discountType AS discount_type, $discount AS discount,
 			       c.category_name AS category, $categoryImage AS category_image,
 			       a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
@@ -332,7 +336,10 @@ class Pos extends MY_Controller {
 			// Item-level discounts are the always-on sale price source. Active
 			// promotions are layered below using the same engine as item lookup.
 			if($p['discount'] > 0){
-				if(strtolower($p['discount_type']) === 'percentage'){
+				$discountType = strtolower($p['discount_type']);
+				if($discountType === 'finalprice'){
+					$p['price'] = min($p['price'], max(0, $p['discount']));
+				} elseif($discountType === 'percentage'){
 					$p['price'] = max(0, $p['price'] - ($p['price'] * ($p['discount'] / 100)));
 				} else {
 					$p['price'] = max(0, $p['price'] - $p['discount']);

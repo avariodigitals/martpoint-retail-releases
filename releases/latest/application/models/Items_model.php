@@ -414,6 +414,14 @@ class Items_model extends CI_Model {
 		$attribute_types_json = (!empty($attribute_types) && is_array($attribute_types)) ? json_encode(array_map('strtolower', $attribute_types)) : null;
 		$discount_type = $this->input->post('discount_type', TRUE);
 		$discount = str_replace(',','',$this->input->post('discount', TRUE));
+		$discount_start_date = $this->input->post('discount_start_date', TRUE) ?: null;
+		$discount_end_date = $this->input->post('discount_end_date', TRUE) ?: null;
+		foreach (['discount_start_date','discount_end_date'] as $dateField) {
+			$dateValue = ${$dateField};
+			$dateObj = $dateValue ? DateTime::createFromFormat('!Y-m-d', $dateValue) : null;
+			if ($dateValue && (!$dateObj || $dateObj->format('Y-m-d') !== $dateValue)) ${$dateField} = null;
+		}
+		if ($discount_start_date && $discount_end_date && $discount_end_date < $discount_start_date) $discount_end_date = null;
 		$mrp = str_replace(',','',$this->input->post('mrp', TRUE));
 		$batch_lot = $this->input->post('batch_lot', TRUE);
 		$expire_date = $this->input->post('expire_date', TRUE);
@@ -699,6 +707,8 @@ class Items_model extends CI_Model {
 			    				'item_group'				=> $item_group,
 			    				'discount_type'				=> $discount_type,
 			    				'discount'					=> $discount,
+								'discount_start_date' => $discount_start_date,
+								'discount_end_date' => $discount_end_date,
 			    				'mrp'						=> $mrp,
 								'batch_lot'					=> $batch_lot,
 								'expire_date'				=> (!empty($expire_date) ? $expire_date : null),
@@ -742,6 +752,9 @@ class Items_model extends CI_Model {
 			if(!empty($file_name)){
 								$info['item_image'] = 'uploads/items/'.$file_name;
 							}
+			elseif ($this->input->post('remove_item_image', TRUE) === '1') {
+				$info['item_image'] = '';
+			}
 			elseif ($this->input->post('item_image_existing', TRUE) !== false) {
 				$selected_media = trim((string)$this->input->post('item_image_existing', TRUE));
 				if ($this->_store_product_media_is_referenced($selected_media, $store_id)) $info['item_image'] = $selected_media;
@@ -928,6 +941,8 @@ class Items_model extends CI_Model {
 	    							'item_group'				=> 'Variants',
 	    							'discount_type'				=> $discount_type,
 	    							'discount'					=> $discount,
+									'discount_start_date' => $discount_start_date,
+									'discount_end_date' => $discount_end_date,
 	    							'mrp'						=> $mrp,
 									'batch_lot'					=> $batch_lot,
 									'expire_date'				=> (!empty($expire_date) ? $expire_date : null),
@@ -960,6 +975,9 @@ class Items_model extends CI_Model {
 			}
 			if(!empty($file_name)){
 				$parent_info['item_image'] = 'uploads/items/'.$file_name;
+			}
+			elseif ($this->input->post('remove_item_image', TRUE) === '1') {
+				$parent_info['item_image'] = '';
 			}
 			elseif ($this->input->post('item_image_existing', TRUE) !== false) {
 				$selected_media = trim((string)$this->input->post('item_image_existing', TRUE));
@@ -1104,6 +1122,8 @@ class Items_model extends CI_Model {
 			    				'variant_id'				=> $variant_id,
 			    				'discount_type'				=> $discount_type,
 			    				'discount'					=> $discount,
+								'discount_start_date' => $discount_start_date,
+								'discount_end_date' => $discount_end_date,
 								'not_for_sale'				=> $not_for_sale,
 								'consumable_unit'			=> $consumable_unit,
 			    			
@@ -1349,6 +1369,8 @@ class Items_model extends CI_Model {
 			$data['attribute_types']=(!empty($query->attribute_types_json)) ? json_decode($query->attribute_types_json, true) : array();
 			$data['discount']=$query->discount;
 			$data['discount_type']=$query->discount_type;
+			$data['discount_start_date']=$query->discount_start_date ?? '';
+			$data['discount_end_date']=$query->discount_end_date ?? '';
 			$data['commission_type']=$query->commission_type ?? 'none';
 			$data['commission_value']=$query->commission_value ?? 0;
 			$data['product_type']=$query->product_type ?? 'physical';

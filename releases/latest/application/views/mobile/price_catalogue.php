@@ -84,7 +84,9 @@
           <?php foreach($products as $item):
             $price = (float)$item->sales_price;
             $effective = $price;
-            if($item->discount_type == 'Fixed' && (float)$item->discount > 0){
+            if(strtolower((string)$item->discount_type) == 'finalprice' && (float)$item->discount > 0){
+              $effective = min($price, (float)$item->discount);
+            } elseif($item->discount_type == 'Fixed' && (float)$item->discount > 0){
               $effective = max(0, $price - (float)$item->discount);
             } elseif($item->discount_type == 'Percentage' && (float)$item->discount > 0){
               $effective = max(0, $price - ($price * (float)$item->discount / 100));
@@ -99,7 +101,7 @@
                 <div class='name'><?= htmlspecialchars($item->item_name); ?></div>
                 <div class='meta'><?= htmlspecialchars($item->item_code ?: '-'); ?> · <?= htmlspecialchars($item->category_name ?: 'No category'); ?><?= !empty($item->brand_name) ? ' · ' . htmlspecialchars($item->brand_name) : ''; ?></div>
                 <?php if($has_discount): ?>
-                  <span class='badge discount'><?= htmlspecialchars($item->discount_type); ?> <?= $item->discount_type == 'Percentage' ? (float)$item->discount . '%' : store_number_format((float)$item->discount); ?></span>
+                  <span class='badge discount'><?= strtolower((string)$item->discount_type) == 'finalprice' ? 'Final price' : ($item->discount_type == 'Percentage' ? (float)$item->discount . '% off' : store_number_format((float)$item->discount) . ' off'); ?></span>
                 <?php endif; ?>
               </div>
               <div class='right'>

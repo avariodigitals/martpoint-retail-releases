@@ -17,12 +17,21 @@ if (!function_exists('lm_section_copy')) {
         return $default;
     }
 }
+
+if (!function_exists('lm_theme_copy')) {
+    function lm_theme_copy($settings, $key, $default = '') {
+        $all = json_decode((string)($settings->theme_content_json ?? ''), true);
+        $values = is_array($all['lumiere'] ?? null) ? $all['lumiere'] : [];
+        $value = trim((string)($values[$key] ?? ''));
+        return $value !== '' ? $value : $default;
+    }
+}
 if (!function_exists('lm_editorial_section')) {
-    function lm_editorial_section($section, $home) {
+    function lm_editorial_section($section, $home, $settings = null) {
         $config = json_decode($section->config_json ?? '', true);
         $image = is_array($config) && !empty($config['image_url']) && preg_match('~^https?://[a-zA-Z0-9:/?&%._=+#-]+$~', $config['image_url']) ? $config['image_url'] : '';
         ?>
-        <section id="story" class="editorial"><div class="editorial-visual" role="img" aria-label="Skincare products arranged in a calming setting"<?php if ($image): ?> style="background-image:url('<?= lm_escape($image); ?>')"<?php endif; ?>></div><div class="editorial-copy"><div class="eyebrow"><?= lm_escape(lm_section_copy($section, 'A MOMENT TO FEEL GOOD', 'eyebrow')); ?></div><h2><?= lm_escape(lm_section_copy($section, 'Skincare that feels like self-care.')); ?></h2><p><?= lm_escape(lm_section_copy($section, 'Every beautiful routine begins with a little intention. Discover curated essentials and thoughtful rituals that make caring for your skin the best part of your day.', 'subtitle')); ?></p><a class="btn" href="<?= lm_escape($home . '/products'); ?>">Discover Your Ritual ↗</a></div></section>
+        <?php $storyImage = lm_theme_copy($settings, 'home_story_image', $image); ?><section id="story" class="editorial"><div class="editorial-visual" role="img" aria-label="Skincare products arranged in a calming setting"<?php if ($storyImage): ?> style="background-image:url('<?= lm_escape($storyImage); ?>')"<?php endif; ?>></div><div class="editorial-copy"><div class="eyebrow"><?= lm_escape(lm_theme_copy($settings, 'home_story_eyebrow', lm_section_copy($section, 'A MOMENT TO FEEL GOOD', 'eyebrow'))); ?></div><h2><?= lm_escape(lm_theme_copy($settings, 'home_story_title', lm_section_copy($section, 'Skincare that feels like self-care.'))); ?></h2><p><?= lm_escape(lm_theme_copy($settings, 'home_story_text', lm_section_copy($section, 'Every beautiful routine begins with a little intention. Discover curated essentials and thoughtful rituals that make caring for your skin the best part of your day.', 'subtitle'))); ?></p><a class="btn" href="<?= lm_escape($home . '/products'); ?>"><?= lm_escape(lm_theme_copy($settings, 'home_story_button', 'Discover Your Ritual')); ?> ↗</a></div></section>
         <?php
     }
 }

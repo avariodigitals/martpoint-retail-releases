@@ -86,7 +86,7 @@
         <div class="mp-form-group"><label>Treatment Notes Template</label><textarea class="mp-form-control" id="treatment_notes_template" rows="2" placeholder="Default notes for this service"></textarea></div>
         <?php } ?>
         <div class="mp-form-group"><label>Description</label><textarea class="mp-form-control" id="description" rows="3"></textarea></div>
-        <div class="mp-form-group"><label for="service_image">Service Photo <span class="mp-form-hint">(optional, JPG/PNG/WebP/AVIF, up to 5 MB)</span></label><input type="file" class="mp-form-control" id="service_image" accept="image/jpeg,image/png,image/webp,image/avif,.avif"><div id="service_image_preview" style="display:none;margin-top:8px;"></div><div class="mp-form-hint">Shown on Skinora service cards and the service page.</div></div>
+        <div class="mp-form-group"><label for="service_image">Service Photo <span class="mp-form-hint">(optional, JPG/PNG/WebP/AVIF, up to 5 MB)</span></label><input type="file" class="mp-form-control" id="service_image" accept="image/jpeg,image/png,image/webp,image/avif,.avif"><input type="hidden" id="service_image_reuse" value=""><button type="button" class="mp-qa-btn os-service-media-open" style="margin-top:8px">Choose from media</button><div id="service_image_preview" style="display:none;margin-top:8px;"></div><div class="mp-form-hint">Shown on Skinora service cards and the service page.</div></div>
         <div class="os-check-row">
           <label><input type="checkbox" id="available_online" checked> Available Online</label>
           <label><input type="checkbox" id="requires_appointment"> Requires Appointment</label>
@@ -107,6 +107,7 @@ var services = <?= json_encode($services); ?>;
 
 function newService(){
   $('#service_id,#service_name,#price,#discount_price,#service_duration,#description,#service_image').val('');
+  $('#service_image_reuse').val('');
   $('#price_model').val('fixed');$('#pos_item_id').val('');
   $('#category_id').val('0').trigger('change');
   $('#location_type').val('in-store');
@@ -138,6 +139,7 @@ function editService(id){
   $('#deposit_required').val(s.deposit_required || 0);
   $('#deposit_percent').val(s.deposit_percent || 0);
   $('#service_image').val('');
+  $('#service_image_reuse').val(s.service_image || '');
   if(s.service_image){
     $('#service_image_preview').html($('<img>', {src: <?= json_encode(base_url()); ?> + s.service_image, alt:'Current service photo', style:'max-width:180px;max-height:130px;object-fit:cover;border-radius:8px;'})).show();
   } else {
@@ -188,6 +190,7 @@ $('#btn-save-service').click(function(){
     requires_appointment: $('#requires_appointment').is(':checked') ? 1 : 0,
     requires_note: $('#requires_note').is(':checked') ? 1 : 0,
     status: $('#status').is(':checked') ? 1 : 0,
+    service_image_reuse: $('#service_image_reuse').val(),
     <?php if(mp_feature_enabled('staff_assignment')) { ?>assigned_staff_id: $('#assigned_staff_id').val(),<?php } ?>
     <?php if(mp_feature_enabled('staff_commission')) { ?>staff_commission_percent: $('#staff_commission_percent').val() || 0,<?php } ?>
     <?php if(mp_feature_enabled('treatment_notes')) { ?>treatment_notes_template: $('#treatment_notes_template').val(),<?php } ?>
@@ -217,4 +220,7 @@ $(document).ready(function(){
   });
 });
 </script>
+<div id="os-service-media" class="os-service-media" hidden><div class="os-service-media-shade" data-service-media-close></div><section role="dialog" aria-modal="true" aria-label="Choose a store image"><button type="button" data-service-media-close style="float:right">×</button><h2>Choose a store image</h2><div class="os-service-media-grid"></div><p class="os-service-media-status" role="status"></p></section></div>
+<style>.os-service-media[hidden]{display:none}.os-service-media{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:14px}.os-service-media-shade{position:absolute;inset:0;background:#10182899}.os-service-media section{position:relative;background:#fff;padding:22px;border-radius:14px;width:min(850px,100%);max-height:85vh;overflow:auto}.os-service-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.os-service-media-choice{border:1px solid #ddd;background:#fff;border-radius:8px;padding:8px;text-align:left;cursor:pointer}.os-service-media-choice img{width:100%;height:110px;object-fit:cover}.os-service-media-choice span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}</style>
+<script>(function(){var modal=document.getElementById('os-service-media'),grid=modal.querySelector('.os-service-media-grid'),status=modal.querySelector('.os-service-media-status'),loaded=false;document.querySelector('.os-service-media-open').addEventListener('click',function(){modal.hidden=false;if(loaded)return;status.textContent='Loading images…';fetch(<?= json_encode(base_url('online_store/theme_media_library')); ?>).then(function(r){return r.json();}).then(function(data){loaded=true;(data.images||[]).forEach(function(image){var choice=document.createElement('button');choice.type='button';choice.className='os-service-media-choice';var img=document.createElement('img');img.src=image.url;img.alt=image.label;var label=document.createElement('span');label.textContent=image.label;choice.appendChild(img);choice.appendChild(label);choice.addEventListener('click',function(){document.getElementById('service_image_reuse').value=image.path;document.getElementById('service_image').value='';$('#service_image_preview').html($('<img>',{src:image.url,alt:'Selected service photo',style:'max-width:180px;max-height:130px;object-fit:cover;border-radius:8px;'})).show();modal.hidden=true;});grid.appendChild(choice);});status.textContent=data.images&&data.images.length?'':'No uploaded store images found yet.';}).catch(function(){status.textContent='Could not load store images.';});});modal.querySelectorAll('[data-service-media-close]').forEach(function(button){button.addEventListener('click',function(){modal.hidden=true;});});document.getElementById('service_image').addEventListener('change',function(){if(this.files.length)document.getElementById('service_image_reuse').value='';});})();</script>
 <script>$(".online_store-services-active-li").addClass("active").closest(".mp-nav-group").addClass("open");</script>

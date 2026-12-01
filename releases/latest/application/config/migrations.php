@@ -739,4 +739,10 @@ return [
 	'4.0.9.315v' => '4.0.9.315_html_theme_runtime_refinements.sql',
 	// Track reminder schedules and delivery history independently for each unpaid sales invoice.
 	'4.0.9.316v' => '4.0.9.316_invoice_level_debt_reminders.sql',
+	// Publish the configured Meta app ID with shared storefront Open Graph metadata.
+	'4.0.9.317v' => '4.0.9.317_meta_storefront_app_id.sql',
+	// Add optional start and end dates for item discounts.
+	'4.0.9.318v' => '4.0.9.318_item_discount_dates.sql',
+	// Clarify item discounts as percentage off, amount off, or an explicit final sale price; allow clearing a product image without deleting shared media.
+	'4.0.9.319v' => '4.0.9.319_item_final_sale_price_and_image_controls.sql',
 ];

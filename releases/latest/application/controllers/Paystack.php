@@ -219,8 +219,10 @@ class Paystack extends MY_Controller {
 		}
 		$secret_key = trim($secret_key);
 		$public_key = trim($public_key);
-		$platform_fee_percent = min(100, max(0, (float)$this->input->post('platform_fee_percent')));
-		$platform_fee_fixed = max(0, (float)$this->input->post('platform_fee_fixed'));
+		// The fleet platform charge is a fixed product policy. Paystack's fee
+		// pass-through is configured separately in the Paystack Dashboard.
+		$platform_fee_percent = Paystack_model::PLATFORM_FEE_PERCENT;
+		$platform_fee_fixed = Paystack_model::PLATFORM_FEE_FIXED;
 		$fee_bearer = $this->input->post('fee_bearer', TRUE);
 		$CUR_DATE = $this->data['CUR_DATE'];
 		$CUR_TIME = $this->data['CUR_TIME'];
@@ -392,7 +394,7 @@ class Paystack extends MY_Controller {
 		$store_id = $payment ? $payment->store_id : null;
 		$verify = $this->paystack->verify_transaction($ref, $store_id);
 		if($verify['status'] && $verify['payment_status'] == 'success'
-			&& $this->paystack->payment_matches($ref, $verify['amount'], $verify['currency'])){
+			&& $this->paystack->payment_matches($ref, $verify['requested_amount'] ?? $verify['amount'], $verify['currency'])){
 			// Update paystack record
 			$this->paystack->update_payment_status($ref, 'success', $verify);
 			// Confirm the sales payment
@@ -503,7 +505,8 @@ class Paystack extends MY_Controller {
 				$moneyIsReal = !empty($verify['status'])
 					&& (string)($verify['payment_status'] ?? '') === 'success'
 					&& (string)($verify['reference'] ?? '') === (string)$order->order_code;
-				$exact = $moneyIsReal && abs((float)$verify['amount'] - (float)$order->grand_total) < 0.01;
+				$settlementAmount = (float)($verify['requested_amount'] ?? $verify['amount'] ?? 0);
+				$exact = $moneyIsReal && abs($settlementAmount - (float)$order->grand_total) < 0.01;
 				// Whatever the amount, money the provider confirms for this order is
 				// recorded against it. Before this, an in-full charge that arrived
 				// here while the browser callback had not run was the only way an
@@ -533,7 +536,9 @@ class Paystack extends MY_Controller {
 					$ledger = $this->onlinepay->recordGatewayMoney($order, [
 						'provider'       => 'paystack',
 						'reference'      => $reference,
-						'amount'         => $verify['amount'] ?? 0,
+						'amount'         => $settlementAmount,
+						'transaction_amount' => $verify['amount'] ?? $amount,
+						'transaction_currency' => $verify['currency'] ?? ($data['currency'] ?? null),
 						'currency'       => $verify['currency'] ?? null,
 						'payment_status' => $verify['payment_status'] ?? '',
 					], 'the payment provider');
@@ -546,7 +551,7 @@ class Paystack extends MY_Controller {
 					} elseif($exact){
 						$claimed = $this->storefront_model->claimPaidOrder($order->id, [
 							'paystack_reference' => $reference,
-							'paystack_amount' => $verify['amount'],
+							'paystack_amount' => $settlementAmount,
 							'order_status' => 'paid'
 						]);
 						if($claimed){
@@ -594,7 +599,14 @@ class Paystack extends MY_Controller {
 				// Confirm only an exact local amount/currency match. A webhook is
 				// not allowed to turn an under/over-payment into a paid sale.
 				$ledgerConfirmed = false;
-				if($known && $this->paystack->payment_matches($reference, $amount, $data['currency'] ?? 'NGN')){
+				$verifiedAmount = $amount;
+				if($known){
+					$verifiedPayment = $this->paystack->verify_transaction($reference, $known->store_id);
+					if(!empty($verifiedPayment['status']) && ($verifiedPayment['payment_status'] ?? '') === 'success'){
+						$verifiedAmount = (float)($verifiedPayment['requested_amount'] ?? $verifiedPayment['amount'] ?? $amount);
+					}
+				}
+				if($known && $this->paystack->payment_matches($reference, $verifiedAmount, $data['currency'] ?? 'NGN')){
 					$ledgerConfirmed = $this->paystack->confirm_sales_payment($reference);
 				} elseif($known && $status === 'failed'){
 					$this->paystack->release_failed_invoice_payment($reference);

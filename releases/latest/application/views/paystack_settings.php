@@ -9,16 +9,14 @@
   $enabled = $s ? $s->enabled : 0;
   $test_mode = $s ? ($s->test_mode ?? 1) : 1;
   $webhook_secret = $s ? ($s->webhook_secret ?? '') : '';
-  $platform_fee_percent = $s ? ($s->platform_fee_percent ?? (($s->platform_fee_type ?? 'none') === 'percentage' ? $s->platform_fee_value : 0)) : 0;
-  $platform_fee_fixed = $s ? ($s->platform_fee_fixed ?? (($s->platform_fee_type ?? 'none') === 'flat' ? $s->platform_fee_value : 0)) : 0;
+  $platform_fee_percent = 2.0;
+  $platform_fee_fixed = 0.0;
   $fee_bearer = $s ? ($s->fee_bearer ?? 'platform') : 'platform';
   $payout = $payout_account ?? null;
   $central_paystack_configured = $s && !empty($s->configured);
   $percent_label = rtrim(rtrim(number_format((float)$platform_fee_percent, 2, '.', ''), '0'), '.');
-  $platform_fee_label = ((float)$platform_fee_percent > 0 || (float)$platform_fee_fixed > 0)
-    ? ($percent_label !== '' ? $percent_label . '% + ' : '') . '₦' . number_format((float)$platform_fee_fixed, 2) . ' per payment'
-    : 'No MartPoint platform fee is configured';
-  $example_platform_fee = round(10000 * (float)$platform_fee_percent / 100 + (float)$platform_fee_fixed, 2);
+  $platform_fee_label = '2% per payment, capped at ₦3,000 (no fixed fee)';
+  $example_platform_fee = min(3000, round(10000 * (float)$platform_fee_percent / 100, 2));
   $has_current_fee_acceptance = !empty($paystack_terms_accepted);
 ?>
 <?php include"comman/code_flashdata.php"; ?>
@@ -63,22 +61,19 @@
 <?php if(empty($central_managed)): ?>
       <section class="mp-settings-section">
       <h4 class="mp-settings-section-title"><i class="fa fa-random"></i> Payment fee policy</h4>
-      <div class="alert alert-info mp-settings-note">This platform charge is deducted from the fleet settlement before the remaining balance reaches its payout account. It is separate from the payment processing fee.</div>
+      <div class="alert alert-info mp-settings-note">MartPoint deducts 2% from the fleet settlement, capped at ₦3,000 per payment, with no fixed fee. Paystack's customer processing-fee pass-through is a separate Paystack Dashboard setting and must be confirmed there.</div>
       <div class="form-group">
         <label class="col-sm-3 control-label">Platform charge</label>
-        <div class="mp-settings-inline-fields">
-          <div><span class="mp-fee-component-label">Percentage of payment (%)</span><input type="number" min="0" max="100" step="0.01" class="form-control" name="platform_fee_percent" value="<?=htmlspecialchars($platform_fee_percent);?>" placeholder="e.g. 2.5"></div>
-          <div><span class="mp-fee-component-label">Fixed amount (₦)</span><input type="number" min="0" step="0.01" class="form-control" name="platform_fee_fixed" value="<?=htmlspecialchars($platform_fee_fixed);?>" placeholder="e.g. 100"></div>
-        </div>
-        <div class="col-sm-6 col-sm-offset-3"><small class="help-block" id="paystack-fee-example"></small></div>
+        <div class="col-sm-6"><p class="form-control-static"><strong>2%, capped at ₦3,000</strong> · no fixed fee</p></div>
+        <input type="hidden" name="platform_fee_percent" value="2">
+        <input type="hidden" name="platform_fee_fixed" value="0">
       </div>
-      <div class="form-group"><label class="col-sm-3 control-label">Gateway fee bearer</label><div class="col-sm-6"><select class="form-control" name="fee_bearer"><option value="platform" <?=($fee_bearer==='platform')?'selected':'';?>>MartPoint</option><option value="merchant" <?=($fee_bearer==='merchant')?'selected':'';?>>Merchant</option></select></div></div>
       </section>
 <?php else: ?>
       <div class="alert alert-info mp-settings-note mp-managed-note">
         <strong>Fleet payment fees are centrally controlled.</strong><br>
 <?php if($central_paystack_configured): ?>
-        Platform charge: <strong><?=htmlspecialchars($platform_fee_label, ENT_QUOTES, 'UTF-8');?></strong>. Payment processing fee paid by <strong><?=($fee_bearer === 'merchant') ? 'the fleet' : 'MartPoint';?></strong>.
+        Platform charge: <strong><?=htmlspecialchars($platform_fee_label, ENT_QUOTES, 'UTF-8');?></strong>. The customer's Paystack processing-fee treatment is controlled by the separate Paystack Dashboard setting.
 <?php else: ?>
         Fee details will appear here after MartPoint Pay is activated centrally.
 <?php endif; ?>
@@ -182,8 +177,8 @@
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
           <div style="font-weight:600;margin-bottom:8px;">Example on a ₦10,000 payment</div>
           <div>Platform charge: <strong>₦<?=number_format($example_platform_fee, 2);?></strong></div>
-          <div class="text-muted" style="font-size:13px;margin-top:6px;">The payment processing fee is paid by <?=($fee_bearer === 'merchant') ? 'your fleet' : 'MartPoint';?> under the current Central settings.</div>
-          <div class="text-muted" style="font-size:13px;margin-top:4px;">Your customer pays the listed checkout amount; no separate payment surcharge is added.</div>
+          <div class="text-muted" style="font-size:13px;margin-top:6px;">Paystack's customer processing fee is controlled by the separate Paystack Dashboard setting.</div>
+          <div class="text-muted" style="font-size:13px;margin-top:4px;">This 2% MartPoint platform charge is deducted from the fleet settlement and is capped at ₦3,000.</div>
         </div>
         <label style="display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.5;">
           <input type="checkbox" id="martpoint-pay-terms-accept" value="1" style="margin-top:4px;">

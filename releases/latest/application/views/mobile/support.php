@@ -46,11 +46,11 @@
 
       <p class="lead">Need help with MartPoint? Reach us through any channel below or visit the client support center.</p>
 
-      <a href="tel:08037978230" class="support-card">
+      <a href="tel:+2342017001229" class="support-card">
         <div class="icon"><i class="fa fa-phone"></i></div>
         <div class="text">
           <div class="title">Call us</div>
-          <div class="desc">0803 797 8230</div>
+          <div class="desc">+2342017001229</div>
         </div>
       </a>
 

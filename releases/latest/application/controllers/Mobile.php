@@ -2836,18 +2836,22 @@ class Mobile extends MY_Controller {
 		try { $has_promotions = $this->db->table_exists('db_promotions'); } catch(Exception $e) {}
 		if($has_promotions) $this->load->model('promotions_model');
 		foreach($rows as &$row){
-				$base_price = ($price_type == 'retail' && !empty($row->mrp_price) && $row->mrp_price > 0)
-					? $row->mrp_price
-					: (($price_type === 'retail' && mp_feature_enabled('auto_retail_markup')) ? 0 : $row->sales_price);
+				$separateRetailPrice = mp_feature_enabled('auto_retail_markup');
+				$base_price = ($price_type === 'retail' && $separateRetailPrice)
+					? ((float)$row->mrp_price > 0 ? $row->mrp_price : 0)
+					: $row->sales_price;
                 $row->raw_sales_price = $row->sales_price;
                 $row->raw_mrp_price = $row->mrp_price;
 				$row->is_bundle = !empty($row->is_bundle);
 				$row->original_price = (float)$base_price;
 				$itemDiscount = (float)($row->discount ?? 0);
 				if($itemDiscount > 0){
-					$amount = strtolower((string)($row->discount_type ?? '')) === 'percentage'
-						? ((float)$base_price * ($itemDiscount / 100)) : $itemDiscount;
-					$base_price = max(0, (float)$base_price - min((float)$base_price, max(0, $amount)));
+					$discountType = strtolower((string)($row->discount_type ?? ''));
+					if($discountType === 'finalprice') $base_price = min((float)$base_price, max(0, $itemDiscount));
+					else {
+						$amount = $discountType === 'percentage' ? ((float)$base_price * ($itemDiscount / 100)) : $itemDiscount;
+						$base_price = max(0, (float)$base_price - min((float)$base_price, max(0, $amount)));
+					}
 					if($price_type === 'retail') $row->mrp_price = $base_price;
 					else $row->sales_price = $base_price;
 				}
@@ -4833,6 +4837,31 @@ class Mobile extends MY_Controller {
 		$this->load->view('mobile/catalogue', $data);
 	}
 
+	/** Toggle an item's active state from the mobile catalogue. */
+	public function toggle_catalogue_item_status()
+	{
+		$this->permission_check_with_msg('items_edit');
+		$id = (int)$this->input->post('item_id', TRUE);
+		$store_id = (int)get_current_store_id();
+		if($id <= 0){
+			$this->output->set_content_type('application/json')->set_output(json_encode(['status' => 'error', 'message' => 'Invalid product.']));
+			return;
+		}
+		$item = $this->db->select('id, status')->where('id', $id)->where('store_id', $store_id)->get('db_items')->row();
+		if(!$item){
+			$this->output->set_content_type('application/json')->set_output(json_encode(['status' => 'error', 'message' => 'Product not found.']));
+			return;
+		}
+		$new_status = (int)$item->status === 1 ? 0 : 1;
+		$this->db->where('id', $id)->where('store_id', $store_id)->update('db_items', ['status' => $new_status]);
+		$ok = $this->db->affected_rows() > 0 || (int)$item->status === $new_status;
+		$this->output->set_content_type('application/json')->set_output(json_encode([
+			'status' => $ok ? 'success' : 'error',
+			'active' => $new_status,
+			'message' => $ok ? ($new_status ? 'Product activated.' : 'Product deactivated.') : 'Product status could not be changed.'
+		]));
+	}
+
 	public function update_catalogue_price()
 	{
 		$this->permission_check_with_msg('items_edit');
@@ -5233,7 +5262,7 @@ class Mobile extends MY_Controller {
 				['title' => 'Store Dashboard', 'desc' => 'Online store overview', 'icon' => 'fa-dashboard', 'url' => 'mobile/online_store/dashboard', 'perm' => 'online_store_view', 'color' => 'blue'],
 				['title' => 'Abandoned Carts', 'desc' => 'Review saved carts and set up recovery workflows', 'icon' => 'fa-shopping-basket', 'url' => 'online_store/abandoned_carts?screen=mobile', 'perm_any' => ['online_store_orders','online_store_view','online_store_edit'], 'color' => 'orange'],
 				['title' => 'Create WhatsApp Order', 'desc' => 'Create a customer order from a direct WhatsApp chat', 'icon' => 'fa-whatsapp', 'url' => 'online_store/quick_wa?screen=mobile', 'perm_any' => ['online_store_orders', 'online_store_edit'], 'color' => 'green'],
-				['title' => 'Orders', 'desc' => 'Website & app orders', 'icon' => 'fa-shopping-cart', 'url' => 'mobile/online_store/orders', 'perm' => 'online_store_view', 'color' => 'primary'],
+				['title' => 'Orders', 'desc' => 'Website & app orders', 'icon' => 'fa-shopping-cart', 'url' => 'mobile/online_store/orders', 'perm_any' => ['online_store_orders','online_store_view','online_store_edit'], 'color' => 'primary'],
 				['title' => 'Online Products', 'desc' => 'Products on the storefront', 'icon' => 'fa-cube', 'url' => 'mobile/online_store/products', 'perm' => 'online_store_view', 'color' => 'teal'],
 				['title' => 'Services', 'desc' => 'Bookable services', 'icon' => 'fa-wrench', 'url' => 'mobile/online_store/services', 'perm' => 'online_store_view', 'color' => 'orange'],
 				['title' => 'QR Codes', 'desc' => 'Scan-to-order QR codes', 'icon' => 'fa-qrcode', 'url' => 'mobile/online_store/qr_codes', 'perm' => 'online_store_view', 'color' => 'purple'],
@@ -7039,7 +7068,10 @@ class Mobile extends MY_Controller {
 
 	public function online_store($page = null, $id = null)
 	{
-		if(!mp_feature_enabled('online_store') || (!$this->permissions('online_store_view') && !is_admin() && !is_store_admin() && $this->session->userdata('role_id') != 1)){
+		$is_store_admin = is_admin() || is_store_admin() || $this->session->userdata('role_id') == 1;
+		$can_view_store = $this->permissions('online_store_view') || $this->permissions('online_store_edit') || $is_store_admin;
+		$can_view_orders = $this->permissions('online_store_orders') && in_array($page, ['orders', 'order'], true);
+		if(!mp_feature_enabled('online_store') || (!$can_view_store && !$can_view_orders)){
 			$this->show_access_denied_page();
 			return;
 		}
@@ -7048,6 +7080,7 @@ class Mobile extends MY_Controller {
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$data['back_url'] = base_url('mobile/online_store');
 		$data['can_edit'] = $this->permissions('online_store_edit') || is_admin() || is_store_admin() || $this->session->userdata('role_id') == 1;
+		$data['can_edit_orders'] = $this->permissions('online_store_orders') || $data['can_edit'];
 		$store_id = get_current_store_id();
 
 		$menu_items = [
@@ -7180,8 +7213,14 @@ class Mobile extends MY_Controller {
 					$this->db->or_like('a.item_code', $search);
 					$this->db->group_end();
 				}
+				$page_number = max(1, (int)$this->input->get('page', TRUE));
+				$page_size = 40;
 				$this->db->order_by('a.id', 'desc');
-				$data['products'] = $this->db->get()->result();
+				$this->db->limit($page_size + 1, ($page_number - 1) * $page_size);
+				$product_rows = $this->db->get()->result();
+				$data['has_more'] = count($product_rows) > $page_size;
+				$data['products'] = array_slice($product_rows, 0, $page_size);
+				$data['product_page'] = $page_number;
 				// Categories for filter dropdown
 				$data['categories'] = $this->db->select('id, category_name')
 				                               ->where('store_id', $store_id)
@@ -7263,6 +7302,7 @@ class Mobile extends MY_Controller {
 				$order = $order_id ? $this->storefront_model->getOrder($order_id) : null;
 				if(!$order || (int)$order->store_id !== (int)$store_id){ show_404(); exit; }
 				$data['order'] = $order;
+				$data['can_edit'] = !empty($data['can_edit_orders']);
 				$this->load->model('online_payments_model', 'onlinepay');
 				$data['money_box'] = $this->onlinepay->summaryFor($order);
 				$data['trail'] = $this->storefront_model->orderTrail((int)$order->store_id, $order_id, 8);

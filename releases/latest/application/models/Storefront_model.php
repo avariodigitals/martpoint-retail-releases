@@ -529,7 +529,7 @@ class Storefront_model extends CI_Model {
 			if(($r->item_group ?? '') === 'Variants'){ $parentIds[] = (int)$r->id; }
 		}
 		if(!empty($parentIds)){
-			$children = $this->db->select('id, parent_id, item_name, item_image, sales_price, mrp, online_price, discount_type, discount, stock, is_featured, is_new_arrival')
+			$children = $this->db->select('id, parent_id, item_name, item_image, sales_price, mrp, online_price, discount_type, discount, discount_start_date, discount_end_date, stock, is_featured, is_new_arrival')
 				->from('db_items')
 				->where('store_id', (int)$rows[0]->store_id)
 				->where_in('parent_id', $parentIds)
@@ -710,7 +710,7 @@ class Storefront_model extends CI_Model {
 	public function getOnlineProducts($storeId = null, $categoryId = null, $search = '', $limit = 50, $offset = 0, $sort = ''){
 		$storeId = $storeId ?: get_current_store_id();
 		$this->db->select('a.expire_date');
-		$this->db->select('a.id, a.store_id, a.category_id, a.item_name, a.item_image, a.item_code, a.description, a.stock, a.alert_qty, a.sales_price, a.mrp, a.online_price, a.discount_type, a.discount, a.status, a.product_type, a.is_new_arrival, a.is_featured, a.is_bundle, a.bundle_pricing, a.item_group, a.parent_id, a.child_bit, b.category_name');
+		$this->db->select('a.id, a.store_id, a.category_id, a.item_name, a.item_image, a.item_code, a.description, a.stock, a.alert_qty, a.sales_price, a.mrp, a.online_price, a.discount_type, a.discount, a.discount_start_date, a.discount_end_date, a.status, a.product_type, a.is_new_arrival, a.is_featured, a.is_bundle, a.bundle_pricing, a.item_group, a.parent_id, a.child_bit, b.category_name');
 		$this->db->from('db_items a');
 		$this->db->join('db_category b', 'b.id=a.category_id', 'left');
 		$this->db->where('a.store_id', $storeId);
@@ -750,7 +750,7 @@ class Storefront_model extends CI_Model {
 			&& mp_feature_enabled_for_store('auto_retail_markup', $storeId);
 		$price = $separateRetailPrice
 			? 'COALESCE(NULLIF(a.online_price,0), NULLIF(a.mrp,0), 0)'
-			: 'COALESCE(NULLIF(a.online_price,0), NULLIF(a.mrp,0), a.sales_price)';
+			: 'COALESCE(NULLIF(a.online_price,0), NULLIF(a.sales_price,0), a.mrp, 0)';
 		switch((string)$sort){
 			case 'price_asc':  return [$price => 'asc', 'a.id' => 'desc'];
 			case 'price_desc': return [$price => 'desc', 'a.id' => 'desc'];
@@ -820,7 +820,7 @@ class Storefront_model extends CI_Model {
 
 	public function getFeaturedProducts($storeId = null, $limit = 8, $includeVariantFlags = false){
 		$storeId = $storeId ?: get_current_store_id();
-		$this->db->select('a.id, a.store_id, a.category_id, a.item_name, a.item_image, a.item_code, a.description, a.stock, a.alert_qty, a.sales_price, a.mrp, a.online_price, a.discount_type, a.discount, a.status, a.product_type, a.is_new_arrival, a.is_featured, a.is_bundle, a.bundle_pricing, a.item_group, a.parent_id, a.child_bit, b.category_name');
+		$this->db->select('a.id, a.store_id, a.category_id, a.item_name, a.item_image, a.item_code, a.description, a.stock, a.alert_qty, a.sales_price, a.mrp, a.online_price, a.discount_type, a.discount, a.discount_start_date, a.discount_end_date, a.status, a.product_type, a.is_new_arrival, a.is_featured, a.is_bundle, a.bundle_pricing, a.item_group, a.parent_id, a.child_bit, b.category_name');
 		$this->db->from('db_items a');
 		$this->db->join('db_category b', 'b.id=a.category_id', 'left');
 		$this->db->where('a.store_id', $storeId);
@@ -2389,8 +2389,8 @@ class Storefront_model extends CI_Model {
 		$wholesale = (float)($prod->sales_price ?? 0);
 		$separateRetailPrice = function_exists('mp_feature_enabled_for_store')
 			&& mp_feature_enabled_for_store('auto_retail_markup', $storeId);
-		$base = $online > 0 ? $online : ($retail > 0 ? $retail : ($separateRetailPrice ? 0 : $wholesale));
-		$tier = $online > 0 ? 'online' : (($retail > 0 || $separateRetailPrice) ? 'retail' : 'wholesale');
+		$base = $online > 0 ? $online : ($separateRetailPrice ? $retail : ($wholesale > 0 ? $wholesale : $retail));
+		$tier = $online > 0 ? 'online' : ($separateRetailPrice ? 'retail' : ($wholesale > 0 ? 'sale' : 'retail'));
 		if(!empty($prod->is_bundle)){
 			$this->load->model('Extras_model', 'extras_model');
 			$base = $this->extras_model->bundleUnitPrice($prod, $storeId);
@@ -2405,8 +2405,16 @@ class Storefront_model extends CI_Model {
 			$price = Customer_pricing_model::adjust($base, $policy['direction'], $policy['percent'], $policy['decimals']);
 		} elseif(empty($prod->is_bundle)){
 			if($policy['source'] === 'customer') $price = Customer_pricing_model::adjust($base, $policy['direction'], $policy['percent'], $policy['decimals']);
-			$discount = (float)($prod->discount ?? 0);
-			if($discount > 0) $price -= strtolower((string)($prod->discount_type ?? '')) === 'percentage' ? $price * $discount / 100 : $discount;
+			$today = date('Y-m-d');
+			$discountDatesActive = (empty($prod->discount_start_date) || $prod->discount_start_date <= $today)
+				&& (empty($prod->discount_end_date) || $prod->discount_end_date >= $today);
+			$discount = $discountDatesActive ? (float)($prod->discount ?? 0) : 0;
+			$discountType = strtolower((string)($prod->discount_type ?? ''));
+			if($discount > 0){
+				if($discountType === 'finalprice') $price = min($price, $discount);
+				elseif($discountType === 'percentage') $price -= $price * $discount / 100;
+				else $price -= $discount;
+			}
 			$price = max(0, $price);
 			if(!empty($prod->id) && $this->db->table_exists('db_promotions')){
 				$this->load->model('promotions_model');
@@ -3137,7 +3145,7 @@ class Storefront_model extends CI_Model {
 		$expiryClause = $this->_expiredWhere('i2', $storeId);
 		// Orders store the purchased child item; roll children up to their
 		// variant parent so best sellers rank real products, not SKU rows.
-		$rows = $this->db->query("SELECT i2.id, i2.store_id, i2.item_name, i2.item_image, i2.sales_price, i2.mrp, i2.online_price, i2.discount_type, i2.discount, i2.stock, i2.description, i2.product_type, i2.is_new_arrival, i2.is_featured, i2.is_bundle, i2.bundle_pricing, i2.item_group, i2.parent_id, i2.child_bit, SUM(oi.qty) as sold_count
+		$rows = $this->db->query("SELECT i2.id, i2.store_id, i2.item_name, i2.item_image, i2.sales_price, i2.mrp, i2.online_price, i2.discount_type, i2.discount, i2.discount_start_date, i2.discount_end_date, i2.stock, i2.description, i2.product_type, i2.is_new_arrival, i2.is_featured, i2.is_bundle, i2.bundle_pricing, i2.item_group, i2.parent_id, i2.child_bit, SUM(oi.qty) as sold_count
 			FROM db_online_order_items oi
 			JOIN db_online_orders o ON o.id=oi.order_id
 			JOIN db_items i ON i.id=oi.item_id
@@ -3154,7 +3162,7 @@ class Storefront_model extends CI_Model {
 		// Prefer manually flagged "New Arrival" cards (including variant parents).
 		// Themes may opt out of the recent-product fallback when flags are explicit.
 		$buildQuery = function($storeId, $limit, $flaggedOnly) use ($includeVariantFlags) {
-			$this->db->select('a.id, a.store_id, a.category_id, a.item_name, a.item_image, a.sales_price, a.mrp, a.online_price, a.discount_type, a.discount, a.stock, a.description, a.product_type, a.is_new_arrival, a.is_featured, a.is_bundle, a.bundle_pricing, a.item_group, a.parent_id, a.child_bit, b.category_name');
+			$this->db->select('a.id, a.store_id, a.category_id, a.item_name, a.item_image, a.sales_price, a.mrp, a.online_price, a.discount_type, a.discount, a.discount_start_date, a.discount_end_date, a.stock, a.description, a.product_type, a.is_new_arrival, a.is_featured, a.is_bundle, a.bundle_pricing, a.item_group, a.parent_id, a.child_bit, b.category_name');
 			$this->db->from('db_items a');
 			$this->db->join('db_category b', 'b.id=a.category_id', 'left');
 			$this->db->where('a.store_id', $storeId);

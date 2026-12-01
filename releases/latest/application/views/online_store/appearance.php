@@ -239,6 +239,7 @@ $themeS = htmlspecialchars($current_theme->default_secondary_color ?? '#10B981')
           ?>
           <?php if($osLogo): ?><div style="margin-bottom:8px;"><img src="<?= $osLogo; ?>" alt="Logo" style="max-height:48px;max-width:160px;border:1px solid var(--mp-border);border-radius:8px;padding:6px;background:#fff;"></div><?php endif; ?>
           <input type="file" class="mp-form-control" id="store_logo" name="store_logo" accept="image/*">
+          <input type="hidden" name="store_logo_reuse" id="store_logo_reuse"><button type="button" class="mp-qa-btn os-logo-media-open" data-target="store_logo_reuse">Choose from media</button>
           <div class="mp-form-hint">Shown in the storefront header and footer. Leave empty to keep the current logo.</div>
         </div>
         <div class="mp-form-group">
@@ -249,6 +250,7 @@ $themeS = htmlspecialchars($current_theme->default_secondary_color ?? '#10B981')
           ?>
           <?php if($osFooterLogo): ?><div style="margin-bottom:8px;"><img src="<?= $osFooterLogo; ?>" alt="Footer logo" style="max-height:48px;max-width:160px;border:1px solid var(--mp-border);border-radius:8px;padding:6px;background:#fff;"></div><?php endif; ?>
           <input type="file" class="mp-form-control" id="footer_logo" name="footer_logo" accept="image/*">
+          <input type="hidden" name="footer_logo_reuse" id="footer_logo_reuse"><button type="button" class="mp-qa-btn os-logo-media-open" data-target="footer_logo_reuse">Choose from media</button>
           <div class="mp-form-hint">Shown in the online-store footer across supported themes. Leave empty to use the store logo there.</div>
         </div>
         <div class="mp-form-group">
@@ -400,4 +402,7 @@ document.querySelectorAll('#primary_color, #secondary_color').forEach(function(i
 .os-color-reset:hover{ border-color:#0E7490; color:#0E7490; }
 .os-color-row{ display:flex; align-items:center; }
 </style>
+<div id="os-logo-media" class="os-logo-media" hidden><div class="os-logo-media-shade" data-logo-media-close></div><section role="dialog" aria-modal="true" aria-label="Choose a store image"><button type="button" data-logo-media-close style="float:right">×</button><h2>Choose a store image</h2><div class="os-logo-media-grid"></div><p class="os-logo-media-status" role="status"></p></section></div>
+<style>.os-logo-media[hidden]{display:none}.os-logo-media{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:14px}.os-logo-media-shade{position:absolute;inset:0;background:#10182899}.os-logo-media section{position:relative;background:#fff;padding:22px;border-radius:14px;width:min(850px,100%);max-height:85vh;overflow:auto}.os-logo-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}.os-logo-media-choice{border:1px solid #ddd;background:#fff;border-radius:8px;padding:8px;text-align:left;cursor:pointer}.os-logo-media-choice img{width:100%;height:110px;object-fit:contain;background:#f4f4f4}.os-logo-media-choice span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px}</style>
+<script>(function(){var modal=document.getElementById('os-logo-media'),grid=modal.querySelector('.os-logo-media-grid'),status=modal.querySelector('.os-logo-media-status'),target=null,loaded=false;document.querySelectorAll('.os-logo-media-open').forEach(function(button){button.addEventListener('click',function(){target=button.dataset.target;modal.hidden=false;if(loaded)return;status.textContent='Loading images…';fetch(<?= json_encode(base_url('online_store/theme_media_library')); ?>).then(function(r){return r.json();}).then(function(data){loaded=true;(data.images||[]).forEach(function(image){var choice=document.createElement('button');choice.type='button';choice.className='os-logo-media-choice';var img=document.createElement('img');img.src=image.url;img.alt=image.label;var label=document.createElement('span');label.textContent=image.label;choice.appendChild(img);choice.appendChild(label);choice.addEventListener('click',function(){document.getElementById(target).value=image.path;var file=document.getElementById(target.replace('_reuse',''));if(file)file.value='';modal.hidden=true;});grid.appendChild(choice);});status.textContent=data.images&&data.images.length?'':'No uploaded store images found yet.';}).catch(function(){status.textContent='Could not load store images.';});});});modal.querySelectorAll('[data-logo-media-close]').forEach(function(button){button.addEventListener('click',function(){modal.hidden=true;});});})();</script>
 <script>$(".online_store-appearance-active-li").addClass("active").closest(".mp-nav-group").addClass("open");</script>

@@ -10,6 +10,9 @@
   $seoUrl = $seo_canonical ?? current_url();
   $seoType = $seo_type ?? 'website';
   $storeName = $store->store_name ?? 'Online Store';
+  $this->config->load('meta_ads', TRUE, TRUE);
+  $metaAppId = trim((string)$this->config->item('meta_ads_app_id', 'meta_ads'));
+  if($metaAppId === '') $metaAppId = trim((string)(getenv('MP_META_APP_ID') ?: '1492393586161488'));
   $seoImageValue = trim((string)$seoImage);
   $seoImageSecure = stripos($seoImageValue, 'https://') === 0;
   if (in_array(($theme_key ?? ''), ['lumiere', 'skinora'], true) && trim((string)$seoDesc) === '') {
@@ -105,6 +108,7 @@
   <meta property="og:image" content="<?= htmlspecialchars($seoImageValue, ENT_QUOTES, 'UTF-8'); ?>">
   <?php if($seoImageSecure): ?><meta property="og:image:secure_url" content="<?= htmlspecialchars($seoImageValue, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
   <meta property="og:image:alt" content="<?= htmlspecialchars((string)$storeName . ' storefront', ENT_QUOTES, 'UTF-8'); ?>">
+  <?php if(preg_match('/^[0-9]{5,20}$/D', $metaAppId)): ?><meta property="fb:app_id" content="<?= htmlspecialchars($metaAppId, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">

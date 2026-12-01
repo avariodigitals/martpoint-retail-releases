@@ -50,6 +50,8 @@ if(!isset($item_name)){
   }
   $discount='';
   $discount_type='Percentage';
+  $discount_start_date='';
+  $discount_end_date='';
   $warehouse_id='';
   $opening_stock_readonly='';
   $item_code = get_init_code('item');
@@ -952,14 +954,26 @@ body.mp-mode-service .mp-service-only.mp-form-group { display: flex !important; 
         <label for="discount_type"><?= $this->lang->line('discount_type'); ?></label>
         <select class="mp-form-control select2" id="discount_type" name="discount_type" style="width:100%;">
           <option value="Percentage" <?php if($discount_type=='Percentage') echo 'selected'; ?>>Percentage (%)</option>
-          <option value="Fixed" <?php if($discount_type=='Fixed') echo 'selected'; ?>>Fixed (<?= $CI->currency(); ?>)</option>
+          <option value="Fixed" <?php if($discount_type=='Fixed') echo 'selected'; ?>>Amount off (<?= $CI->currency(); ?>)</option>
+          <option value="FinalPrice" <?php if($discount_type=='FinalPrice') echo 'selected'; ?>>Set final sale price (<?= $CI->currency(); ?>)</option>
         </select>
         <span id="discount_type_msg" style="display:none" class="text-danger"></span>
       </div>
       <div class="mp-form-group">
         <label for="discount"><?= $this->lang->line('discount'); ?></label>
         <input class="mp-form-control only_currency" id="discount" name="discount" type="text" value="<?php print store_number_format($discount,0); ?>">
+        <small id="discount_price_preview" class="mp-form-hint" style="display:block;margin-top:6px;">Choose a discount type to see how it affects the selling price.</small>
         <span id="discount_msg" style="display:none" class="text-danger"></span>
+      </div>
+      <div class="mp-form-group">
+        <label for="discount_start_date">Discount starts (optional)</label>
+        <input class="mp-form-control" id="discount_start_date" name="discount_start_date" type="date" value="<?= html_escape($discount_start_date ?? ''); ?>">
+        <small class="text-muted">Leave blank to start immediately.</small>
+      </div>
+      <div class="mp-form-group">
+        <label for="discount_end_date">Discount ends (optional)</label>
+        <input class="mp-form-control" id="discount_end_date" name="discount_end_date" type="date" value="<?= html_escape($discount_end_date ?? ''); ?>">
+        <small class="text-muted">The end date is included. Leave blank for no end date.</small>
       </div>
       <div class="mp-form-group">
         <label for="tax_id"><?= $this->lang->line('tax'); ?> <span class="text-danger">*</span></label>
@@ -1235,15 +1249,19 @@ body.mp-mode-service .mp-service-only.mp-form-group { display: flex !important; 
     </div>
     <input type="file" name="item_image" id="item_image" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;" accept="image/png,image/jpeg,image/webp,image/avif,.avif">
     <input type="hidden" name="item_image_existing" id="item_image_existing" value="<?= htmlspecialchars((string)($item_image ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+    <input type="hidden" name="item_image_initial" id="item_image_initial" value="<?= htmlspecialchars((string)($item_image ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+    <input type="hidden" name="remove_item_image" id="remove_item_image" value="0">
     <button type="button" class="mp-qa-btn" id="choose_existing_product_image" style="margin-top:10px;background:var(--mp-surface);color:var(--mp-ink);border:1px solid var(--mp-border);">Choose from uploaded product images</button>
+    <button type="button" class="mp-qa-btn" onclick="clearProductImage()" style="margin:10px 0 0 6px;background:var(--mp-surface);color:var(--mp-danger);border:1px solid var(--mp-border);">Remove image from product</button>
     <p class="mp-form-hint">Reuse a product image already uploaded for this store, or upload a new image above.</p>
     <div id="image_preview_wrap" style="margin-top:12px;display:none;">
       <img id="image_preview" src="" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid var(--mp-border);">
-      <button type="button" class="btn-xs-danger" onclick="removeImagePreview()" style="margin-left:8px;"><i class="fa fa-trash"></i></button>
+      <button type="button" class="mp-qa-btn" onclick="removeImagePreview()" style="margin-left:8px;background:var(--mp-surface);color:var(--mp-ink);border:1px solid var(--mp-border);">Cancel upload</button>
     </div>
     <div id="selected_product_image_preview" style="margin-top:12px;display:none;">
       <img id="selected_product_image_thumb" src="" alt="Selected product image" style="max-width:120px;max-height:120px;border-radius:8px;border:1px solid var(--mp-border);">
       <span id="selected_product_image_path" class="mp-form-hint" style="display:block;"></span>
+      <button type="button" class="mp-qa-btn" onclick="resetProductImageSelection()" style="margin-top:6px;background:var(--mp-surface);color:var(--mp-ink);border:1px solid var(--mp-border);">Cancel image selection</button>
     </div>
     <?php if(!empty($q_id) && isset($item_image) && !empty($item_image)): ?>
     <div id="current_product_image_photo" style="margin-top:12px;">
@@ -1372,6 +1390,30 @@ function toggleCommissionValue() {
 
 $(function(){
   $("#discount_type").val('<?=$discount_type; ?>');
+  function updateDiscountPricePreview(){
+    var value = function(id){ return parseFloat(String($('#' + id).val() || '').replace(/,/g, '')) || 0; };
+    var separateRetail = <?= $auto_retail_markup ? 'true' : 'false'; ?>;
+    var sale = value('sales_price');
+    var retail = value('mrp');
+    var base = separateRetail ? retail : (sale > 0 ? sale : retail);
+    var discount = value('discount');
+    var type = String($('#discount_type').val() || '').toLowerCase();
+    var currency = <?= json_encode($CI->currency()); ?>;
+    var output = 'Selling price: ' + currency + base.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    if(discount > 0 && type === 'finalprice'){
+      var finalPrice = Math.min(base, discount);
+      output = 'Regular selling price ' + currency + base.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' → final sale price ' + currency + finalPrice.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    } else if(discount > 0 && type === 'fixed'){
+      var afterAmountOff = Math.max(0, base - discount);
+      output = currency + discount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' off ' + currency + base.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' → ' + currency + afterAmountOff.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    } else if(discount > 0 && type === 'percentage'){
+      var afterPercentOff = Math.max(0, base - (base * discount / 100));
+      output = discount + '% off ' + currency + base.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' → ' + currency + afterPercentOff.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+    document.getElementById('discount_price_preview').textContent = output;
+  }
+  $('#discount_type, #discount, #sales_price, #mrp').on('change input', updateDiscountPricePreview);
+  updateDiscountPricePreview();
   <?php if(isset($q_id)): ?>
   $("#store_id").attr('readonly',true);
   <?php endif; ?>
@@ -1403,14 +1445,16 @@ $(function(){
   // Image upload preview
   $('#item_image').on('change', function(){
     if(this.files && this.files[0]){
-      var currentImage = document.getElementById('current_product_image_photo');
-      if(currentImage) currentImage.style.display = 'none';
       var file = this.files[0];
       if(file.size > 1048576){
         toastr["warning"]("Image size must be less than 1MB.");
         $(this).val('');
         return;
       }
+      document.getElementById('remove_item_image').value = '0';
+      var currentImage = document.getElementById('current_product_image_photo');
+      if(currentImage) currentImage.style.display = 'none';
+      document.getElementById('selected_product_image_preview').style.display = 'none';
       var reader = new FileReader();
       reader.onload = function(e){
         $('#image_preview').attr('src', e.target.result);
@@ -1424,6 +1468,26 @@ $(function(){
 function removeImagePreview(){
   $('#item_image').val('');
   $('#image_preview_wrap').hide();
+  resetProductImageSelection();
+}
+
+function resetProductImageSelection(){
+  var initial = document.getElementById('item_image_initial').value || '';
+  document.getElementById('item_image_existing').value = initial;
+  document.getElementById('remove_item_image').value = '0';
+  document.getElementById('selected_product_image_preview').style.display = 'none';
+  var currentImage = document.getElementById('current_product_image_photo');
+  if(currentImage) currentImage.style.display = initial ? 'block' : 'none';
+}
+
+function clearProductImage(){
+  document.getElementById('item_image').value = '';
+  document.getElementById('item_image_existing').value = '';
+  document.getElementById('remove_item_image').value = '1';
+  document.getElementById('image_preview_wrap').style.display = 'none';
+  document.getElementById('selected_product_image_preview').style.display = 'none';
+  var currentImage = document.getElementById('current_product_image_photo');
+  if(currentImage) currentImage.style.display = 'none';
 }
 
 // Reuse image files already attached to products in this store. New uploads
@@ -1468,6 +1532,9 @@ function removeImagePreview(){
     Object.keys(selectedGallery).forEach(addHiddenGalleryPath);
   }
   function chooseMain(entry){
+    document.getElementById('item_image').value = '';
+    document.getElementById('image_preview_wrap').style.display = 'none';
+    document.getElementById('remove_item_image').value = '0';
     document.getElementById('item_image_existing').value = entry.path;
     var currentImage = document.getElementById('current_product_image_photo');
     if(currentImage) currentImage.style.display = 'none';

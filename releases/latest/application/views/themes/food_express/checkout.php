@@ -211,6 +211,7 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
 
 
 
+
           <div style="height:1px; background:var(--fx-border); margin:16px 0;"></div>
 
           <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:800; color:var(--fx-ink);">
@@ -261,7 +262,7 @@ document.addEventListener('DOMContentLoaded',function(){
     document.getElementById('checkout-delivery').textContent=awaiting?'Choose an area':(selected?.dataset.quote==='1'?'Confirmed by restaurant':formatMoney(fee));
     document.getElementById('checkout-total').textContent=awaiting?'Choose delivery area':formatMoney(subtotal+fee);
   }
-  document.querySelectorAll('[name="delivery_method"],[name="shipping_city"]').forEach(el=>el.addEventListener('change',totals));document.querySelectorAll('[name="state"],[name="city"]').forEach(el=>el.addEventListener('input',totals));totals();
+  document.querySelectorAll('[name="delivery_method"],[name="shipping_city"],[name="payment_method"]').forEach(el=>el.addEventListener('change',totals));document.querySelectorAll('[name="state"],[name="city"]').forEach(el=>el.addEventListener('input',totals));totals();
 });
 let fxSelectedOutlet = parseInt(localStorage.getItem('sf_outlet_' + STORE_ID) || '<?= $fxSelectedOutlet; ?>', 10) || 0;
 document.addEventListener('DOMContentLoaded',function(){

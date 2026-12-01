@@ -8,13 +8,11 @@
   <meta http-equiv='Expires' content='0'>
   <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'>
   <title><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?> — <?= htmlspecialchars($page_title); ?></title>
-  <link rel='preconnect' href='https://fonts.googleapis.com'>
-  <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap' rel='stylesheet'>
   <link rel='stylesheet' href='<?= $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css'>
   <style>
     :root { --mp-primary: #0057FF; --mp-primary-dark: #0044CC; --mp-bg: #F1F5F9; --mp-surface: #FFFFFF; --mp-text: #0F172A; --mp-muted: #64748B; --mp-border: #E2E8F0; --mp-success: #10B981; --mp-danger: #EF4444; --mp-warning: #F59E0B; --mp-ink: #1E293B; --safe-bottom: env(safe-area-inset-bottom, 0px); }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
     #app { max-width: 430px; margin: 0 auto; background: var(--mp-surface); min-height: 100vh; position: relative; }
     .screen { padding: 12px 12px 120px; }
     .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-top: 8px; }
@@ -63,6 +61,8 @@
     .action-btn.view-btn { background: var(--mp-bg); color: var(--mp-primary); border: 1px solid var(--mp-border); }
     .action-btn.edit-btn { background: var(--mp-primary); color: #fff; }
     .action-btn.delete-btn { background: #FEF2F2; color: var(--mp-danger); border: 1px solid #FECACA; }
+    .action-btn.status-btn { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+    .action-btn.status-btn.inactive { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
     .badge { display: inline-block; font-size: 10px; font-weight: 600; padding: 3px 8px; border-radius: 20px; }
     .badge.variants { background: #E0E7FF; color: var(--mp-primary); }
     .load-more { display: block; width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--mp-border); background: #fff; color: var(--mp-primary); font-size: 15px; font-weight: 600; text-align: center; text-decoration: none; }
@@ -137,7 +137,7 @@
               $alt_label = 'Retail';
             }
           ?>
-            <div class='cat-item'>
+            <div class='cat-item' data-item-id='<?= (int)$item->id; ?>' data-active='<?= (int)$item->status === 1 ? 1 : 0; ?>'>
               <div class='left'>
                 <div class='name'>
                   <a href='<?= base_url('mobile/product_view/' . (int)$item->id); ?>'><?= htmlspecialchars($item->item_name); ?></a>
@@ -173,11 +173,11 @@
                 <?php endif; ?>
                 <?php if(permissions('items_edit')): ?>
                   <a href='<?= base_url('mobile/product/' . (int)$item->id); ?>' class='action-btn edit-btn'>Edit</a>
+                  <button type='button' class='action-btn status-btn <?= (int)$item->status === 1 ? 'inactive' : ''; ?>' onclick='toggleCatalogueStatus(<?= (int)$item->id; ?>, this)'><?= (int)$item->status === 1 ? 'Deactivate' : 'Activate'; ?></button>
                 <?php endif; ?>
                 <?php if(permissions('items_delete')): ?>
                   <button type='button' class='action-btn delete-btn' onclick='deleteProduct(<?= (int)$item->id; ?>, "<?= htmlspecialchars($item->item_name, ENT_QUOTES); ?>")'>Delete</button>
                 <?php endif; ?>
-              </div>
               </div>
             </div>
           <?php endforeach; ?>
@@ -317,6 +317,44 @@
           mpError(mpErrorText(err));
         });
       }, null, {danger: true, okText: 'Delete'});
+    }
+
+    function toggleCatalogueStatus(id, button){
+      var row = button.closest('.cat-item');
+      var currentlyActive = row.dataset.active === '1';
+      var perform = function(){
+        button.disabled = true;
+        var fd = new FormData();
+        fd.append('item_id', id);
+        fd.append('<?= $this->security->get_csrf_token_name(); ?>', '<?= $this->security->get_csrf_hash(); ?>');
+        mpFetchJson('<?= base_url('mobile/toggle_catalogue_item_status'); ?>', {method:'POST', body:fd})
+          .then(function(data){
+            if(data.status !== 'success') throw new Error(data.message || 'Product status could not be changed.');
+            row.dataset.active = String(data.active);
+            var badge = row.querySelector('.name .badge:not(.variants)');
+            if(data.active){
+              if(badge) badge.remove();
+              button.textContent = 'Deactivate';
+              button.classList.add('inactive');
+            } else {
+              if(!badge){
+                badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.style.cssText = 'background:#FEF2F2;color:#B91C1C;';
+                badge.textContent = 'Inactive';
+                row.querySelector('.name').appendChild(badge);
+              }
+              button.textContent = 'Activate';
+              button.classList.remove('inactive');
+            }
+            if((currentlyActive && '<?= $status_filter; ?>' === 'active' && !data.active) || (!currentlyActive && '<?= $status_filter; ?>' === 'inactive' && data.active)) row.remove();
+            if(typeof mpSuccess === 'function') mpSuccess(data.message);
+          })
+          .catch(function(err){ if(typeof mpError === 'function') mpError(mpErrorText(err)); else alert(mpErrorText(err)); })
+          .finally(function(){ button.disabled = false; });
+      };
+      if(currentlyActive) mpConfirm('Deactivate this product? It will no longer be available for sales.', perform, null, {danger:true, okText:'Deactivate'});
+      else perform();
     }
   </script>
 </body>

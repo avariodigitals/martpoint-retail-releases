@@ -1589,6 +1589,18 @@ class Online_store extends MY_Controller {
 			$data['industry_fields_json'] = json_encode($fields);
 		}
 		$uploadedPath = null;
+		$reusedImage = str_replace('\\', '/', trim((string)$this->input->post('service_image_reuse')));
+		if($reusedImage !== '' && empty($_FILES['service_image']['name'])){
+			$storeRoot = realpath(FCPATH.'uploads/storefront/'.$storeId);
+			$realImage = strpos($reusedImage, 'uploads/storefront/'.$storeId.'/') === 0 ? realpath(FCPATH.$reusedImage) : false;
+			$storeOwned = $storeRoot && $realImage && strpos($realImage, $storeRoot.DIRECTORY_SEPARATOR) === 0 && is_file($realImage);
+			if(!$storeOwned && strpos($reusedImage,'uploads/items/')===0){
+				$storeOwned = $this->db->where('store_id',$storeId)->where('item_image',$reusedImage)->count_all_results('db_items') > 0;
+				if(!$storeOwned && $this->db->table_exists('db_item_images')) $storeOwned = $this->db->where('store_id',$storeId)->where('image_path',$reusedImage)->count_all_results('db_item_images') > 0;
+			}
+			if(!$storeOwned){echo json_encode(['status'=>'error','message'=>'Choose an image already owned by this store.']);return;}
+			$data['service_image'] = $reusedImage;
+		}
 		if(!empty($_FILES['service_image']['name'])){
 			$mediaCheck = check_media_storage_limit();
 			if($mediaCheck !== true){
@@ -2509,6 +2521,10 @@ class Online_store extends MY_Controller {
 		$this->theme_engine->init($storeId);
 		$theme=$this->theme_engine->currentTheme();
 		$key=(string)($theme->theme_key ?? '');
+		if(in_array($key,['lumiere','skinora'],true)){
+			$this->load->helper('lumiere_content');
+			return ['key'=>'lumiere','building'=>false,'name'=>(string)($theme->theme_name ?? 'Lumière'),'fields'=>mp_lumiere_fields()];
+		}
 		$building=in_array($key,['framework_atelier','vector_systems'],true);
 		if($building){
 			$this->load->helper('building_content');
@@ -2535,9 +2551,10 @@ class Online_store extends MY_Controller {
 		$json=$settings->theme_content_json ?? '';
 		$isFood = $catalog['key'] === 'food_express';
 		$isMaisonForme = $catalog['key'] === 'maison_forme';
+		$isLumiere = $catalog['key'] === 'lumiere';
 		$values = $catalog['building']
 			? mp_building_values($json, $catalog['key'])
-			: ($isFood ? mp_food_values($json) : ($isMaisonForme ? mp_maison_forme_values($json) : mp_botanical_values($json)));
+			: ($isFood ? mp_food_values($json) : ($isMaisonForme ? mp_maison_forme_values($json) : ($isLumiere ? mp_lumiere_values($json) : mp_botanical_values($json))));
 		$data=array_merge($this->data,[
 			'page_title'=>'Storefront Content',
 			'settings'=>$settings,
@@ -2548,6 +2565,31 @@ class Online_store extends MY_Controller {
 			'content_is_building'=>$catalog['building'],
 		]);
 		$data['content']=$this->load->view('online_store/theme_content',$data,true);$this->load->view('mp_layout',$data);
+	}
+
+	/** Store-scoped image choices for theme content image fields. */
+	public function theme_media_library(){
+		if(!$this->_can_edit()){$this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(['success'=>false,'images'=>[]]));return;}
+		$storeId=(int)get_current_store_id();$images=[];$add=function($path,$label='')use(&$images){
+			$path=str_replace('\\','/',trim((string)$path));
+			if($path===''||strpos($path,'uploads/')!==0||strpos($path,'..')!==false)return;
+			$ext=strtolower(pathinfo($path,PATHINFO_EXTENSION));if(!in_array($ext,['jpg','jpeg','png','gif','webp','avif'],true))return;
+			$root=realpath(FCPATH.'uploads');$file=realpath(FCPATH.$path);if(!$root||!$file||strpos($file,$root.DIRECTORY_SEPARATOR)!==0||!is_file($file))return;
+			$images[$path]=['path'=>$path,'url'=>base_url($path),'label'=>trim((string)$label)?:basename($path)];
+		};
+		if($this->db->table_exists('db_items')){
+			foreach($this->db->select('item_name,item_image')->where('store_id',$storeId)->where('item_image !=','')->get('db_items')->result() as $row)$add($row->item_image,$row->item_name);
+		}
+		if($this->db->table_exists('db_item_images')){
+			foreach($this->db->select('g.image_path,i.item_name')->from('db_item_images g')->join('db_items i','i.id=g.item_id AND i.store_id=g.store_id','left')->where('g.store_id',$storeId)->order_by('g.id','DESC')->get()->result() as $row)$add($row->image_path,$row->item_name ?? 'Product gallery');
+		}
+		$settings=$this->storefront_model->getSettings($storeId);$content=json_decode((string)($settings->theme_content_json??''),true);
+		$walk=function($value,$label='')use(&$walk,$add){if(is_array($value)){foreach($value as $k=>$v)$walk($v,(string)$k);}elseif(is_string($value))$add($value,$label);};
+		if(is_array($content))$walk($content);
+		$base=FCPATH.'uploads/storefront/'.$storeId;
+		if(is_dir($base)){$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base,FilesystemIterator::SKIP_DOTS));foreach($it as $file){if(!$file->isFile())continue;$path=str_replace('\\','/',substr($file->getPathname(),strlen(FCPATH)));$add($path,$file->getFilename());}}
+		usort($images,function($a,$b){return strcasecmp($a['label'],$b['label']);});
+		$this->output->set_content_type('application/json')->set_output(json_encode(['success'=>true,'images'=>array_values($images),'csrf_hash'=>$this->security->get_csrf_hash()]));
 	}
 
 	public function save_theme_content(){
@@ -2978,6 +3020,16 @@ class Online_store extends MY_Controller {
 			if($this->db->field_exists('selling_mode','db_storefront_settings'))$data['selling_mode']='catalogue';
 			if($this->db->field_exists('show_prices','db_storefront_settings'))$data['show_prices']=0;
 		}
+		foreach(['store_logo','footer_logo'] as $logoField){
+			$reusePath=str_replace('\\','/',trim((string)$this->input->post($logoField.'_reuse')));
+			if($reusePath===''||!empty($_FILES[$logoField]['name'])||($logoField==='footer_logo'&&!$this->db->field_exists('footer_logo','db_storefront_settings')))continue;
+			$storeRoot=realpath(FCPATH.'uploads/storefront/'.$storeId);
+			$realImage=strpos($reusePath,'uploads/storefront/'.$storeId.'/')===0?realpath(FCPATH.$reusePath):false;
+			$storeOwned=$storeRoot&&$realImage&&strpos($realImage,$storeRoot.DIRECTORY_SEPARATOR)===0&&is_file($realImage);
+			if(!$storeOwned&&strpos($reusePath,'uploads/items/')===0){$storeOwned=$this->db->where('store_id',$storeId)->where('item_image',$reusePath)->count_all_results('db_items')>0;if(!$storeOwned&&$this->db->table_exists('db_item_images'))$storeOwned=$this->db->where('store_id',$storeId)->where('image_path',$reusePath)->count_all_results('db_item_images')>0;}
+			if(!$storeOwned){echo json_encode(['status'=>'error','message'=>'Choose an image already owned by this store.']);return;}
+			$data[$logoField]=$reusePath;
+		}
 		if(!empty($_FILES['store_logo']['name'])){
 			$media_check = check_media_storage_limit();
 			if($media_check !== true){
@@ -3247,6 +3299,19 @@ class Online_store extends MY_Controller {
 
 		$uploadedPaths = [];
 		foreach(['desktop_image' => $hasDesktopImage, 'mobile_image' => $hasMobileImage] as $field => $hasImage){
+			$reuseField = $field . '_reuse';
+			$reusePath = str_replace('\\', '/', trim((string)$this->input->post($reuseField)));
+			if(!$hasImage && $reusePath !== ''){
+				$storeRoot = realpath(FCPATH.'uploads/storefront/'.$storeId);
+				$realImage = strpos($reusePath, 'uploads/storefront/'.$storeId.'/') === 0 ? realpath(FCPATH.$reusePath) : false;
+				$storeOwned = $storeRoot && $realImage && strpos($realImage, $storeRoot.DIRECTORY_SEPARATOR) === 0 && is_file($realImage);
+				if(!$storeOwned && strpos($reusePath,'uploads/items/')===0){
+					$storeOwned = $this->db->where('store_id',$storeId)->where('item_image',$reusePath)->count_all_results('db_items') > 0;
+					if(!$storeOwned && $this->db->table_exists('db_item_images')) $storeOwned = $this->db->where('store_id',$storeId)->where('image_path',$reusePath)->count_all_results('db_item_images') > 0;
+				}
+				if(!$storeOwned){foreach($uploadedPaths as $uploadedPath) @unlink($uploadedPath);echo json_encode(['status'=>'error','message'=>'Choose an image already owned by this store.']);return;}
+				$data[$field] = $reusePath;
+			}
 			if(!$hasImage) continue;
 			$config = ['upload_path' => $uploadDir, 'allowed_types' => 'jpg|jpeg|png|gif|webp|avif', 'max_size' => 5120, 'file_name' => ($field === 'desktop_image' ? 'desktop_' : 'mobile_') . time()];
 			$this->upload->initialize($config);

@@ -20,10 +20,20 @@
   }
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]; }); }
   function money(v) { return (cfg.currencySymbol || cfg.currency) + ' ' + Number(v || 0).toFixed(2); }
+  var noticeTimer;
   function notice(message) {
     var host = d.querySelector('[data-mp-status]');
-    if (host) { host.textContent = message; host.setAttribute('role', 'status'); }
-    else w.alert(message);
+    if (!host) {
+      host = d.getElementById('mp-theme-notice');
+      if (!host) {
+        host = d.createElement('div'); host.id = 'mp-theme-notice';
+        host.setAttribute('role', 'status'); host.setAttribute('aria-live', 'polite');
+        host.style.cssText = 'position:fixed;z-index:100300;left:50%;bottom:22px;transform:translateX(-50%);max-width:calc(100vw - 28px);padding:12px 18px;border-radius:10px;background:#222127;color:#fff;font:600 14px/1.4 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.2);';
+        d.body.appendChild(host);
+      }
+      clearTimeout(noticeTimer); noticeTimer = setTimeout(function () { host.remove(); }, 3200);
+    }
+    host.textContent = message; host.setAttribute('role', 'status');
   }
   function emit(name, detail) { d.dispatchEvent(new w.CustomEvent(name, { detail: detail })); }
   function lineTotal(item) {
@@ -187,7 +197,8 @@
   d.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('[data-mp-add-to-cart],[data-mp-cart-remove]') : null;
     if (!b) return; e.preventDefault();
-    if (b.hasAttribute('data-mp-cart-remove')) remove(Number(b.dataset.mpCartRemove)); else add(fromButton(b));
+    if (b.hasAttribute('data-mp-cart-remove')) remove(Number(b.dataset.mpCartRemove));
+    else if (add(fromButton(b))) notice('Added to your cart.');
   });
   d.addEventListener('change', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-mp-cart-qty')) setQuantity(Number(e.target.dataset.mpCartQty), e.target.value); });
   d.addEventListener('submit', function (e) {

@@ -19,11 +19,11 @@
   <p class="lead">Need help? Reach the MartPoint team through any channel. The support portal is the best place to submit and track requests.</p>
 
   <div class="mp-contact-grid">
-    <a href="tel:08037978230" class="mp-contact-card">
+    <a href="tel:+2342017001229" class="mp-contact-card">
       <div class="icon"><i class="fa fa-phone"></i></div>
       <div class="text">
         <div class="title">Call us</div>
-        <div class="desc">0803 797 8230</div>
+        <div class="desc">+2342017001229</div>
       </div>
     </a>
 

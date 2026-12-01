@@ -8,13 +8,11 @@
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?> — Online Products</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css">
   <style>
     :root { --mp-primary: #0057FF; --mp-primary-dark: #0044CC; --mp-bg: #F1F5F9; --mp-surface: #FFFFFF; --mp-text: #0F172A; --mp-ink: #1E293B; --mp-muted: #64748B; --mp-border: #E2E8F0; --mp-success: #10B981; --mp-danger: #EF4444; --mp-indigo: #4F46E5; --safe-bottom: env(safe-area-inset-bottom, 0px); }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
     #app { max-width: 430px; margin: 0 auto; background: var(--mp-surface); min-height: 100vh; position: relative; }
     .screen { padding: 12px 12px 100px; }
     .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-top: 8px; }
@@ -37,7 +35,7 @@
     .mp-select-trigger { width: 100%; padding: 12px 14px; border: 1px solid var(--mp-border); border-radius: 12px; background: #fff; font-size: 15px; color: var(--mp-text); cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
     .mp-select-trigger.placeholder { color: var(--mp-muted); }
     .mp-select-trigger .chev { color: var(--mp-muted); margin-left: 8px; }
-    .mp-select-options { display: none; position: absolute; top: 100%; left: 0; right: 0; z-index: 200; background: #fff; border: 1px solid var(--mp-border); border-radius: 12px; max-height: 220px; overflow-y: auto; margin-top: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .mp-select-options { display: none; position: relative; z-index: 10; background: #fff; border: 1px solid var(--mp-border); border-radius: 12px; max-height: 220px; overflow-y: auto; margin-top: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
     .mp-select-options.open { display: block; }
     .mp-option { padding: 12px 14px; border-bottom: 1px solid var(--mp-border); cursor: pointer; font-size: 14px; }
     .mp-option:last-child { border-bottom: none; }
@@ -135,7 +133,7 @@
             <input type="checkbox" class="product-check row-check" value="<?= (int)$p->id; ?>" onchange="onRowCheck(this)">
             <?php endif; ?>
             <?php if(!empty($p->item_image) && file_exists($p->item_image)): ?>
-              <img src="<?= base_url($p->item_image); ?>" alt="" class="product-thumb">
+              <img src="<?= base_url($p->item_image); ?>" alt="" class="product-thumb" loading="lazy" decoding="async">
             <?php else: ?>
               <div class="product-thumb" style="display:flex;align-items:center;justify-content:center;color:#94A3B8;font-size:20px;"><i class="fa fa-image"></i></div>
             <?php endif; ?>
@@ -170,6 +168,10 @@
         <?php endforeach; ?>
       <?php else: ?>
         <div class="empty">No products found.</div>
+      <?php endif; ?>
+      <?php if(!empty($has_more)): ?>
+        <?php $next_query = http_build_query(array_filter(['search' => $search ?? '', 'category' => $category_id ?? 0, 'page' => ($product_page ?? 1) + 1], function($v){ return $v !== '' && $v !== 0; })); ?>
+        <a class="sync-btn" style="display:block;text-align:center;text-decoration:none;" href="<?= base_url('mobile/online_store/products?' . $next_query); ?>">Load more products</a>
       <?php endif; ?>
     </section>
     <?php $this->load->view('mobile/bottom_nav', ['active' => 'more']); ?>

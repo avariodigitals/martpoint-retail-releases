@@ -3050,6 +3050,7 @@ class Storefront extends CI_Controller {
 	private function _verifyAndFulfilPaystackOrder($order, $reference){
 		$this->load->model('paystack_model', 'paystack');
 		$verify = $this->paystack->verify_transaction($reference, $order->store_id);
+		$settlementAmount = (float)($verify['requested_amount'] ?? $verify['amount'] ?? 0);
 
 		// Full verification contract: gateway success + reference belongs to
 		// this order + amount matches the order total + currency matches the
@@ -3058,7 +3059,7 @@ class Storefront extends CI_Controller {
 		$wrongCurrency = false;
 		if($verify['status'] && $verify['payment_status'] === 'success'
 			&& $verify['reference'] === $order->order_code
-			&& abs((float)$verify['amount'] - (float)$order->grand_total) < 0.01){
+			&& abs($settlementAmount - (float)$order->grand_total) < 0.01){
 
 			$verified = true;
 			$storeCur = $this->_storeCurrencyCode($order->store_id);
@@ -3068,7 +3069,7 @@ class Storefront extends CI_Controller {
 				log_message('error', "Paystack currency mismatch on order {$order->id}: gateway {$verify['currency']} vs store {$storeCur}");
 			}
 		} else if(!empty($verify['status'])){
-			log_message('error', "Paystack verify failed checks on order {$order->id}: status=" . ($verify['payment_status'] ?? '?') . " ref=" . ($verify['reference'] ?? '?') . " amount=" . ($verify['amount'] ?? '?') . " expected={$order->grand_total}");
+			log_message('error', "Paystack verify failed checks on order {$order->id}: status=" . ($verify['payment_status'] ?? '?') . " ref=" . ($verify['reference'] ?? '?') . " requested_amount=" . $settlementAmount . " customer_debit=" . ($verify['amount'] ?? '?') . " expected={$order->grand_total}");
 		}
 
 		if(!$verified){
@@ -3083,7 +3084,7 @@ class Storefront extends CI_Controller {
 				$ledger = $this->onlinepay->recordGatewayMoney($order, [
 					'provider'  => 'paystack',
 					'reference' => $reference,
-					'amount'    => $verify['amount'] ?? 0,
+					'amount'    => min($settlementAmount, (float)$order->grand_total),
 					'transaction_amount' => $verify['amount'] ?? 0,
 					'currency'  => $verify['currency'] ?? null,
 					'transaction_currency' => $verify['currency'] ?? null,
@@ -3109,14 +3110,14 @@ class Storefront extends CI_Controller {
 		$ledger = $this->onlinepay->recordGatewayMoney($order, [
 			'provider'  => 'paystack',
 			'reference' => $reference,
-			'amount'    => $verify['amount'],
+			'amount'    => $settlementAmount,
 			'transaction_amount' => $verify['amount'],
 			'currency'  => $verify['currency'] ?? null,
 			'transaction_currency' => $verify['currency'] ?? null,
 		], 'the card payment page');
 		$claimed = $this->storefront_model->claimPaidOrder($order->id, [
 			'paystack_reference' => $reference,
-			'paystack_amount' => $verify['amount'],
+			'paystack_amount' => $settlementAmount,
 			'order_status' => 'paid'
 		]);
 		if($claimed){
