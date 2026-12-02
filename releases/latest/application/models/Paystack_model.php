@@ -370,7 +370,8 @@ class Paystack_model extends CI_Model {
 		$config['transaction_charge'] = (int)round($platform_fee * 100);
 		$config['bearer'] = (($settings->fee_bearer ?? 'platform') === 'merchant') ? 'subaccount' : 'account';
 		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee,
-			'fee_policy'=>$fee_policy, 'base_amount'=>round($amount, 2), 'checkout_amount'=>$checkout_amount, 'payout_account'=>$account);
+			'fee_policy'=>$fee_policy, 'fee_percent'=>$fee_percent, 'fee_cap'=>$fee_cap,
+			'base_amount'=>round($amount, 2), 'checkout_amount'=>$checkout_amount, 'payout_account'=>$account);
 	}
 
 	/** Create a unique Paystack reference and persist its order/fee snapshot. */

@@ -897,6 +897,12 @@ class Storefront extends CI_Controller {
 				$data['paystack_public_key'] = $ps->public_key ?? '';
 				$data['paystack_test_mode'] = $ps->test_mode ?? 1;
 			}
+			$feeQuote = $this->paystack->get_split_config(0, $storeId);
+			if(!empty($feeQuote['status'])){
+				$data['paystack_fee_percent'] = (float)$feeQuote['fee_percent'];
+				$data['paystack_fee_cap'] = (float)$feeQuote['fee_cap'];
+				$data['paystack_fee_policy'] = (string)$feeQuote['fee_policy'];
+			}
 		}
 		$this->theme_engine->view(($lumiereCheckout || $mediqCheckout || $htmlThemeCheckout) ? 'checkout' : 'cart', $data);
 	}
@@ -915,7 +921,12 @@ class Storefront extends CI_Controller {
 		if (in_array((string)($order->payment_status ?? ''), ['paid','refunded'], true)
 			|| in_array((string)($order->order_status ?? ''), ['cancelled','completed'], true)
 			|| (float)$order->grand_total <= 0) {
-			return ['status'=>false, 'message'=>'This order cannot start another payment. Please check its status or contact the store.', 'csrf_hash'=>$csrf];
+			$cancelled = (string)($order->order_status ?? '') === 'cancelled';
+			return ['status'=>false, 'restart_checkout'=>$cancelled && !in_array((string)($order->payment_status ?? ''), ['paid','refunded'], true),
+				'message'=>$cancelled && !in_array((string)($order->payment_status ?? ''), ['paid','refunded'], true)
+					? 'This checkout was cancelled or expired. Tap Pay again to start a fresh checkout.'
+					: 'This order cannot start another payment. Please check its status or contact the store.',
+				'csrf_hash'=>$csrf];
 		}
 		if (!$this->_storefrontPaystackReady((int)$order->store_id)) {
 			return ['status'=>false, 'message'=>'MartPoint Pay is currently unavailable. Your order remains unpaid; please retry later or contact the store.', 'csrf_hash'=>$csrf];
