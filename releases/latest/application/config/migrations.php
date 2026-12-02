@@ -752,4 +752,12 @@ return [
 	],
 	// Add an explicit free delivery mode and improve shared storefront checkout spacing.
 	'4.0.9.321v' => '4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql',
+	// Let Central configure the MartPoint platform fee cap and record it in fleet terms.
+	'4.0.9.322v' => '4.0.9.322_paystack_central_fee_cap.sql',
+	// Add the Central-set MartPoint charge to buyer checkout totals and snapshot each provider request.
+	'4.0.9.323v' => '4.0.9.323_paystack_customer_platform_fee.sql',
+	// Let each fleet choose whether the buyer or store pays the platform share.
+	'4.0.9.324v' => '4.0.9.324_paystack_fleet_fee_policy.sql',
+	// Generate a unique Paystack reference per online-order payment attempt.
+	'4.0.9.325v' => '4.0.9.325_unique_paystack_order_attempts.sql',
 ];

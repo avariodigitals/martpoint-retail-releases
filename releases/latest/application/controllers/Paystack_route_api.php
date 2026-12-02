@@ -62,7 +62,7 @@ class Paystack_route_api extends MY_Controller {
             if (!$settings) return $this->respond(array('success'=>true, 'settings'=>array('configured'=>false,'enabled'=>0,'test_mode'=>1)));
             $safe = array('configured'=>!empty($settings->secret_key) && !empty($settings->public_key));
             foreach (array('public_key','enabled','test_mode','platform_fee_type','platform_fee_value',
-                'platform_fee_percent','platform_fee_fixed','fee_bearer','callback_url') as $key) {
+                'platform_fee_percent','platform_fee_fixed','platform_fee_cap','fee_bearer','callback_url') as $key) {
                 if (isset($settings->$key)) $safe[$key] = $settings->$key;
             }
             return $this->respond(array('success'=>true, 'settings'=>$safe));

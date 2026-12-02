@@ -996,7 +996,7 @@ function payWithPaystack(key,email,amount,reference,orderId,currency,split){
     onClose:function(){ window.mpCheckoutInProgress = false; showToast('Payment cancelled'); const btn=document.getElementById('checkout-btn'); if(btn){ btn.disabled=false; updateCheckoutBtn(); } }
   };
   if(split&&split.subaccount) config.subaccount=split.subaccount;
-  if(split&&split.transaction_charge) config.transaction_charge=split.transaction_charge;
+  if(split&&split.subaccount&&split.transaction_charge!==undefined) config.transaction_charge=split.transaction_charge;
   if(split&&split.bearer) config.bearer=split.bearer;
   const handler=PaystackPop.setup(config);
   handler.openIframe();

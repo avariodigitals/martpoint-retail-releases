@@ -4,9 +4,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class Paystack_model extends CI_Model {
 
 	var $table = 'db_paystack_settings';
-	const PLATFORM_FEE_PERCENT = 2.0;
+	const DEFAULT_PLATFORM_FEE_PERCENT = 2.0;
 	const PLATFORM_FEE_FIXED = 0.0;
-	const PLATFORM_FEE_CAP = 3000.0;
+	const DEFAULT_PLATFORM_FEE_CAP = 3000.0;
 	protected $fleet_credentials_cleared = false;
 	protected $fleet_settings_loaded = false;
 	protected $fleet_settings_cache = null;
@@ -17,6 +17,27 @@ class Paystack_model extends CI_Model {
 	{
 		$base = getenv('MP_PAYSTACK_API');
 		return $base ? rtrim($base, '/') : 'https://api.paystack.co';
+	}
+
+	/** Read Central's configurable MartPoint percentage, with legacy compatibility. */
+	private function configured_platform_fee_percent($settings)
+	{
+		if(isset($settings->platform_fee_percent)){
+			return min(100, max(0, (float)$settings->platform_fee_percent));
+		}
+		if(isset($settings->platform_fee_type) && strtolower((string)$settings->platform_fee_type) === 'percentage'){
+			return min(100, max(0, (float)($settings->platform_fee_value ?? 0)));
+		}
+		return self::DEFAULT_PLATFORM_FEE_PERCENT;
+	}
+
+	/** Read Central's configurable maximum MartPoint charge. */
+	private function configured_platform_fee_cap($settings)
+	{
+		if(isset($settings->platform_fee_cap) && is_numeric($settings->platform_fee_cap)){
+			return max(0, (float)$settings->platform_fee_cap);
+		}
+		return self::DEFAULT_PLATFORM_FEE_CAP;
 	}
 
 	public function get_settings($store_id = null)
@@ -202,44 +223,65 @@ class Paystack_model extends CI_Model {
 	{
 		if(empty($store_id)) { $store_id = get_current_store_id(); }
 		$reference = 'MP_' . uniqid() . '_' . time();
-		$post_data = array(
-			'email' => $email,
-			'amount' => round($amount * 100), // Paystack expects amount in kobo
-			'reference' => $reference,
-			'callback_url' => base_url('paystack/callback'),
-			'metadata' => $metadata
-		);
 		$split = $this->get_split_config($amount, $store_id);
 		if(!$split['status']){ return $split; }
+		$providerMetadata = array_merge((array)$metadata, array(
+			'martpoint_base_amount' => round((float)$amount, 2),
+			'martpoint_platform_fee' => round((float)$split['platform_fee'], 2),
+			'martpoint_checkout_amount' => round((float)$split['checkout_amount'], 2),
+			'martpoint_fee_policy' => $split['fee_policy'],
+		));
+		$post_data = array(
+			'email' => $email,
+			'amount' => (int)round($split['checkout_amount'] * 100), // Includes the Central MartPoint charge.
+			'reference' => $reference,
+			'callback_url' => base_url('paystack/callback'),
+			'metadata' => $providerMetadata
+		);
 		foreach(array('subaccount','transaction_charge','bearer') as $key){
 			if(array_key_exists($key, $split['config'])){ $post_data[$key] = $split['config'][$key]; }
+		}
+		if(!$this->db->field_exists('checkout_amount', 'db_paystack_payments')
+			|| !$this->db->field_exists('checkout_fee_policy', 'db_paystack_payments')){
+			return array('status'=>false, 'message'=>'Payment records need a database update before checkout can start.');
+		}
+		$link_data = array(
+			'store_id' => $store_id,
+			'customer_email' => $email,
+			'amount' => round((float)$amount, 2),
+			'checkout_amount' => round((float)$split['checkout_amount'], 2),
+			'checkout_fee_policy' => $split['fee_policy'],
+			'platform_fee' => round((float)$split['platform_fee'], 2),
+			'paystack_reference' => $reference,
+			'payment_status' => 'pending',
+			'meta_data' => json_encode($providerMetadata),
+		);
+		if(!$this->db->insert('db_paystack_payments', $link_data)){
+			return array('status'=>false, 'message'=>'The payment record could not be saved. Please retry checkout.');
 		}
 
 		$result = $this->api_request('POST', '/transaction/initialize', $post_data, $store_id);
 		if($result['status']) {
 			$data = $result['data'];
-			// Store the transaction record
-			$link_data = array(
-				'store_id' => $store_id,
-				'customer_email' => $email,
-				'amount' => $amount,
-				'platform_fee' => $split['platform_fee'],
-				'paystack_reference' => $reference,
+			$updated = $this->db->where('paystack_reference', $reference)->where('store_id', (int)$store_id)->update('db_paystack_payments', array(
 				'paystack_access_code' => $data['access_code'] ?? null,
 				'paystack_authorization_url' => $data['authorization_url'] ?? null,
-				'payment_status' => 'pending',
-				'meta_data' => json_encode($metadata)
-			);
-			$this->db->insert('db_paystack_payments', $link_data);
+			));
+			if(!$updated){
+				return array('status'=>false, 'message'=>'Paystack opened checkout, but MartPoint could not save the secure payment link. Contact the store before retrying.');
+			}
 
 			return array(
 				'status' => true,
 				'reference' => $reference,
 				'authorization_url' => $data['authorization_url'] ?? '',
 				'access_code' => $data['access_code'] ?? '',
-				'platform_fee' => $split['platform_fee']
+				'platform_fee' => $split['platform_fee'],
+				'checkout_amount' => $split['checkout_amount']
 			);
 		} else {
+			$this->db->where('paystack_reference', $reference)->where('store_id', (int)$store_id)
+				->update('db_paystack_payments', array('payment_status'=>'failed'));
 			$message = isset($result['message']) ? $result['message'] : 'The payment provider returned an unknown error';
 			return array('status' => false, 'message' => $message);
 		}
@@ -266,27 +308,38 @@ class Paystack_model extends CI_Model {
 		}
 		$split = $this->get_split_config($amount, $store_id);
 		if(!$split['status']){ return $split; }
+		$attempt = $this->create_online_order_payment_attempt($order, $split);
+		if(empty($attempt['status'])) return $attempt;
 		$email = filter_var((string)($order->customer_email ?? ''), FILTER_VALIDATE_EMAIL)
 			? $order->customer_email
 			: 'no-email+' . preg_replace('/[^a-z0-9.-]/i', '', (string)($order->order_code ?: ('order-' . (int)$order->id))) . '@payments.martpoint.app';
 		$post_data = array(
 			'email' => $email,
-			'amount' => (int)round($amount * 100),
-			'reference' => $order->order_code,
+			'amount' => (int)round($split['checkout_amount'] * 100),
+			'reference' => $attempt['reference'],
 			'callback_url' => $callback_url,
-			'metadata' => array('order_id' => (int)$order->id, 'store_id' => $store_id, 'source' => 'rx_invoice_link'),
+			'metadata' => array(
+				'order_id' => (int)$order->id, 'store_id' => $store_id, 'source' => 'rx_invoice_link',
+				'martpoint_base_amount' => round($amount, 2),
+				'martpoint_platform_fee' => round((float)$split['platform_fee'], 2),
+				'martpoint_checkout_amount' => round((float)$split['checkout_amount'], 2),
+				'martpoint_fee_policy' => $split['fee_policy'],
+			),
 		);
 		foreach(array('subaccount','transaction_charge','bearer') as $key){
 			if(array_key_exists($key, $split['config'])){ $post_data[$key] = $split['config'][$key]; }
 		}
 		$result = $this->api_request('POST', '/transaction/initialize', $post_data, $store_id);
 		if(!$result['status']){
+			$this->update_online_order_payment_attempt($attempt['reference'], 'failed', $store_id);
 			return array('status'=>false, 'message'=>$result['message'] ?? 'The card payment page could not be opened.');
 		}
+		$this->update_online_order_payment_attempt($attempt['reference'], 'initialized', $store_id);
 		return array('status'=>true,
 			'authorization_url' => (string)($result['data']['authorization_url'] ?? ''),
-			'reference' => $order->order_code,
-			'platform_fee' => $split['platform_fee']);
+			'reference' => $attempt['reference'],
+			'platform_fee' => $split['platform_fee'],
+			'checkout_amount' => $split['checkout_amount']);
 	}
 
 	/** Return the safe split fields for server- or InlineJS-initialized checkout. */
@@ -294,23 +347,83 @@ class Paystack_model extends CI_Model {
 	{
 		$account = $this->get_payout_account($store_id);
 		$settings = $this->get_settings($store_id);
-		// MartPoint's fleet charge is fixed by policy: 2%, with no fixed fee,
-		// capped at ₦3,000. Paystack's customer processing-fee preference is
-		// configured separately in Paystack Dashboard.
+		// Central sets the platform fee; each fleet selects whether it is added to
+		// checkout or deducted from its payout. Paystack processing-fee pass-through
+		// remains the account-level Dashboard setting.
 		$amount = max(0, (float)$amount);
-		$platform_fee = min(self::PLATFORM_FEE_CAP, round($amount * self::PLATFORM_FEE_PERCENT / 100, 2));
+		$fee_percent = $this->configured_platform_fee_percent($settings);
+		$fee_cap = $this->configured_platform_fee_cap($settings);
+		$platform_fee = min($fee_cap, round($amount * $fee_percent / 100, 2));
+		$fee_policy = in_array(($account->checkout_fee_policy ?? 'buyer_pays_all'), array('buyer_pays_all','shared'), true)
+			? ($account->checkout_fee_policy ?? 'buyer_pays_all') : 'buyer_pays_all';
+		$checkout_amount = round($amount + ($fee_policy === 'buyer_pays_all' ? $platform_fee : 0), 2);
+		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1){
+			return array('status'=>false, 'message'=>'This store has no active payout account for online payments.');
+		}
 		if($platform_fee > $amount){
 			return array('status'=>false, 'message'=>'The configured platform fee cannot exceed the payment amount');
 		}
 		$config = array();
-		if($account && !empty($account->provider_subaccount_code) && (int)$account->enabled === 1){
-			$config['subaccount'] = $account->provider_subaccount_code;
-			if($platform_fee > 0){ $config['transaction_charge'] = (int)round($platform_fee * 100); }
-			// Make the split fee bearer explicit. Customer fee pass-through is
-			// separately controlled by a Paystack Dashboard preference.
-			$config['bearer'] = (($settings->fee_bearer ?? 'platform') === 'merchant') ? 'subaccount' : 'account';
+		$config['subaccount'] = $account->provider_subaccount_code;
+		// Always send the transaction-level amount, including zero, so a stale
+		// percentage_charge saved on an older subaccount cannot override Central.
+		$config['transaction_charge'] = (int)round($platform_fee * 100);
+		$config['bearer'] = (($settings->fee_bearer ?? 'platform') === 'merchant') ? 'subaccount' : 'account';
+		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee,
+			'fee_policy'=>$fee_policy, 'base_amount'=>round($amount, 2), 'checkout_amount'=>$checkout_amount, 'payout_account'=>$account);
+	}
+
+	/** Create a unique Paystack reference and persist its order/fee snapshot. */
+	public function create_online_order_payment_attempt($order, array $split)
+	{
+		if(!$this->db->table_exists('db_online_order_paystack_attempts')){
+			return array('status'=>false, 'message'=>'Online payments need a database update before checkout can start.');
 		}
-		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee, 'payout_account'=>$account);
+		try {
+			$nonce = strtoupper(bin2hex(random_bytes(8)));
+		} catch(Throwable $e) {
+			$nonce = strtoupper(str_replace('.', '', uniqid('', true)));
+		}
+		$store_id = (int)$order->store_id;
+		$order_id = (int)$order->id;
+		$reference = 'MPOS-'.$store_id.'-'.$order_id.'-'.$nonce;
+		$now = date('Y-m-d H:i:s');
+		$inserted = $this->db->insert('db_online_order_paystack_attempts', array(
+			'store_id'=>$store_id,
+			'online_order_id'=>$order_id,
+			'reference'=>$reference,
+			'checkout_amount'=>round((float)$split['checkout_amount'], 2),
+			'platform_fee'=>round((float)$split['platform_fee'], 2),
+			'fee_policy'=>$split['fee_policy'],
+			'status'=>'initializing',
+			'created_at'=>$now,
+			'updated_at'=>$now,
+		));
+		if(!$inserted){ return array('status'=>false, 'message'=>'Could not prepare a new payment attempt. Please retry.'); }
+		$orderSnapshot = array(
+			'paystack_reference'=>$reference,
+			'paystack_checkout_amount'=>round((float)$split['checkout_amount'], 2),
+			'paystack_platform_fee'=>round((float)$split['platform_fee'], 2),
+			'paystack_fee_policy'=>$split['fee_policy'],
+		);
+		foreach(array_keys($orderSnapshot) as $column){
+			if(!$this->db->field_exists($column, 'db_online_orders')){
+				$this->db->where('reference', $reference)->update('db_online_order_paystack_attempts', array('status'=>'failed','updated_at'=>$now));
+				return array('status'=>false, 'message'=>'Online orders need a database update before checkout can start.');
+			}
+		}
+		if(!$this->db->where('id', $order_id)->where('store_id', $store_id)->update('db_online_orders', $orderSnapshot)){
+			$this->db->where('reference', $reference)->update('db_online_order_paystack_attempts', array('status'=>'failed','updated_at'=>$now));
+			return array('status'=>false, 'message'=>'Could not save this payment attempt against the order. Please retry.');
+		}
+		return array('status'=>true, 'reference'=>$reference);
+	}
+
+	public function update_online_order_payment_attempt($reference, $status, $store_id)
+	{
+		if(!$this->db->table_exists('db_online_order_paystack_attempts')) return false;
+		return $this->db->where('reference', (string)$reference)->where('store_id', (int)$store_id)
+			->update('db_online_order_paystack_attempts', array('status'=>substr((string)$status, 0, 20), 'updated_at'=>date('Y-m-d H:i:s')));
 	}
 
 	public function get_payout_account($store_id = null)
@@ -346,19 +459,49 @@ class Paystack_model extends CI_Model {
 	}
 
 	/** True when this fleet accepted the currently configured MartPoint Pay fees. */
-	public function has_current_paystack_terms_acceptance($store_id)
+	public function has_current_paystack_terms_acceptance($store_id, $fee_policy = null)
 	{
 		if(!$this->db->table_exists('db_payment_subaccount_acceptances')){ return false; }
 		$acceptance = $this->db->where('provider', 'paystack')->where('store_id', (int)$store_id)
 			->order_by('id', 'DESC')->limit(1)->get('db_payment_subaccount_acceptances')->row();
 		$settings = $this->get_settings($store_id);
 		if(!$acceptance || !$settings || empty($settings->public_key)){ return false; }
-		$percent = self::PLATFORM_FEE_PERCENT;
+		if($fee_policy === null){
+			$account = $this->get_payout_account($store_id);
+			$fee_policy = $account->checkout_fee_policy ?? 'buyer_pays_all';
+		}
+		$percent = $this->configured_platform_fee_percent($settings);
+		$fee_cap = $this->configured_platform_fee_cap($settings);
 		$fixed = self::PLATFORM_FEE_FIXED;
-		return $acceptance->terms_version === 'martpoint-pay-fees-2026-11-v2'
+		return $acceptance->terms_version === 'martpoint-pay-fees-2026-12-v6'
 			&& abs((float)$acceptance->platform_fee_percent - $percent) < 0.00005
+			&& abs((float)($acceptance->platform_fee_cap ?? self::DEFAULT_PLATFORM_FEE_CAP) - $fee_cap) < 0.005
 			&& abs((float)$acceptance->platform_fee_fixed - $fixed) < 0.005
-			&& $acceptance->fee_bearer === (($settings->fee_bearer ?? 'platform') === 'merchant' ? 'merchant' : 'platform');
+			&& ($acceptance->checkout_fee_policy ?? 'buyer_pays_all') === $fee_policy;
+	}
+
+	/** Update only a fleet's checkout charge choice, independent of bank details. */
+	public function update_checkout_fee_policy($store_id, $fee_policy, $accepted_by = '', $accepted_by_user_id = 0, $terms_accepted = false)
+	{
+		$store_id = (int)$store_id;
+		if(!in_array($fee_policy, array('buyer_pays_all','shared'), true)){
+			return array('status'=>false, 'message'=>'Choose one of the available checkout charge options.');
+		}
+		if(!$this->db->field_exists('checkout_fee_policy', 'db_payment_subaccounts')){
+			return array('status'=>false, 'message'=>'Update this fleet before changing checkout charge options.');
+		}
+		$account = $this->get_payout_account($store_id);
+		if(!$account){ return array('status'=>false, 'message'=>'Save a payout account before choosing a checkout charge option.'); }
+		if(!$this->has_current_paystack_terms_acceptance($store_id, $fee_policy)){
+			if(!$terms_accepted || !$this->record_paystack_terms_acceptance($store_id, $accepted_by, (int)$accepted_by_user_id, $fee_policy)){
+				return array('status'=>false, 'requires_terms'=>true, 'message'=>'Review and accept this checkout charge option before saving it.');
+			}
+		}
+		$saved = $this->db->where('id', (int)$account->id)->where('store_id', $store_id)
+			->update('db_payment_subaccounts', array('checkout_fee_policy'=>$fee_policy));
+		return $saved
+			? array('status'=>true, 'message'=>'Checkout charge option saved.')
+			: array('status'=>false, 'message'=>'Could not save the checkout charge option. Please retry.');
 	}
 
 	public function get_banks($store_id = null)
@@ -376,6 +519,9 @@ class Paystack_model extends CI_Model {
 	public function save_payout_account($store_id, $data)
 	{
 		$store_id = (int)$store_id;
+		if(!$this->db->field_exists('checkout_fee_policy', 'db_payment_subaccounts')){
+			return array('status'=>false, 'message'=>'Update this fleet before saving its payout account and checkout option.');
+		}
 		$account_number = preg_replace('/\D+/', '', (string)($data['account_number'] ?? ''));
 		$bank_code = trim((string)($data['bank_code'] ?? ''));
 		$email = trim((string)($data['email'] ?? ''));
@@ -383,12 +529,15 @@ class Paystack_model extends CI_Model {
 			return array('status'=>false, 'message'=>'A valid bank, 10-digit account number and payout email are required');
 		}
 		$enabled = !empty($data['enabled']);
-		$current_terms_accepted = $this->has_current_paystack_terms_acceptance($store_id);
+		$existing = $this->get_payout_account($store_id);
+		$postedFeePolicy = $data['checkout_fee_policy'] ?? ($existing->checkout_fee_policy ?? 'buyer_pays_all');
+		$fee_policy = in_array($postedFeePolicy, array('buyer_pays_all','shared'), true) ? $postedFeePolicy : 'buyer_pays_all';
+		$current_terms_accepted = $this->has_current_paystack_terms_acceptance($store_id, $fee_policy);
 		if($enabled && !$current_terms_accepted && empty($data['terms_accepted'])){
 			return array('status'=>false, 'message'=>'Review and accept the MartPoint Pay fees before activating payments');
 		}
 		if($enabled && !$current_terms_accepted && !empty($data['terms_accepted'])
-			&& !$this->record_paystack_terms_acceptance($store_id, $data['accepted_by'] ?? '', (int)($data['accepted_by_user_id'] ?? 0))){
+			&& !$this->record_paystack_terms_acceptance($store_id, $data['accepted_by'] ?? '', (int)($data['accepted_by_user_id'] ?? 0), $fee_policy)){
 			return array('status'=>false, 'message'=>'Your acceptance could not be saved, so MartPoint Pay was not activated. Please retry.');
 		}
 		$resolved = $this->resolve_payout_account($account_number, $bank_code, $store_id);
@@ -396,9 +545,8 @@ class Paystack_model extends CI_Model {
 		$resolved_name = trim((string)($resolved['data']['account_name'] ?? ''));
 		$store = $this->db->select('store_name')->where('id', $store_id)->get('db_store')->row();
 		$business_name = trim((string)($data['business_name'] ?? ($store->store_name ?? 'MartPoint Merchant')));
-		$existing = $this->get_payout_account($store_id);
 		$gateway_settings = $this->get_settings($store_id);
-		$percentage_charge = self::PLATFORM_FEE_PERCENT;
+		$percentage_charge = $this->configured_platform_fee_percent($gateway_settings);
 		$payload = array(
 			'business_name' => $business_name,
 			'description' => 'MartPoint merchant payout account',
@@ -430,6 +578,7 @@ class Paystack_model extends CI_Model {
 			'provider_subaccount_code' => $sub_code, 'provider_account_id' => isset($provider['id']) ? (string)$provider['id'] : null,
 			'status' => $verified ? 'ACTIVE' : 'PENDING_VERIFICATION', 'provider_verified' => $verified ? 1 : 0,
 			'enabled' => !empty($data['enabled']) ? 1 : 0, 'last_error' => null,
+			'checkout_fee_policy' => $fee_policy,
 			'provider_payload' => json_encode($provider)
 		);
 		if($existing){ $ok = $this->db->where('id', $existing->id)->update('db_payment_subaccounts', $row); }
@@ -461,22 +610,24 @@ class Paystack_model extends CI_Model {
 	}
 
 	/** Save an immutable snapshot of the fee terms accepted at activation. */
-	private function record_paystack_terms_acceptance($store_id, $accepted_by, $accepted_by_user_id)
+	private function record_paystack_terms_acceptance($store_id, $accepted_by, $accepted_by_user_id, $fee_policy = 'buyer_pays_all')
 	{
-		if(!$this->db->table_exists('db_payment_subaccount_acceptances')){ return false; }
+		if(!$this->db->table_exists('db_payment_subaccount_acceptances')
+			|| !$this->db->field_exists('checkout_fee_policy', 'db_payment_subaccount_acceptances')){ return false; }
 		$settings = $this->get_settings($store_id);
 		if(!$settings){ return false; }
-		$percent = self::PLATFORM_FEE_PERCENT;
+		$percent = $this->configured_platform_fee_percent($settings);
+		$fee_cap = $this->configured_platform_fee_cap($settings);
 		$fixed = self::PLATFORM_FEE_FIXED;
-		$fee_bearer = ($settings->fee_bearer ?? 'platform') === 'merchant' ? 'merchant' : 'platform';
 		$example_amount = 10000.00;
-		$example_platform_fee = min(self::PLATFORM_FEE_CAP, round($example_amount * $percent / 100, 2));
-		$terms = 'MartPoint Pay platform charge is 2% of the payment, capped at NGN 3,000, with no fixed fee. It is deducted from the fleet settlement. On NGN 10,000, this platform charge is NGN '.number_format($example_platform_fee, 2, '.', '').'. Paystack processing fees are controlled by the separate Paystack Dashboard customer-fee setting; the customer-fee setting must be confirmed there.';
+		$example_platform_fee = min($fee_cap, round($example_amount * $percent / 100, 2));
+		$terms = 'Central sets the platform charge at '.number_format($percent, 2, '.', '').'% of the order, capped at NGN '.number_format($fee_cap, 2, '.', '').', with no fixed fee. The selected checkout policy is '.($fee_policy === 'shared' ? 'the store pays the platform charge from its payout while the buyer pays the payment processing charge' : 'the buyer pays all checkout charges, including the platform charge').'. On NGN 10,000, the platform charge is NGN '.number_format($example_platform_fee, 2, '.', '').'.';
 		return $this->db->insert('db_payment_subaccount_acceptances', array(
 			'provider'=>'paystack', 'store_id'=>(int)$store_id,
-			'terms_version'=>'martpoint-pay-fees-2026-11-v2',
+			'terms_version'=>'martpoint-pay-fees-2026-12-v6',
 			'platform_fee_percent'=>$percent, 'platform_fee_fixed'=>$fixed,
-			'fee_bearer'=>$fee_bearer, 'example_amount'=>$example_amount,
+			'platform_fee_cap'=>$fee_cap,
+			'fee_bearer'=>'platform', 'checkout_fee_policy'=>$fee_policy, 'example_amount'=>$example_amount,
 			'example_platform_fee'=>$example_platform_fee,
 			'terms_snapshot'=>$terms, 'accepted_by'=>substr((string)$accepted_by, 0, 64),
 			'accepted_by_user_id'=>$accepted_by_user_id > 0 ? $accepted_by_user_id : null,
@@ -540,10 +691,15 @@ class Paystack_model extends CI_Model {
 		return $this->db->update('db_paystack_payments', $update);
 	}
 
-	public function payment_matches($reference, $amount, $currency = 'NGN')
+	public function payment_matches($reference, $amount, $currency = 'NGN', $actualAmount = null)
 	{
 		$payment = $this->get_payment_by_reference($reference);
-		if(!$payment || abs((float)$payment->amount - (float)$amount) > 0.01){ return false; }
+		$expectedAmount = $payment ? (float)($payment->checkout_amount ?? $payment->amount) : 0;
+		if(!$payment || abs($expectedAmount - (float)$amount) > 0.01){ return false; }
+		// requested_amount can be greater than amount for partial debits. Never
+		// confirm a local payment unless the provider actually charged at least
+		// the amount this payment link represents.
+		if($actualAmount !== null && (float)$actualAmount + 0.01 < $expectedAmount){ return false; }
 		return empty($currency) || empty($payment->currency) || strtoupper($payment->currency) === strtoupper($currency);
 	}
 

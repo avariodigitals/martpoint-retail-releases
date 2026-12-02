@@ -923,16 +923,20 @@ class Storefront extends CI_Controller {
 		$gateway = $this->paystack->get_settings((int)$order->store_id);
 		$split = $this->paystack->get_split_config((float)$order->grand_total, (int)$order->store_id);
 		if (empty($split['status'])) return ['status'=>false, 'message'=>$split['message'] ?? 'MartPoint Pay could not prepare this payment.', 'csrf_hash'=>$csrf];
+		$attempt = $this->paystack->create_online_order_payment_attempt($order, $split);
+		if(empty($attempt['status'])) return ['status'=>false, 'message'=>$attempt['message'] ?? 'Could not prepare this payment.', 'csrf_hash'=>$csrf];
 		$orderEmail = filter_var((string)($order->customer_email ?? ''), FILTER_VALIDATE_EMAIL)
 			? $order->customer_email
 			: 'no-email+' . preg_replace('/[^a-z0-9.-]/i', '', (string)($order->order_code ?: ('order-' . (int)$order->id))) . '@payments.martpoint.app';
 		return [
 			'status'=>true, 'payment_required'=>true, 'gateway'=>'paystack',
 			'order_id'=>(int)$order->id, 'order_code'=>$order->order_code,
-			'amount_kobo'=>(int)round((float)$order->grand_total * 100),
+			'amount_kobo'=>(int)round((float)$split['checkout_amount'] * 100),
+			'checkout_fee_kobo'=>(int)round((float)$split['platform_fee'] * 100),
+			'checkout_fee_policy'=>$split['fee_policy'],
 			'public_key'=>$gateway->public_key,
 			'email'=>$orderEmail,
-			'reference'=>$order->order_code, 'paystack_split'=>$split['config'],
+			'reference'=>$attempt['reference'], 'paystack_split'=>$split['config'],
 			'currency'=>'NGN', 'csrf_hash'=>$csrf,
 		];
 	}
@@ -3053,7 +3057,10 @@ class Storefront extends CI_Controller {
 	private function _verifyAndFulfilPaystackOrder($order, $reference){
 		$this->load->model('paystack_model', 'paystack');
 		$verify = $this->paystack->verify_transaction($reference, $order->store_id);
-		$settlementAmount = (float)($verify['requested_amount'] ?? $verify['amount'] ?? 0);
+		$expectedCheckoutAmount = (float)($order->paystack_checkout_amount ?? 0);
+		if($expectedCheckoutAmount <= 0) $expectedCheckoutAmount = (float)$order->grand_total;
+		$requestedCheckoutAmount = (float)($verify['requested_amount'] ?? $verify['amount'] ?? 0);
+		$actualCustomerDebit = (float)($verify['amount'] ?? 0);
 
 		// Full verification contract: gateway success + reference belongs to
 		// this order + amount matches the order total + currency matches the
@@ -3061,8 +3068,9 @@ class Storefront extends CI_Controller {
 		$verified = false;
 		$wrongCurrency = false;
 		if($verify['status'] && $verify['payment_status'] === 'success'
-			&& $verify['reference'] === $order->order_code
-			&& abs($settlementAmount - (float)$order->grand_total) < 0.01){
+			&& $verify['reference'] === $reference
+			&& abs($requestedCheckoutAmount - $expectedCheckoutAmount) < 0.01
+			&& $actualCustomerDebit + 0.01 >= $expectedCheckoutAmount){
 
 			$verified = true;
 			$storeCur = $this->_storeCurrencyCode($order->store_id);
@@ -3072,7 +3080,7 @@ class Storefront extends CI_Controller {
 				log_message('error', "Paystack currency mismatch on order {$order->id}: gateway {$verify['currency']} vs store {$storeCur}");
 			}
 		} else if(!empty($verify['status'])){
-			log_message('error', "Paystack verify failed checks on order {$order->id}: status=" . ($verify['payment_status'] ?? '?') . " ref=" . ($verify['reference'] ?? '?') . " requested_amount=" . $settlementAmount . " customer_debit=" . ($verify['amount'] ?? '?') . " expected={$order->grand_total}");
+			log_message('error', "Paystack verify failed checks on order {$order->id}: status=" . ($verify['payment_status'] ?? '?') . " ref=" . ($verify['reference'] ?? '?') . " requested_amount=" . $requestedCheckoutAmount . " customer_debit=" . $actualCustomerDebit . " expected_checkout={$expectedCheckoutAmount}");
 		}
 
 		if(!$verified){
@@ -3082,30 +3090,23 @@ class Storefront extends CI_Controller {
 			// queue instead of dropping it in a log file. Money in the wrong currency
 			// is not the invoiced money, so it stays out of the order's ledger.
 			$this->load->model('online_payments_model', 'onlinepay');
-			if($verify['status'] && !$wrongCurrency && (string)($verify['reference'] ?? '') === (string)$order->order_code
+			if($verify['status'] && !$wrongCurrency && (string)($verify['reference'] ?? '') === (string)$reference
 				&& (string)($verify['payment_status'] ?? '') === 'success'){
-				$ledger = $this->onlinepay->recordGatewayMoney($order, [
-					'provider'  => 'paystack',
-					'reference' => $reference,
-					'amount'    => min($settlementAmount, (float)$order->grand_total),
-					'transaction_amount' => $verify['amount'] ?? 0,
-					'currency'  => $verify['currency'] ?? null,
-					'transaction_currency' => $verify['currency'] ?? null,
-				], 'the card payment page');
-				if($ledger['recorded'] || $ledger['duplicate']){
-					$settle = $this->onlinepay->settleOrder((int)$order->store_id, (int)$order->id, null, 'card payment');
-					if(!empty($ledger['covered']) || ($settle['state'] ?? '') === 'paid'){
-						$this->storefront_model->recordPurchaseEvent($order->id, 'paystack_verify');
-						$this->storefront_model->fulfilPaidOrder($order->id);
-						return $verify;
-					}
-					log_message('error', 'Paystack amount does not match online order ' . $order->id
-						. ' (settled ' . ($verify['amount'] ?? '?') . ' of ' . $order->grand_total . '); recorded and queued.');
-				}
+				$this->load->model('payment_reconcile_model','recon');
+				$this->recon->queue((int)$order->store_id, array(
+					'exception_type' => 'discrepancy', 'provider' => 'paystack',
+					'reference' => (string)$reference, 'order_id' => (int)$order->id,
+					'amount' => $actualCustomerDebit, 'expected_amount' => $expectedCheckoutAmount,
+					'currency' => $verify['currency'] ?? null,
+					'detail' => 'Verified Paystack payment did not match the checkout total for order '.$order->order_code.'. It was held for reconciliation and not applied to the order.',
+					'detected_by' => 'storefront_verify',
+					'payload' => $verify,
+				));
 			}
 			return false;
 		}
 
+		$this->paystack->update_online_order_payment_attempt($reference, 'success', (int)$order->store_id);
 		// Atomically claim the transition; only the winning request fulfils.
 		// The charge itself is recorded first, so the amount the customer actually
 		// sent is a fact next to the order rather than only a status word.
@@ -3113,14 +3114,14 @@ class Storefront extends CI_Controller {
 		$ledger = $this->onlinepay->recordGatewayMoney($order, [
 			'provider'  => 'paystack',
 			'reference' => $reference,
-			'amount'    => $settlementAmount,
-			'transaction_amount' => $verify['amount'],
+			'amount'    => (float)$order->grand_total,
+			'transaction_amount' => $actualCustomerDebit,
 			'currency'  => $verify['currency'] ?? null,
 			'transaction_currency' => $verify['currency'] ?? null,
 		], 'the card payment page');
 		$claimed = $this->storefront_model->claimPaidOrder($order->id, [
 			'paystack_reference' => $reference,
-			'paystack_amount' => $settlementAmount,
+			'paystack_amount' => (float)$order->grand_total,
 			'order_status' => 'paid'
 		]);
 		if($claimed){

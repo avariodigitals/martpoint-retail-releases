@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.321",
-    "previous_version": "4.0.9.319",
+    "version": "4.0.9.325",
+    "previous_version": "4.0.9.321",
     "release_date": "2026-12-02",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -436,8 +436,8 @@
         },
         {
             "path": "application/views/storefront/cart.php",
-            "hash": "7be9d44c641f25c0dd9df45f907f9e2e06feac923b80ad95b2bf79ecea9848ef",
-            "size": 38571
+            "hash": "2bb761e6f66b5121d078df26ef4ecd44eb03542f31565cb362c9c46d2bc3847c",
+            "size": 38605
         },
         {
             "path": "application/views/storefront/account_orders.php",
@@ -1841,8 +1841,8 @@
         },
         {
             "path": "application/views/themes/shared/cart.php",
-            "hash": "b80d84303079f0519afa0dfdb86b45209abce5d1461f1bf5f4681a3be005b81e",
-            "size": 82759
+            "hash": "d20b04e289a8d5162a4bbf320d3d78424ba3d32f066838772b590b1c7645d7d6",
+            "size": 82789
         },
         {
             "path": "application/views/themes/shared/blog.php",
@@ -5581,8 +5581,8 @@
         },
         {
             "path": "application/views/paystack_settings.php",
-            "hash": "fadd554fccfc02f7c430c3ad72014f2e7b4d8b1541d3b505ae14c2f102c19196",
-            "size": 19193
+            "hash": "48e34f9a05ebd10c97943684f3f0090c9a3dd9b68f48b2119ead18b12ddb3432",
+            "size": 23415
         },
         {
             "path": "application/views/print-sales-invoice-2.php",
@@ -7201,8 +7201,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "e3e9104ddbe87214ef3e5e71299e6a23e482280cd7e5cddb3b2151f13877741a",
-            "size": 50549
+            "hash": "c21977de1c2c0836ab9292d5a63d5e578011b12e87ffac38960f790502f9cc45",
+            "size": 51140
         },
         {
             "path": "application/config/routes.php",
@@ -7976,8 +7976,8 @@
         },
         {
             "path": "application/models/Paystack_model.php",
-            "hash": "546999d6a4cf8ede2b4481d376234e3fbebb97716282549c50f18ad91fef8397",
-            "size": 34506
+            "hash": "c521de3db2c74a007e8cd8652684bc572591a3a28e05e3bb09c880ffc36f3f7f",
+            "size": 43698
         },
         {
             "path": "application/models/Subscription_license_model.php",
@@ -8241,8 +8241,8 @@
         },
         {
             "path": "application/models/Storefront_model.php",
-            "hash": "a650f057a30ad952e503eeacb88e3865c384cef705bdde5ebd4f01affe48cca7",
-            "size": 204443
+            "hash": "24f220b9fe43b4a6d7372112b7eebd4d14016dfd78ca8c85f97b1304759390e9",
+            "size": 205121
         },
         {
             "path": "application/models/Pharmacy_batch_report_model.php",
@@ -9036,8 +9036,8 @@
         },
         {
             "path": "application/controllers/Paystack_route_api.php",
-            "hash": "1623da93f1dc20239725296765112bfc498b735ed62119516e1b3489c948b7cc",
-            "size": 10935
+            "hash": "4adceb6aa3dc8911ed9122beb83feb52633b535426e18e6c09e3e3670f6abe10",
+            "size": 10954
         },
         {
             "path": "application/controllers/Tax.php",
@@ -9071,8 +9071,8 @@
         },
         {
             "path": "application/controllers/Storefront.php",
-            "hash": "3f2a989f871198481f363e52f01c60b50329bed4de4c04845ac3a6b256b31575",
-            "size": 227151
+            "hash": "de582b62b4ff66dc90afa512ab445208e6cbfa11a5d2c668c8ab1c3458bb86b3",
+            "size": 227558
         },
         {
             "path": "application/controllers/Sh4_import.php",
@@ -9186,8 +9186,8 @@
         },
         {
             "path": "application/controllers/Paystack.php",
-            "hash": "3d221e30d21bffd0266ba356ce114c6b9227c936b9006b4da5772c69f642ae6d",
-            "size": 38818
+            "hash": "722a97b1be557980fd719d0cd65c1f80a89c6d1353671372c965039d2ce55692",
+            "size": 42023
         },
         {
             "path": "application/controllers/Debt_reminders.php",
@@ -13736,7 +13736,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "3127392a0cc763e7de826edad9ac212bc023ebe521c28e48e7da44d6ab454cf6",
+            "hash": "b2461f3fcf2a1119e231b9b08cabfd785abae8e600f068eabc10dfa96e1fe5a1",
             "size": 137993
         },
         {
@@ -20868,7 +20868,11 @@
         "4.0.9.319_item_final_sale_price_and_image_controls.sql",
         "4.0.9.320_mobile_product_media_controls.sql",
         "4.0.9.320_storefront_customer_verification_preference.sql",
-        "4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql"
+        "4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql",
+        "4.0.9.322_paystack_central_fee_cap.sql",
+        "4.0.9.323_paystack_customer_platform_fee.sql",
+        "4.0.9.324_paystack_fleet_fee_policy.sql",
+        "4.0.9.325_unique_paystack_order_attempts.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20877,6 +20881,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "ff92173d067598bbcccf404f91bca8c0ea7b27af56c35efe68a2e70a108f0989203938f61c000defdf9820c3c2d3c5e99bb18a58d683ca0816ab75f589322c06",
-    "changelog": "Release 4.0.9.321"
+    "signature": "e1fa03775382f106c0cbf8cbd223881af6cbf3b40ca566bd7b161fc33c1e7c33369c71421e3731f20afa4e21752a4931708bad73273ee6e51277ffd2332e1804",
+    "changelog": "Release 4.0.9.325"
 }

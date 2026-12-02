@@ -9,14 +9,19 @@
   $enabled = $s ? $s->enabled : 0;
   $test_mode = $s ? ($s->test_mode ?? 1) : 1;
   $webhook_secret = $s ? ($s->webhook_secret ?? '') : '';
-  $platform_fee_percent = 2.0;
+  $platform_fee_percent = $s
+    ? ($s->platform_fee_percent ?? (($s->platform_fee_type ?? 'none') === 'percentage' ? $s->platform_fee_value : 2.0))
+    : 2.0;
   $platform_fee_fixed = 0.0;
+  $platform_fee_cap = $s ? ($s->platform_fee_cap ?? 3000.0) : 3000.0;
   $fee_bearer = $s ? ($s->fee_bearer ?? 'platform') : 'platform';
   $payout = $payout_account ?? null;
+  $checkout_fee_policy = in_array(($checkout_fee_policy ?? ($payout->checkout_fee_policy ?? 'buyer_pays_all')), array('buyer_pays_all','shared'), true)
+    ? ($checkout_fee_policy ?? ($payout->checkout_fee_policy ?? 'buyer_pays_all')) : 'buyer_pays_all';
   $central_paystack_configured = $s && !empty($s->configured);
   $percent_label = rtrim(rtrim(number_format((float)$platform_fee_percent, 2, '.', ''), '0'), '.');
-  $platform_fee_label = '2% per payment, capped at ₦3,000 (no fixed fee)';
-  $example_platform_fee = min(3000, round(10000 * (float)$platform_fee_percent / 100, 2));
+  $platform_fee_label = rtrim(rtrim(number_format((float)$platform_fee_percent, 2, '.', ''), '0'), '.') . '% per payment, capped at ₦' . number_format($platform_fee_cap, 0) . ' (no fixed fee)';
+  $example_platform_fee = min($platform_fee_cap, round(10000 * (float)$platform_fee_percent / 100, 2));
   $has_current_fee_acceptance = !empty($paystack_terms_accepted);
 ?>
 <?php include"comman/code_flashdata.php"; ?>
@@ -61,23 +66,47 @@
 <?php if(empty($central_managed)): ?>
       <section class="mp-settings-section">
       <h4 class="mp-settings-section-title"><i class="fa fa-random"></i> Payment fee policy</h4>
-      <div class="alert alert-info mp-settings-note">MartPoint deducts 2% from the fleet settlement, capped at ₦3,000 per payment, with no fixed fee. Paystack's customer processing-fee pass-through is a separate Paystack Dashboard setting and must be confirmed there.</div>
+      <div class="alert alert-info mp-settings-note">Central controls the MartPoint charge added to the buyer's checkout total. The percentage and per-payment cap are set here; there is no fixed fee. Paystack's processing fee is added separately by the Paystack Dashboard setting.</div>
       <div class="form-group">
         <label class="col-sm-3 control-label">Platform charge</label>
-        <div class="col-sm-6"><p class="form-control-static"><strong>2%, capped at ₦3,000</strong> · no fixed fee</p></div>
-        <input type="hidden" name="platform_fee_percent" value="2">
+        <div class="col-sm-6">
+          <div class="input-group" style="max-width:250px;">
+            <input type="number" min="0" max="100" step="0.01" class="form-control" name="platform_fee_percent" value="<?=htmlspecialchars((string)$platform_fee_percent, ENT_QUOTES, 'UTF-8');?>">
+            <span class="input-group-addon">%</span>
+          </div>
+          <small class="help-block">Percentage of each payment. No fixed fee.</small>
+          <label for="platform_fee_cap" style="margin-top:10px;">Maximum fee per payment (₦)</label>
+          <input type="number" min="0" step="0.01" class="form-control" id="platform_fee_cap" name="platform_fee_cap" value="<?=htmlspecialchars((string)$platform_fee_cap, ENT_QUOTES, 'UTF-8');?>" style="max-width:250px;">
+        </div>
         <input type="hidden" name="platform_fee_fixed" value="0">
+        <div class="col-sm-6 col-sm-offset-3"><small class="help-block" id="paystack-fee-example"></small></div>
       </div>
       </section>
 <?php else: ?>
       <div class="alert alert-info mp-settings-note mp-managed-note">
-        <strong>Fleet payment fees are centrally controlled.</strong><br>
+        <strong>Choose how your store and buyer share checkout charges.</strong><br>
 <?php if($central_paystack_configured): ?>
-        Platform charge: <strong><?=htmlspecialchars($platform_fee_label, ENT_QUOTES, 'UTF-8');?></strong>. The customer's Paystack processing-fee treatment is controlled by the separate Paystack Dashboard setting.
+        Central sets the percentage and maximum charge. Your choice below determines whether the buyer pays the platform share or it comes from your payout. The payment-processing charge is shown at checkout.
 <?php else: ?>
-        Fee details will appear here after MartPoint Pay is activated centrally.
+        These choices will be available after online payments are activated centrally.
 <?php endif; ?>
       </div>
+<?php if($central_paystack_configured && !empty($checkout_fee_policy_available)): ?>
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="checkout_fee_policy">Checkout charge option</label>
+        <div class="col-sm-6">
+          <select class="form-control" id="checkout_fee_policy" name="checkout_fee_policy">
+            <option value="buyer_pays_all" <?= $checkout_fee_policy === 'buyer_pays_all' ? 'selected' : ''; ?>>Buyer pays all checkout charges</option>
+            <option value="shared" <?= $checkout_fee_policy === 'shared' ? 'selected' : ''; ?>>Store pays the platform share; buyer pays processing</option>
+          </select>
+          <small class="help-block">Your listed price remains the order value. Central applies the configured percentage and cap to each payment.</small>
+          <div style="margin-top:12px;"><button type="button" id="save_checkout_fee_policy" class="mp-btn-primary" <?= empty($payout) ? 'disabled title="Save a payout account first"' : ''; ?>>Save checkout option</button></div>
+        </div>
+      </div>
+<?php endif; ?>
+<?php if($central_paystack_configured && empty($checkout_fee_policy_available)): ?>
+      <div class="alert alert-warning mp-settings-note">Update this fleet to enable checkout charge options.</div>
+<?php endif; ?>
 <?php endif; ?>
 
 <?php if(empty($central_managed) || !empty($allow_payout_account_edit)): ?>
@@ -173,16 +202,15 @@
         <h4 class="modal-title" id="martpoint-pay-terms-title"><i class="fa fa-credit-card"></i> MartPoint Pay fees</h4>
       </div>
       <div class="modal-body" style="padding:24px;">
-        <p>When you accept an online payment, a platform charge of <strong><?=htmlspecialchars($platform_fee_label, ENT_QUOTES, 'UTF-8');?></strong> is deducted from your settlement.</p>
+        <p>Central sets the checkout percentage and maximum. Your selected option determines whether the platform share is paid by the buyer or deducted from your payout; the buyer sees the final total before confirming payment.</p>
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
-          <div style="font-weight:600;margin-bottom:8px;">Example on a ₦10,000 payment</div>
-          <div>Platform charge: <strong>₦<?=number_format($example_platform_fee, 2);?></strong></div>
-          <div class="text-muted" style="font-size:13px;margin-top:6px;">Paystack's customer processing fee is controlled by the separate Paystack Dashboard setting.</div>
-          <div class="text-muted" style="font-size:13px;margin-top:4px;">This 2% MartPoint platform charge is deducted from the fleet settlement and is capped at ₦3,000.</div>
+          <div style="font-weight:600;margin-bottom:8px;">How online payouts work</div>
+          <div>The buyer sees the final total before confirming payment.</div>
+          <div class="text-muted" style="font-size:13px;margin-top:6px;">If the store pays the platform share, it is deducted from the payout. If the buyer pays all checkout charges, the store payout uses the full listed order price.</div>
         </div>
         <label style="display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.5;">
           <input type="checkbox" id="martpoint-pay-terms-accept" value="1" style="margin-top:4px;">
-          <span>I have read and accept the MartPoint Pay platform charge and the payment processing fee arrangement shown above.</span>
+          <span>I understand Central manages checkout charges and my payout is based on the listed order price.</span>
         </label>
       </div>
       <div class="modal-footer" style="padding:16px 24px;">
@@ -202,15 +230,11 @@ $(function(){
   var lookupTimer = null, lookupRequest = null;
   function updatePlatformFeeSummary(){
     var percent = parseFloat($('[name="platform_fee_percent"]').val()) || 0;
-    var fixed = parseFloat($('[name="platform_fee_fixed"]').val()) || 0;
-    var parts = [];
-    if(percent > 0) parts.push(percent.toLocaleString(undefined, {maximumFractionDigits: 2}) + '%');
-    if(fixed > 0) parts.push('₦' + fixed.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}));
-    $('#paystack-fee-example').text(parts.length
-      ? 'Current fields calculate: ' + parts.join(' + ') + ' per successful online payment.'
-      : 'No platform charge is currently configured.');
+    var cap = parseFloat($('[name="platform_fee_cap"]').val()) || 0;
+    $('#paystack-fee-example').text(percent.toLocaleString(undefined, {maximumFractionDigits: 2})
+      + '% of each successful payment, capped at ₦' + cap.toLocaleString(undefined, {maximumFractionDigits: 2}) + '. No fixed fee.');
   }
-  $('[name="platform_fee_percent"], [name="platform_fee_fixed"]').on('input change', updatePlatformFeeSummary);
+  $('[name="platform_fee_percent"], [name="platform_fee_cap"]').on('input change', updatePlatformFeeSummary);
   updatePlatformFeeSummary();
   function resolvePayoutAccount(){
     var bank=$('#payout_bank_code').val(), number=($('#payout_account_number').val()||'').replace(/\D/g,'');
@@ -250,21 +274,54 @@ $(function(){
       if(res.status) window.location.reload();
     },'json').always(function(){btn.prop('disabled',false);});
   }
+<?php endif; ?>
+  var savePolicyOnlyMode = false;
+<?php if(!empty($central_managed) && !empty($checkout_fee_policy_available)): ?>
+  function saveCheckoutFeePolicy(acceptedTerms){
+    var payload=$('#paystack-settings-form').serializeArray();
+    if(acceptedTerms) payload.push({name:'terms_accepted',value:'1'});
+    $('#save_checkout_fee_policy').prop('disabled',true);
+    $.post('<?=base_url('paystack/save_checkout_fee_policy');?>',payload,function(res){
+      if(res.csrf_hash) $('input[name="<?= $this->security->get_csrf_token_name(); ?>"]').val(res.csrf_hash);
+      if(res.status){toastr.success(res.message||'Checkout option saved');window.location.reload();}
+      else {toastr.error(res.message||'Could not save checkout option');}
+    },'json').always(function(){$('#save_checkout_fee_policy').prop('disabled',false);});
+  }
+  $('#save_checkout_fee_policy').on('click',function(){
+    savePolicyOnlyMode = true;
+    var needsTerms = <?= !$has_current_fee_acceptance ? 'true' : 'false'; ?>;
+    var initialFeePolicy = '<?=htmlspecialchars($checkout_fee_policy, ENT_QUOTES, 'UTF-8');?>';
+    if(needsTerms || $('#checkout_fee_policy').val() !== initialFeePolicy){
+      $('#martpoint-pay-terms-accept').prop('checked',false);
+      $('#accept-martpoint-pay-terms').prop('disabled',true);
+      $('#martpoint-pay-terms-modal').modal('show');
+    } else { saveCheckoutFeePolicy(false); }
+  });
+<?php endif; ?>
+<?php if(empty($central_managed) || !empty($allow_payout_account_edit)): ?>
   $('#save_payout_account').on('click',function(){
-    <?php if(!empty($central_managed) && !$has_current_fee_acceptance): ?>
+    savePolicyOnlyMode = false;
+    <?php if(!empty($central_managed)): ?>
+    var needsTerms = <?= !$has_current_fee_acceptance ? 'true' : 'false'; ?>;
+    var initialFeePolicy = '<?=htmlspecialchars($checkout_fee_policy, ENT_QUOTES, 'UTF-8');?>';
+    if(needsTerms || ($('#checkout_fee_policy').length && $('#checkout_fee_policy').val() !== initialFeePolicy)){
     $('#martpoint-pay-terms-accept').prop('checked',false);
     $('#accept-martpoint-pay-terms').prop('disabled',true);
     $('#martpoint-pay-terms-modal').modal('show');
-    <?php else: ?>
+    } else {
     savePayoutAccount(false);
+    }
     <?php endif; ?>
   });
+<?php endif; ?>
+<?php if(!empty($central_managed)): ?>
   $('#martpoint-pay-terms-accept').on('change',function(){ $('#accept-martpoint-pay-terms').prop('disabled',!this.checked); });
   $('#accept-martpoint-pay-terms').on('click',function(){
     if(!$('#martpoint-pay-terms-accept').is(':checked')) return;
     $(this).prop('disabled',true).text('Saving…');
     $('#martpoint-pay-terms-modal').modal('hide');
-    savePayoutAccount(true);
+    if(savePolicyOnlyMode){saveCheckoutFeePolicy(true);savePolicyOnlyMode=false;}
+    else {savePayoutAccount(true);}
   });
 <?php endif; ?>
 });

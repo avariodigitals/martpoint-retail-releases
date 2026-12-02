@@ -186,6 +186,11 @@ class Paystack extends MY_Controller {
 			$data['paystack_shared_webhook_url'] = $billing_base.'/api/payments/webhooks/paystack';
 		}
 		$data['paystack_terms_accepted'] = $this->paystack->has_current_paystack_terms_acceptance((int)get_current_store_id());
+		$data['checkout_fee_policy'] = $data['payout_account']->checkout_fee_policy ?? 'buyer_pays_all';
+		$data['checkout_fee_policy_available'] = $this->db->field_exists('checkout_fee_policy', 'db_payment_subaccounts')
+			&& $this->db->field_exists('checkout_fee_policy', 'db_payment_subaccount_acceptances')
+			&& $this->db->field_exists('checkout_fee_policy', 'db_paystack_payments')
+			&& $this->db->field_exists('paystack_fee_policy', 'db_online_orders');
 		$data['content'] = $this->load->view('paystack_settings', $data, TRUE);
 		$this->load->view('mp_layout', $data);
 	}
@@ -219,11 +224,32 @@ class Paystack extends MY_Controller {
 		}
 		$secret_key = trim($secret_key);
 		$public_key = trim($public_key);
-		// The fleet platform charge is a fixed product policy. Paystack's fee
-		// pass-through is configured separately in the Paystack Dashboard.
-		$platform_fee_percent = Paystack_model::PLATFORM_FEE_PERCENT;
+		// Central controls the MartPoint percentage. Fixed fee remains zero;
+		// Paystack's customer pass-through is a separate dashboard preference.
+		$fee_percent_post = $this->input->post('platform_fee_percent');
+		if($fee_percent_post === NULL){
+			$fee_percent_post = $currentSettings->platform_fee_percent
+				?? ((strtolower((string)($currentSettings->platform_fee_type ?? '')) === 'percentage')
+					? ($currentSettings->platform_fee_value ?? Paystack_model::DEFAULT_PLATFORM_FEE_PERCENT)
+					: Paystack_model::DEFAULT_PLATFORM_FEE_PERCENT);
+		}
+		if(!is_numeric($fee_percent_post) || (float)$fee_percent_post < 0 || (float)$fee_percent_post > 100){
+			http_response_code(422);
+			echo 'MartPoint platform fee percentage must be between 0 and 100.';
+			return;
+		}
+		$platform_fee_percent = (float)$fee_percent_post;
+		$fee_cap_post = $this->input->post('platform_fee_cap');
+		if($fee_cap_post === NULL){ $fee_cap_post = $currentSettings->platform_fee_cap ?? Paystack_model::DEFAULT_PLATFORM_FEE_CAP; }
+		if(!is_numeric($fee_cap_post) || (float)$fee_cap_post < 0 || (float)$fee_cap_post > 9999999999999999){
+			http_response_code(422);
+			echo 'MartPoint maximum platform fee must be a non-negative amount.';
+			return;
+		}
+		$platform_fee_cap = round((float)$fee_cap_post, 2);
 		$platform_fee_fixed = Paystack_model::PLATFORM_FEE_FIXED;
 		$fee_bearer = $this->input->post('fee_bearer', TRUE);
+		if($fee_bearer === NULL){ $fee_bearer = $currentSettings->fee_bearer ?? 'platform'; }
 		$CUR_DATE = $this->data['CUR_DATE'];
 		$CUR_TIME = $this->data['CUR_TIME'];
 		$CUR_USERNAME = $this->data['CUR_USERNAME'];
@@ -240,6 +266,7 @@ class Paystack extends MY_Controller {
 			'platform_fee_value' => $platform_fee_percent > 0 ? $platform_fee_percent : $platform_fee_fixed,
 			'platform_fee_percent' => $platform_fee_percent,
 			'platform_fee_fixed' => $platform_fee_fixed,
+			'platform_fee_cap' => $platform_fee_cap,
 			'fee_bearer' => $fee_bearer === 'merchant' ? 'merchant' : 'platform',
 			'callback_url' => base_url('paystack/callback'),
 			'created_date' => $CUR_DATE,
@@ -251,11 +278,14 @@ class Paystack extends MY_Controller {
 			$saved = $this->paystack->get_settings();
 			if($saved && hash_equals((string)($saved->secret_key ?? ''), $secret_key)
 				&& hash_equals((string)($saved->public_key ?? ''), $public_key)
-				&& (int)($saved->test_mode ?? -1) === $test_mode){
+				&& (int)($saved->test_mode ?? -1) === $test_mode
+				&& abs((float)($saved->platform_fee_percent ?? -1) - $platform_fee_percent) < 0.00005
+				&& abs((float)($saved->platform_fee_cap ?? -1) - $platform_fee_cap) < 0.005){
 				$table = $this->db->table_exists('db_payment_gateway_accounts')
 					? 'db_payment_gateway_accounts' : 'db_paystack_settings';
 				$fee_schema_ready = $this->db->field_exists('platform_fee_percent', $table)
-					&& $this->db->field_exists('platform_fee_fixed', $table);
+					&& $this->db->field_exists('platform_fee_fixed', $table)
+					&& $this->db->field_exists('platform_fee_cap', $table);
 				if(!$fee_schema_ready && ($platform_fee_percent > 0 || $platform_fee_fixed > 0)){
 					echo 'credentials_saved_fee_schema_missing';
 					return;
@@ -394,7 +424,7 @@ class Paystack extends MY_Controller {
 		$store_id = $payment ? $payment->store_id : null;
 		$verify = $this->paystack->verify_transaction($ref, $store_id);
 		if($verify['status'] && $verify['payment_status'] == 'success'
-			&& $this->paystack->payment_matches($ref, $verify['requested_amount'] ?? $verify['amount'], $verify['currency'])){
+			&& $this->paystack->payment_matches($ref, $verify['requested_amount'] ?? $verify['amount'], $verify['currency'], $verify['amount'])){
 			// Update paystack record
 			$this->paystack->update_payment_status($ref, 'success', $verify);
 			// Confirm the sales payment
@@ -504,13 +534,14 @@ class Paystack extends MY_Controller {
 				$verify = $this->paystack->verify_transaction($reference, $order->store_id);
 				$moneyIsReal = !empty($verify['status'])
 					&& (string)($verify['payment_status'] ?? '') === 'success'
-					&& (string)($verify['reference'] ?? '') === (string)$order->order_code;
+					&& (string)($verify['reference'] ?? '') === (string)$reference;
+				$expectedCheckoutAmount = (float)($order->paystack_checkout_amount ?? 0);
+				if($expectedCheckoutAmount <= 0) $expectedCheckoutAmount = (float)$order->grand_total;
 				$settlementAmount = (float)($verify['requested_amount'] ?? $verify['amount'] ?? 0);
-				$exact = $moneyIsReal && abs($settlementAmount - (float)$order->grand_total) < 0.01;
-				// Whatever the amount, money the provider confirms for this order is
-				// recorded against it. Before this, an in-full charge that arrived
-				// here while the browser callback had not run was the only way an
-				// order got paid, and anything short of the invoice was dropped.
+				$actualAmount = (float)($verify['amount'] ?? 0);
+				$exact = $moneyIsReal && abs($settlementAmount - $expectedCheckoutAmount) < 0.01
+					&& $actualAmount + 0.01 >= $expectedCheckoutAmount;
+				if($moneyIsReal) $this->paystack->update_online_order_payment_attempt($reference, $exact ? 'success' : 'discrepancy', (int)$order->store_id);
 				$this->load->model('online_payments_model', 'onlinepay');
 				if(!$moneyIsReal){
 					// The provider confirmed a charge that does not carry this
@@ -524,7 +555,7 @@ class Paystack extends MY_Controller {
 						'reference'       => (string)$reference,
 						'order_id'        => (int)$order->id,
 						'amount'          => $verify['amount'] ?? $amount,
-						'expected_amount' => (float)$order->grand_total,
+						'expected_amount' => $expectedCheckoutAmount,
 						'currency'        => $verify['currency'] ?? ($data['currency'] ?? null),
 						'detail'          => 'A charge came in against reference ' . $reference
 							. ', which is not the invoice number of order ' . $order->order_code
@@ -532,26 +563,32 @@ class Paystack extends MY_Controller {
 						'detected_by'     => 'webhook',
 						'payload'         => $data,
 					));
+				} elseif(!$exact){
+					// Do not credit a full order using a requested amount when the
+					// provider's actual debit or saved checkout quote differs.
+					$this->load->model('payment_reconcile_model','recon');
+					$this->recon->queue((int)$order->store_id, array(
+						'exception_type'=>'discrepancy', 'provider'=>'paystack',
+						'reference'=>(string)$reference, 'order_id'=>(int)$order->id,
+						'amount'=>$actualAmount, 'expected_amount'=>$expectedCheckoutAmount,
+						'currency'=>$verify['currency'] ?? ($data['currency'] ?? null),
+						'detail'=>'Verified Paystack payment did not match the saved checkout total for order '.$order->order_code.'. It was held for reconciliation.',
+						'detected_by'=>'webhook', 'payload'=>$data,
+					));
 				} else {
 					$ledger = $this->onlinepay->recordGatewayMoney($order, [
 						'provider'       => 'paystack',
 						'reference'      => $reference,
-						'amount'         => $settlementAmount,
+						'amount'         => (float)$order->grand_total,
 						'transaction_amount' => $verify['amount'] ?? $amount,
 						'transaction_currency' => $verify['currency'] ?? ($data['currency'] ?? null),
 						'currency'       => $verify['currency'] ?? null,
 						'payment_status' => $verify['payment_status'] ?? '',
 					], 'the payment provider');
-					if(!$exact && ($ledger['recorded'] || $ledger['duplicate'])){
-						$settle = $this->onlinepay->settleOrder((int)$order->store_id, (int)$order->id, null, 'card payment');
-						if(($settle['state'] ?? '') === 'paid'){
-							$this->storefront_model->recordPurchaseEvent($order->id, 'paystack_webhook');
-							$this->storefront_model->fulfilPaidOrder($order->id);
-						}
-					} elseif($exact){
+					if($exact){
 						$claimed = $this->storefront_model->claimPaidOrder($order->id, [
 							'paystack_reference' => $reference,
-							'paystack_amount' => $settlementAmount,
+							'paystack_amount' => (float)$order->grand_total,
 							'order_status' => 'paid'
 						]);
 						if($claimed){
@@ -600,13 +637,15 @@ class Paystack extends MY_Controller {
 				// not allowed to turn an under/over-payment into a paid sale.
 				$ledgerConfirmed = false;
 				$verifiedAmount = $amount;
+				$actualAmount = $amount;
 				if($known){
 					$verifiedPayment = $this->paystack->verify_transaction($reference, $known->store_id);
 					if(!empty($verifiedPayment['status']) && ($verifiedPayment['payment_status'] ?? '') === 'success'){
 						$verifiedAmount = (float)($verifiedPayment['requested_amount'] ?? $verifiedPayment['amount'] ?? $amount);
+						$actualAmount = (float)($verifiedPayment['amount'] ?? $amount);
 					}
 				}
-				if($known && $this->paystack->payment_matches($reference, $verifiedAmount, $data['currency'] ?? 'NGN')){
+				if($known && $this->paystack->payment_matches($reference, $verifiedAmount, $data['currency'] ?? 'NGN', $actualAmount)){
 					$ledgerConfirmed = $this->paystack->confirm_sales_payment($reference);
 				} elseif($known && $status === 'failed'){
 					$this->paystack->release_failed_invoice_payment($reference);
@@ -746,12 +785,28 @@ class Paystack extends MY_Controller {
 			'bank_name' => $this->input->post('payout_bank_name', TRUE),
 			'email' => $payoutEmail,
 			'phone' => $this->input->post('payout_phone', TRUE),
+			'checkout_fee_policy' => $this->input->post('checkout_fee_policy', TRUE),
 			'terms_accepted' => (int)$this->input->post('terms_accepted', TRUE) === 1,
 			'accepted_by' => (string)($this->data['CUR_USERNAME'] ?? ''),
 			'accepted_by_user_id' => (int)($this->data['CUR_USERID'] ?? 0),
 			'enabled' => function_exists('mp_is_central') && mp_is_central()
 				? (int)$this->input->post('payout_enabled', TRUE) : 1,
 		));
+		$result['csrf_hash'] = $this->security->get_csrf_hash();
+		echo json_encode($result);
+	}
+
+	public function save_checkout_fee_policy(){
+		$this->permission_check_with_msg('paystack_settings');
+		if(function_exists('mp_is_central') && mp_is_central()) show_404();
+		$fee_policy = $this->input->post('checkout_fee_policy', TRUE);
+		$result = $this->paystack->update_checkout_fee_policy(
+			(int)get_current_store_id(),
+			$fee_policy,
+			(string)($this->data['CUR_USERNAME'] ?? ''),
+			(int)($this->data['CUR_USERID'] ?? 0),
+			(int)$this->input->post('terms_accepted', TRUE) === 1
+		);
 		$result['csrf_hash'] = $this->security->get_csrf_hash();
 		echo json_encode($result);
 	}

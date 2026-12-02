@@ -624,7 +624,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       }
     };
     if(split && split.subaccount) config.subaccount = split.subaccount;
-    if(split && split.transaction_charge) config.transaction_charge = split.transaction_charge;
+    if(split && split.subaccount && split.transaction_charge !== undefined) config.transaction_charge = split.transaction_charge;
     if(split && split.bearer) config.bearer = split.bearer;
     const handler = PaystackPop.setup(config);
     handler.openIframe();

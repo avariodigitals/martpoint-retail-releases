@@ -363,6 +363,7 @@ class Storefront_model extends CI_Model {
 				'customer_pricing_notice_title' => 'Customer pricing',
 				'customer_pricing_notice_text' => 'Sign in to My Account to check whether the store has assigned your account to a customer pricing group.',
 				'customer_pricing_notice_link_text' => 'Sign in to My Account',
+				'customer_verification_mode' => 'sms',
 			'shipping_notice' => '',
 			'shipping_methods_json' => '',
 				'city_shipping_enabled' => 0,
@@ -457,7 +458,7 @@ class Storefront_model extends CI_Model {
 			}
 		}
 		// Drop keys for columns that may not exist yet on un-migrated installs
-		foreach(['marquee_items', 'city_shipping_enabled', 'city_shipping_json', 'background_color', 'nav_json', 'partner_marketplace_enabled', 'multicurrency_enabled', 'checkout_currencies_json', 'currency_rates_json', 'currency_country_defaults_json', 'currency_gateway_map_json', 'currency_default_code', 'currency_rates_updated_at', 'currency_rates_updated_by', 'storefront_tax_enabled', 'storefront_tax_rate', 'storefront_tax_mode', 'customer_pricing_notice_enabled', 'customer_pricing_notice_title', 'customer_pricing_notice_text', 'customer_pricing_notice_link_text'] as $col){
+		foreach(['marquee_items', 'city_shipping_enabled', 'city_shipping_json', 'background_color', 'nav_json', 'partner_marketplace_enabled', 'multicurrency_enabled', 'checkout_currencies_json', 'currency_rates_json', 'currency_country_defaults_json', 'currency_gateway_map_json', 'currency_default_code', 'currency_rates_updated_at', 'currency_rates_updated_by', 'storefront_tax_enabled', 'storefront_tax_rate', 'storefront_tax_mode', 'customer_pricing_notice_enabled', 'customer_pricing_notice_title', 'customer_pricing_notice_text', 'customer_pricing_notice_link_text', 'customer_verification_mode'] as $col){
 			if(isset($data[$col]) && !$this->db->field_exists($col, 'db_storefront_settings')) unset($data[$col]);
 		}
 		$exists = $this->db->where('store_id', $storeId)->get('db_storefront_settings')->num_rows() > 0;
@@ -1297,12 +1298,20 @@ class Storefront_model extends CI_Model {
 		return $this->db->where('paystack_reference', $ref)->get('db_online_orders')->row();
 	}
 
-	/**
-	 * Find an order by either its Paystack reference or its order code.
-	 * Paystack references for storefront orders are the order_code, set on the
-	 * payment row at init time, so the callback must match both columns.
-	 */
+	/** Find an order from a unique Paystack attempt reference, with legacy fallback. */
 	public function getOrderByPaymentReference($ref){
+		if($this->db->table_exists('db_online_order_paystack_attempts')){
+			$attemptOrder = $this->db->select('o.*, a.checkout_amount AS attempt_checkout_amount, a.platform_fee AS attempt_platform_fee, a.fee_policy AS attempt_fee_policy')
+				->from('db_online_order_paystack_attempts a')
+				->join('db_online_orders o', 'o.id = a.online_order_id AND o.store_id = a.store_id', 'inner')
+				->where('a.reference', (string)$ref)->limit(1)->get()->row();
+			if($attemptOrder){
+				$attemptOrder->paystack_checkout_amount = $attemptOrder->attempt_checkout_amount;
+				$attemptOrder->paystack_platform_fee = $attemptOrder->attempt_platform_fee;
+				$attemptOrder->paystack_fee_policy = $attemptOrder->attempt_fee_policy;
+				return $attemptOrder;
+			}
+		}
 		return $this->db->group_start()
 			->where('paystack_reference', $ref)
 			->or_where('order_code', $ref)
