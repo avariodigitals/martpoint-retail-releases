@@ -59,7 +59,7 @@
           <tr><th>Phone</th><td><?= htmlspecialchars($order->customer_phone); ?></td></tr>
           <tr><th>Address</th><td><?= nl2br(htmlspecialchars($order->customer_address)); ?></td></tr>
           <tr><th>Order Type</th><td><?= ucfirst($order->order_type); ?></td></tr>
-          <tr><th>Payment Method</th><td><?= ucfirst(str_replace('_',' ',$order->payment_method)); ?></td></tr>
+          <tr><th>Payment Method</th><td><?= ($order->payment_method ?? '') === 'paystack' ? 'MartPoint Pay' : ucfirst(str_replace('_',' ',$order->payment_method ?? '')); ?></td></tr>
           <?php if($order->shipping_method): ?><tr><th>Shipping Method</th><td><?= htmlspecialchars($order->shipping_method); ?></td></tr><?php endif; ?>
           <?php if(!empty($order->warehouse_id) && !empty($order->fulfilment_branch)): ?><tr><th>Fulfilment Location</th><td><?= htmlspecialchars($order->fulfilment_branch); ?></td></tr><?php endif; ?>
           <?php if(!empty($order->prescription_file)): ?><tr><th>Prescription</th><td><a href="<?= base_url($order->prescription_file); ?>" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> View uploaded prescription</a></td></tr><?php endif; ?>

@@ -299,7 +299,7 @@
     </div>
     <div class="sf-info-row">
       <span class="label"><?= $order->payment_method === 'whatsapp' ? 'Order Channel' : 'Payment Method'; ?></span>
-      <span class="value"><?= $order->payment_method === 'whatsapp' ? 'WhatsApp order' : ucfirst(str_replace('_', ' ', $order->payment_method)); ?></span>
+      <span class="value"><?= $order->payment_method === 'whatsapp' ? 'WhatsApp order' : (($order->payment_method ?? '') === 'paystack' ? 'MartPoint Pay' : ucfirst(str_replace('_', ' ', $order->payment_method ?? ''))); ?></span>
     </div>
     <div class="sf-info-row">
       <span class="label">Payment Status</span>

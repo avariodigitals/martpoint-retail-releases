@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.326",
-    "previous_version": "4.0.9.321",
-    "release_date": "2026-12-02",
+    "version": "4.0.9.327",
+    "previous_version": "4.0.9.326",
+    "release_date": "2026-12-03",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -471,8 +471,8 @@
         },
         {
             "path": "application/views/storefront/order_received.php",
-            "hash": "c5494cc1e6970bdc3fc4f7212589bd42db80bd1ed83e98eb5f77a27b4d831a45",
-            "size": 23607
+            "hash": "7864d47293373e739f75cb5314e99cd9178ab66a5eb6ebf0e02ff76672fc567b",
+            "size": 23681
         },
         {
             "path": "application/views/storefront/store.php",
@@ -1841,8 +1841,8 @@
         },
         {
             "path": "application/views/themes/shared/cart.php",
-            "hash": "069190725feead369715fa6800d8658b21c6651162bad7021591c39e5c92490d",
-            "size": 84981
+            "hash": "36f0cbbea8615f5ac7da925a66365ad11f34d76ba7afb8fe5b7ea3abaa8d49b9",
+            "size": 84025
         },
         {
             "path": "application/views/themes/shared/blog.php",
@@ -4186,8 +4186,8 @@
         },
         {
             "path": "application/views/online_store/order_detail.php",
-            "hash": "1ef11e86c398a12d5c3f111752ab9b7ef2c33e21826723d4379733a7f80f4a3d",
-            "size": 36608
+            "hash": "c8e5c995053c823a30568347a56f3b40fe07be1be4f2347fb308b59cb47374de",
+            "size": 36680
         },
         {
             "path": "application/views/online_store/banners.php",
@@ -7201,8 +7201,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "885cd9bca86eaf83d7f110e1e2f64d4f5c6d0a990902d092563a494423c98917",
-            "size": 51311
+            "hash": "1d783a4fd61c68e78af950f5a4fa95e35a693729f95c40a29655a8c7ac4eacbf",
+            "size": 51499
         },
         {
             "path": "application/config/routes.php",
@@ -13736,7 +13736,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "19b41c590ebbf7d2d0e9197b4c7d9c8898be5940a6b25ee47166809c8606efa4",
+            "hash": "79d95cdb382e23878948678d46c31cfb7f13aa9854941d95ccd2011ec4957b4e",
             "size": 137993
         },
         {
@@ -20873,7 +20873,8 @@
         "4.0.9.323_paystack_customer_platform_fee.sql",
         "4.0.9.324_paystack_fleet_fee_policy.sql",
         "4.0.9.325_unique_paystack_order_attempts.sql",
-        "4.0.9.326_storefront_paystack_fee_and_retry.sql"
+        "4.0.9.326_storefront_paystack_fee_and_retry.sql",
+        "4.0.9.327_storefront_martpoint_pay_presentation.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20882,6 +20883,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "976107b91d7d3fe4e68952a6e447935a0f5525833e4ef762bdfea411f7f72e2f787cc234f2aa8a9209020f1a970dd91f58fa1a3360c6c657d38d56419712ea0a",
-    "changelog": "Release 4.0.9.326"
+    "signature": "098ca476d2768d76d0ae8e52da0deca7028b5b0737c78786404ec4d2bcbed6cb70fd5a9b08faee47a0b5ff9a6937e4427f00a93abd4663faabc8fb44c68df70a",
+    "changelog": "Release 4.0.9.327"
 }

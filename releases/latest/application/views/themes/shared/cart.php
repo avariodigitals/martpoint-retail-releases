@@ -480,7 +480,6 @@ function renderCart(){
   if(!MP_CART_REVIEW_ONLY){
   html += '<div class="mp-cart-row" id="summary-discount-row" style="display:none;color:#059669;"><span>Coupon <span id="summary-coupon-code"></span> <a href="javascript:void(0)" onclick="removeCoupon()" style="color:#991B1B;font-size:11px;">[remove]</a></span><span id="summary-discount"></span></div>';
   html += '<div class="mp-cart-row" id="summary-shipping-row" style="display:none;"><span>Shipping</span><span id="summary-shipping"></span></div>';
-  html += '<div class="mp-cart-row" id="summary-platform-fee-row" style="display:none;"><span id="summary-platform-fee-label">MartPoint Pay platform charge</span><span id="summary-platform-fee"></span></div>';
   }
   html += '<div class="mp-cart-total"><span id="summary-total-label">'+(MP_CART_REVIEW_ONLY?'Items total':'Total')+'</span><span id="summary-total"></span></div>';
   if(!MP_CART_REVIEW_ONLY) html += '<div class="mp-quote-note" id="summary-quote-note" style="display:none;"><i class="fa fa-info-circle"></i> Delivery for the selected method is priced by the store — the delivery fee will be confirmed when your order is processed. This total covers your items only.</div>';
@@ -764,9 +763,7 @@ function updateShipSummary(subtotal){
   const buyerPaysPlatformFee=selectedPayment==='paystack'&&MP_PAYSTACK_FEE_POLICY==='buyer_pays_all';
   if(note){
     note.style.display = quotePending ? 'block' : 'none';
-    note.textContent = buyerPaysPlatformFee
-      ? 'Delivery will be confirmed after your order. The payment total includes the MartPoint Pay platform charge.'
-      : 'Delivery for the selected method is priced by the store — the delivery fee will be confirmed when your order is processed. This total covers your items only.';
+    note.textContent = 'The store will confirm the delivery fee after your order. It is not included in this payment total.';
   }
   if(totalLbl) totalLbl.textContent = buyerPaysPlatformFee ? 'Payment total' : (MP_CART_REVIEW_ONLY || quotePending ? 'Items total' : 'Total');
   const dRow=document.getElementById('summary-discount-row');
@@ -779,14 +776,6 @@ function updateShipSummary(subtotal){
   }
   const orderTotal=Math.max(0,subtotal+fee-couponDiscountPreview+(SF_TAX_MODE==='exclusive'?tax:0));
   const platformFee=selectedPayment==='paystack'&&MP_PAYSTACK_FEE_PERCENT>0?Math.min(MP_PAYSTACK_FEE_CAP,Math.round(orderTotal*MP_PAYSTACK_FEE_PERCENT)/100):0;
-  const feeRow=document.getElementById('summary-platform-fee-row');
-  if(feeRow){
-    feeRow.style.display=platformFee>0?'flex':'none';
-    const feeLabel=document.getElementById('summary-platform-fee-label');
-    if(feeLabel) feeLabel.textContent='MartPoint Pay platform charge ('+MP_PAYSTACK_FEE_PERCENT+'%)';
-    const feeValue=document.getElementById('summary-platform-fee');
-    if(feeValue) feeValue.textContent=MP_PAYSTACK_FEE_POLICY==='buyer_pays_all'?'+ '+formatMoney(platformFee):formatMoney(platformFee)+' · paid by store';
-  }
   document.getElementById('summary-total').textContent=formatMoney(orderTotal+(MP_PAYSTACK_FEE_POLICY==='buyer_pays_all'&&selectedPayment==='paystack'?platformFee:0));
   updateCheckoutBtn();
 }
