@@ -764,4 +764,6 @@ return [
 	'4.0.9.326v' => '4.0.9.326_storefront_paystack_fee_and_retry.sql',
 	// Keep the buyer total and payment split unchanged while removing internal platform-fee wording from storefronts.
 	'4.0.9.327v' => '4.0.9.327_storefront_martpoint_pay_presentation.sql',
+	// Show the known platform share as a generic online payment charge and clarify the amount sent to Paystack.
+	'4.0.9.328v' => '4.0.9.328_storefront_online_payment_charge_copy.sql',
 ];

@@ -480,6 +480,7 @@ function renderCart(){
   if(!MP_CART_REVIEW_ONLY){
   html += '<div class="mp-cart-row" id="summary-discount-row" style="display:none;color:#059669;"><span>Coupon <span id="summary-coupon-code"></span> <a href="javascript:void(0)" onclick="removeCoupon()" style="color:#991B1B;font-size:11px;">[remove]</a></span><span id="summary-discount"></span></div>';
   html += '<div class="mp-cart-row" id="summary-shipping-row" style="display:none;"><span>Shipping</span><span id="summary-shipping"></span></div>';
+  html += '<div class="mp-cart-row" id="summary-platform-fee-row" style="display:none;"><span>Online payment charges</span><span id="summary-platform-fee"></span></div>';
   }
   html += '<div class="mp-cart-total"><span id="summary-total-label">'+(MP_CART_REVIEW_ONLY?'Items total':'Total')+'</span><span id="summary-total"></span></div>';
   if(!MP_CART_REVIEW_ONLY) html += '<div class="mp-quote-note" id="summary-quote-note" style="display:none;"><i class="fa fa-info-circle"></i> Delivery for the selected method is priced by the store — the delivery fee will be confirmed when your order is processed. This total covers your items only.</div>';
@@ -762,10 +763,17 @@ function updateShipSummary(subtotal){
   const totalLbl=document.getElementById('summary-total-label');
   const buyerPaysPlatformFee=selectedPayment==='paystack'&&MP_PAYSTACK_FEE_POLICY==='buyer_pays_all';
   if(note){
-    note.style.display = quotePending ? 'block' : 'none';
-    note.textContent = 'The store will confirm the delivery fee after your order. It is not included in this payment total.';
+    const showPaystackProcessingNote=selectedPayment==='paystack';
+    note.style.display = quotePending || showPaystackProcessingNote ? 'block' : 'none';
+    note.textContent = quotePending && showPaystackProcessingNote
+      ? 'The store will confirm the delivery fee after your order. Paystack will show its processing fee before you confirm payment.'
+      : quotePending
+        ? 'The store will confirm the delivery fee after your order. It is not included in this payment total.'
+        : showPaystackProcessingNote
+          ? 'Paystack will show any processing fee before you confirm payment.'
+          : '';
   }
-  if(totalLbl) totalLbl.textContent = buyerPaysPlatformFee ? 'Payment total' : (MP_CART_REVIEW_ONLY || quotePending ? 'Items total' : 'Total');
+  if(totalLbl) totalLbl.textContent = selectedPayment==='paystack' ? 'Amount sent to Paystack' : (MP_CART_REVIEW_ONLY || quotePending ? 'Items total' : 'Total');
   const dRow=document.getElementById('summary-discount-row');
   if(dRow){
     if(appliedCoupon && couponDiscountPreview>0){
@@ -776,6 +784,12 @@ function updateShipSummary(subtotal){
   }
   const orderTotal=Math.max(0,subtotal+fee-couponDiscountPreview+(SF_TAX_MODE==='exclusive'?tax:0));
   const platformFee=selectedPayment==='paystack'&&MP_PAYSTACK_FEE_PERCENT>0?Math.min(MP_PAYSTACK_FEE_CAP,Math.round(orderTotal*MP_PAYSTACK_FEE_PERCENT)/100):0;
+  const feeRow=document.getElementById('summary-platform-fee-row');
+  if(feeRow){
+    feeRow.style.display=buyerPaysPlatformFee&&platformFee>0?'flex':'none';
+    const feeValue=document.getElementById('summary-platform-fee');
+    if(feeValue) feeValue.textContent='+ '+formatMoney(platformFee);
+  }
   document.getElementById('summary-total').textContent=formatMoney(orderTotal+(MP_PAYSTACK_FEE_POLICY==='buyer_pays_all'&&selectedPayment==='paystack'?platformFee:0));
   updateCheckoutBtn();
 }
@@ -785,12 +799,7 @@ function updateShipSummary(subtotal){
 function updateCheckoutBtn(){
   const btn=document.getElementById('checkout-btn');
   if(!btn || btn.disabled) return;
-  const subtotal=cartData.reduce((sum,item)=>sum+sfCartLineTotal(item),0);
-  const taxBase=Math.max(0,subtotal-couponDiscountPreview),tax=SF_TAX_ENABLED&&SF_TAX_RATE>0?(SF_TAX_MODE==='inclusive'?taxBase*SF_TAX_RATE/(100+SF_TAX_RATE):taxBase*SF_TAX_RATE/100):0;
-  const orderTotal=Math.max(0,subtotal+getShipFee()-couponDiscountPreview+(SF_TAX_MODE==='exclusive'?tax:0));
-  const platformFee=selectedPayment==='paystack'&&MP_PAYSTACK_FEE_PERCENT>0?Math.min(MP_PAYSTACK_FEE_CAP,Math.round(orderTotal*MP_PAYSTACK_FEE_PERCENT)/100):0;
-  const total=orderTotal+(selectedPayment==='paystack'&&MP_PAYSTACK_FEE_POLICY==='buyer_pays_all'?platformFee:0);
-  if(selectedPayment==='paystack') btn.textContent='Pay '+formatMoney(total)+' securely';
+  if(selectedPayment==='paystack') btn.textContent='Continue to Paystack';
   else if(selectedPayment==='whatsapp') btn.textContent='Send order via WhatsApp';
   else if(selectedPayment==='pay_on_delivery') btn.textContent='Place order — pay on delivery';
   else btn.textContent='Place Order';

@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.327",
-    "previous_version": "4.0.9.326",
+    "version": "4.0.9.328",
+    "previous_version": "4.0.9.327",
     "release_date": "2026-12-03",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -1841,8 +1841,8 @@
         },
         {
             "path": "application/views/themes/shared/cart.php",
-            "hash": "36f0cbbea8615f5ac7da925a66365ad11f34d76ba7afb8fe5b7ea3abaa8d49b9",
-            "size": 84025
+            "hash": "85594e27b33442a6a9b67ac19fd955b4ca936c3952ab4397a6b212bad12fc987",
+            "size": 84290
         },
         {
             "path": "application/views/themes/shared/blog.php",
@@ -7201,8 +7201,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "1d783a4fd61c68e78af950f5a4fa95e35a693729f95c40a29655a8c7ac4eacbf",
-            "size": 51499
+            "hash": "e663e31ab9d71ac84f734cb189b5d92582323b85d3a8e62604bd7b83f87dc57f",
+            "size": 51681
         },
         {
             "path": "application/config/routes.php",
@@ -13736,7 +13736,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "79d95cdb382e23878948678d46c31cfb7f13aa9854941d95ccd2011ec4957b4e",
+            "hash": "c7477efc88a07e845742675d73974628f61ecdca52342e93103150e1f4551ab7",
             "size": 137993
         },
         {
@@ -20874,7 +20874,8 @@
         "4.0.9.324_paystack_fleet_fee_policy.sql",
         "4.0.9.325_unique_paystack_order_attempts.sql",
         "4.0.9.326_storefront_paystack_fee_and_retry.sql",
-        "4.0.9.327_storefront_martpoint_pay_presentation.sql"
+        "4.0.9.327_storefront_martpoint_pay_presentation.sql",
+        "4.0.9.328_storefront_online_payment_charge_copy.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20883,6 +20884,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "098ca476d2768d76d0ae8e52da0deca7028b5b0737c78786404ec4d2bcbed6cb70fd5a9b08faee47a0b5ff9a6937e4427f00a93abd4663faabc8fb44c68df70a",
-    "changelog": "Release 4.0.9.327"
+    "signature": "90ab15db79d35526871927bbe000188b919c440cd0e9a0d1d1ea81163abd48ba3e28b62ae7643b5e9582afef00a9f1b3d67dab64d2061d87744d44eadb7ca609",
+    "changelog": "Release 4.0.9.328"
 }
