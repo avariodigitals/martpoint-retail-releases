@@ -50,11 +50,16 @@ class Email_settings_model extends CI_Model {
 			}
 		}
 
+		$fromEmail = !empty($cfg->email_from_email) ? trim((string)$cfg->email_from_email) : trim((string)($row->smtp_user ?? ''));
+		// Store mail replies must reach the fleet's registered business email.
+		$replyTo = trim((string)($row->email ?? ''));
+		if(!filter_var($replyTo, FILTER_VALIDATE_EMAIL)) $replyTo = '';
+
 		return [
 			'provider'        => !empty($cfg->email_provider) ? $cfg->email_provider : 'smtp',
 			'from_name'       => !empty($cfg->email_from_name) ? $cfg->email_from_name : ($row->store_name ?? 'MartPoint Retail'),
-			'from_email'      => !empty($cfg->email_from_email) ? $cfg->email_from_email : ($row->smtp_user ?? ''),
-			'reply_to'        => !empty($cfg->email_reply_to) ? $cfg->email_reply_to : ($row->smtp_user ?? ''),
+			'from_email'      => $fromEmail,
+			'reply_to'        => $replyTo,
 			'smtp_status'     => (int)($row->smtp_status ?? 0),
 			'smtp_host'       => $row->smtp_host ?? '',
 			'smtp_port'       => $row->smtp_port ?? '',
@@ -126,7 +131,7 @@ class Email_settings_model extends CI_Model {
 	public function saveSettings($storeId, array $data){
 		$storeFields = ['smtp_status','smtp_host','smtp_port','smtp_user','smtp_pass'];
 		$emailFields = [
-			'email_provider','email_from_name','email_from_email','email_reply_to',
+			'email_provider','email_from_name','email_from_email',
 			'smtp_crypto','resend_api_key','resend_from_email','resend_from_name'
 		];
 

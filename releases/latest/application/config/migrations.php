@@ -766,4 +766,10 @@ return [
 	'4.0.9.327v' => '4.0.9.327_storefront_martpoint_pay_presentation.sql',
 	// Show the known platform share as a generic online payment charge and clarify the amount sent to Paystack.
 	'4.0.9.328v' => '4.0.9.328_storefront_online_payment_charge_copy.sql',
+	// Record consent-aware, anonymous storefront page-load reporting and device classification.
+	'4.0.9.329v' => '4.0.9.329_storefront_anonymous_analytics.sql',
+	// Keep Paystack's synthetic no-email address out of buyer mail and replace the legacy seeded fleet reply mailbox.
+	'4.0.9.330v' => '4.0.9.330_storefront_email_recipient_and_replyto_safety.sql',
+	// Use each fleet's own registered email as Reply-To and only email invoice receipts to valid customer addresses.
+	'4.0.9.331v' => '4.0.9.331_fleet_email_reply_and_invoice_receipt_safety.sql',
 ];

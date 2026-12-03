@@ -3214,8 +3214,9 @@ class Storefront_model extends CI_Model {
 			$firstVisit = $this->db->select('source')->where('store_id', $storeId)->where('session_id', $data['session_id'])->order_by('id', 'asc')->limit(1)->get('db_storefront_analytics')->row();
 			$data['is_new_user'] = $firstVisit ? 0 : 1;
 			// Keep a session's original referral source as it moves through pages.
-			if($firstVisit && !empty($firstVisit->source)) $data['source'] = $firstVisit->source;
+			if($firstVisit && !empty($firstVisit->source) && empty($data['source_is_campaign'])) $data['source'] = $firstVisit->source;
 		}
+		unset($data['source_is_campaign']);
 		return $this->db->insert('db_storefront_analytics', $data);
 	}
 
@@ -3229,20 +3230,17 @@ class Storefront_model extends CI_Model {
 		$startDate = $startDate ?: date('Y-m-d 00:00:00', strtotime('-30 days'));
 		$this->_applyHumanVisitFilter();
 		$total = $this->db->where('store_id', $storeId)->where('created_at >=', $startDate)->where('created_at <=', $endDate)->count_all_results('db_storefront_analytics');
-		$uniqueQuery = $this->db->query("SELECT COUNT(DISTINCT session_id) as cnt FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external'", [$storeId, $startDate, $endDate]);
+		$uniqueQuery = $this->db->query("SELECT COUNT(DISTINCT NULLIF(session_id,'')) as cnt FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external'", [$storeId, $startDate, $endDate]);
 		$unique = $uniqueQuery ? (int)$uniqueQuery->row()->cnt : 0;
 		$today = (int)$this->db->query("SELECT COUNT(*) as cnt FROM db_storefront_analytics WHERE store_id=? AND DATE(created_at)=? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external'", [$storeId, date('Y-m-d')])->row()->cnt;
 		$yesterday = (int)$this->db->query("SELECT COUNT(*) as cnt FROM db_storefront_analytics WHERE store_id=? AND DATE(created_at)=? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external'", [$storeId, date('Y-m-d', strtotime('-1 day'))])->row()->cnt;
-		$newQuery = $this->db->query("SELECT COUNT(DISTINCT session_id) as cnt FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND is_new_user = 1 AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external'", [$storeId, $startDate, $endDate]);
-		$newUsers = $newQuery ? (int)$newQuery->row()->cnt : 0;
-		$returningUsers = $unique - $newUsers;
-		return ['total' => $total, 'unique' => $unique, 'today' => $today, 'yesterday' => $yesterday, 'new_users' => $newUsers, 'returning_users' => max(0, $returningUsers)];
+		return ['total' => $total, 'unique' => $unique, 'today' => $today, 'yesterday' => $yesterday];
 	}
 
 	public function getTopSources($storeId, $startDate = null, $endDate = null, $limit = 10){
 		$endDate = $endDate ?: date('Y-m-d 23:59:59');
 		$startDate = $startDate ?: date('Y-m-d 00:00:00', strtotime('-30 days'));
-		return $this->db->query("SELECT source, COUNT(DISTINCT session_id) as visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND source <> 'Internal' AND NOT (source='Other' AND referrer IS NOT NULL AND page_url LIKE 'http%' AND SUBSTRING_INDEX(SUBSTRING_INDEX(referrer,'/',3),'/',-1)=SUBSTRING_INDEX(SUBSTRING_INDEX(page_url,'/',3),'/',-1)) AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY source ORDER BY visits DESC LIMIT ?", [$storeId, $startDate, $endDate, $limit])->result();
+		return $this->db->query("SELECT source, COUNT(*) as visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND source <> 'Internal' AND NOT (source='Other' AND referrer IS NOT NULL AND page_url LIKE 'http%' AND SUBSTRING_INDEX(SUBSTRING_INDEX(referrer,'/',3),'/',-1)=SUBSTRING_INDEX(SUBSTRING_INDEX(page_url,'/',3),'/',-1)) AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY source ORDER BY visits DESC LIMIT ?", [$storeId, $startDate, $endDate, $limit])->result();
 	}
 
 	public function getTopPages($storeId, $startDate = null, $endDate = null, $limit = 10){
@@ -3254,19 +3252,19 @@ class Storefront_model extends CI_Model {
 	public function getDailyVisits($storeId, $startDate = null, $endDate = null){
 		$endDate = $endDate ?: date('Y-m-d 23:59:59');
 		$startDate = $startDate ?: date('Y-m-d 00:00:00', strtotime('-30 days'));
-		return $this->db->query("SELECT DATE(created_at) as `date`, COUNT(*) as visits, COUNT(DISTINCT session_id) as unique_visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY DATE(created_at) ORDER BY `date` ASC", [$storeId, $startDate, $endDate])->result();
+		return $this->db->query("SELECT DATE(created_at) as `date`, COUNT(*) as visits, COUNT(DISTINCT NULLIF(session_id,'')) as unique_visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY DATE(created_at) ORDER BY `date` ASC", [$storeId, $startDate, $endDate])->result();
 	}
 
 	public function getVisitsByHour($storeId, $date){
 		$start = $date . ' 00:00:00';
 		$end = $date . ' 23:59:59';
-		return $this->db->query("SELECT HOUR(created_at) as `hour`, COUNT(*) as visits, COUNT(DISTINCT session_id) as unique_visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY HOUR(created_at) ORDER BY `hour` ASC", [$storeId, $start, $end])->result();
+		return $this->db->query("SELECT HOUR(created_at) as `hour`, COUNT(*) as visits, COUNT(DISTINCT NULLIF(session_id,'')) as unique_visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY HOUR(created_at) ORDER BY `hour` ASC", [$storeId, $start, $end])->result();
 	}
 
 	public function getVisitsByMonth($storeId, $startDate = null, $endDate = null){
 		$endDate = $endDate ?: date('Y-m-d 23:59:59');
 		$startDate = $startDate ?: date('Y-m-d 00:00:00', strtotime('-365 days'));
-		return $this->db->query("SELECT DATE_FORMAT(created_at, '%Y-%m') as `month`, COUNT(*) as visits, COUNT(DISTINCT session_id) as unique_visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY DATE_FORMAT(created_at, '%Y-%m') ORDER BY `month` ASC", [$storeId, $startDate, $endDate])->result();
+		return $this->db->query("SELECT DATE_FORMAT(created_at, '%Y-%m') as `month`, COUNT(*) as visits, COUNT(DISTINCT NULLIF(session_id,'')) as unique_visits FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY DATE_FORMAT(created_at, '%Y-%m') ORDER BY `month` ASC", [$storeId, $startDate, $endDate])->result();
 	}
 
 	public function getHeatmapData($storeId, $startDate = null, $endDate = null){
@@ -3278,22 +3276,19 @@ class Storefront_model extends CI_Model {
 	public function getDeviceBreakdown($storeId, $startDate = null, $endDate = null){
 		$endDate = $endDate ?: date('Y-m-d 23:59:59');
 		$startDate = $startDate ?: date('Y-m-d 00:00:00', strtotime('-30 days'));
-		$rows = $this->db->query("SELECT session_id, user_agent FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external'", [$storeId, $startDate, $endDate])->result();
+		$rows = $this->db->query("SELECT user_agent, COUNT(*) AS page_loads FROM db_storefront_analytics WHERE store_id=? AND created_at >= ? AND created_at <= ? AND LOWER(COALESCE(user_agent,'')) NOT REGEXP 'bot|crawler|spider|facebookexternalhit|facebot|meta-external' GROUP BY user_agent", [$storeId, $startDate, $endDate])->result();
 		$devices = ['Desktop' => 0, 'Mobile' => 0, 'Tablet' => 0, 'Unknown' => 0];
-		$seenSessions = array();
-		foreach($rows as $index => $r){
-			$sessionKey = !empty($r->session_id) ? (string)$r->session_id : 'row_' . $index;
-			if(isset($seenSessions[$sessionKey])) continue;
-			$seenSessions[$sessionKey] = true;
-			$ua = strtolower($r->user_agent);
-			if(strpos($ua, 'tablet') !== false || strpos($ua, 'ipad') !== false){
-				$devices['Tablet']++;
-			}elseif(strpos($ua, 'mobile') !== false || strpos($ua, 'android') !== false || strpos($ua, 'iphone') !== false){
-				$devices['Mobile']++;
-			}elseif($ua !== ''){
-				$devices['Desktop']++;
+		foreach($rows as $r){
+			$ua = strtolower((string)$r->user_agent);
+			$count = (int)$r->page_loads;
+			if(strpos($ua, 'device:tablet') !== false || strpos($ua, 'ipad') !== false || strpos($ua, 'tablet') !== false){
+				$devices['Tablet'] += $count;
+			}elseif(strpos($ua, 'device:mobile') !== false || strpos($ua, 'mobile') !== false || strpos($ua, 'android') !== false || strpos($ua, 'iphone') !== false){
+				$devices['Mobile'] += $count;
+			}elseif(strpos($ua, 'device:desktop') !== false || $ua !== ''){
+				$devices['Desktop'] += $count;
 			}else{
-				$devices['Unknown']++;
+				$devices['Unknown'] += $count;
 			}
 		}
 		return $devices;

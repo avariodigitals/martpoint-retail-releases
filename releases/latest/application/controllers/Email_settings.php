@@ -53,7 +53,7 @@ class Email_settings extends MY_Controller {
 		$this->load->model('email_settings_model');
 
 		$allowed = [
-			'email_provider','email_from_name','email_from_email','email_reply_to',
+			'email_provider','email_from_name','email_from_email',
 			'smtp_status','smtp_host','smtp_port','smtp_user','smtp_pass','smtp_crypto',
 			'resend_api_key','resend_from_email','resend_from_name'
 		];

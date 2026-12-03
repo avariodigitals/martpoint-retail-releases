@@ -29,21 +29,14 @@ th { background:#f1f5f9; font-weight:700; }
 <div class="kpi-grid">
   <div class="kpi-cell">
     <div class="kpi-number"><?= number_format($summary['total']); ?></div>
-    <div class="kpi-label">Page Views</div>
+    <div class="kpi-label">Tracked page loads</div>
   </div>
   <div class="kpi-cell">
     <div class="kpi-number"><?= number_format($summary['unique']); ?></div>
-    <div class="kpi-label">Unique Sessions</div>
-  </div>
-  <div class="kpi-cell">
-    <div class="kpi-number"><?= number_format($summary['new_users']); ?></div>
-    <div class="kpi-label">New Users</div>
-  </div>
-  <div class="kpi-cell">
-    <div class="kpi-number"><?= number_format($summary['returning_users']); ?></div>
-    <div class="kpi-label">Returning Users</div>
+    <div class="kpi-label">Browser sessions with consent</div>
   </div>
 </div>
+<p>Page-load totals include first-party counts without saving a visitor ID or IP address. Sessions, source details and shopping actions follow the store’s consent setting. Orders are recorded separately. Browser blocking can prevent a page load from being counted.</p>
 
 <h2>Device Breakdown</h2>
 <table>
@@ -58,9 +51,9 @@ th { background:#f1f5f9; font-weight:700; }
   </tbody>
 </table>
 
-<h2>Top Sources (unique sessions)</h2>
+<h2>Top Sources (page loads)</h2>
 <table>
-  <thead><tr><th>Source</th><th class="text-right">Visitors</th></tr></thead>
+  <thead><tr><th>Source</th><th class="text-right">Page loads</th></tr></thead>
   <tbody>
     <?php foreach($top_sources as $s): ?>
     <tr><td><?= htmlspecialchars($s->source ?: 'Direct'); ?></td><td class="text-right"><?= number_format($s->visits); ?></td></tr>

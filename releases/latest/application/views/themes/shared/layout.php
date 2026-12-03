@@ -252,7 +252,7 @@
 <?php if(($mpGaId !== '' || $mpFbId !== '' || $mpTtId !== '') && $mpNeedConsent): ?>
 <div id="mp-consent-bar" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#0F172A;color:#E2E8F0;padding:14px 16px;font-size:13px;line-height:1.5;box-shadow:0 -2px 16px rgba(0,0,0,.35);">
   <div style="max-width:1280px;margin:0 auto;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
-    <span style="flex:1;min-width:220px;">We use cookies and analytics tools to improve your shopping experience. You can accept or decline tracking.</span>
+    <span style="flex:1;min-width:220px;">MartPoint counts basic store page loads without saving a visitor ID or IP address. Allow Google Analytics and advertising measurement tags?</span>
     <span style="display:flex;gap:10px;">
       <button type="button" onclick="mpTrackConsent.decline()" style="background:transparent;color:#CBD5E1;border:1px solid #475569;padding:8px 18px;border-radius:8px;cursor:pointer;font-size:13px;">Decline</button>
       <button type="button" onclick="mpTrackConsent.grant()" style="background:var(--mp-primary,#3B82F6);color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:600;cursor:pointer;font-size:13px;">Accept</button>

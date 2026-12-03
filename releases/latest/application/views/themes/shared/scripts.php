@@ -379,18 +379,27 @@
 
   // Analytics tracking
   (function(){
-    if(!STORE_ID) return;
-    if(window.MP_NEED_CONSENT && !(window.mpTrackConsent && window.mpTrackConsent.granted())) return;
-    const fd = new FormData();
-    fd.append('<?= $this->security->get_csrf_token_name(); ?>', '<?= $this->security->get_csrf_hash(); ?>');
-    fd.append('store_id', STORE_ID);
-    fd.append('page_url', window.location.href);
-    fd.append('referrer', document.referrer);
-    // Extract search term from URL query string
-    const urlParams = new URLSearchParams(window.location.search);
-    const searchTerm = urlParams.get('search') || '';
-    if(searchTerm) fd.append('search_term', searchTerm);
-    fetch('<?= base_url('online_store/track_visit'); ?>', {method:'POST', body:fd, keepalive:true}).catch(() => {});
+    function recordVisit(){
+      if(!STORE_ID) return;
+      const fd = new FormData();
+      const trackerAllowed = !window.MP_NEED_CONSENT || !!(window.mpTrackConsent && window.mpTrackConsent.granted());
+      fd.append('<?= $this->security->get_csrf_token_name(); ?>', '<?= $this->security->get_csrf_hash(); ?>');
+      fd.append('store_id', STORE_ID);
+      fd.append('page_url', trackerAllowed ? window.location.href : (window.location.origin + window.location.pathname));
+      fd.append('referrer', trackerAllowed ? document.referrer : '');
+      fd.append('consent', trackerAllowed ? '1' : '0');
+      const ua = navigator.userAgent || '';
+      const platform = navigator.userAgentData && navigator.userAgentData.platform || navigator.platform || '';
+      let deviceType = 'desktop';
+      if ((navigator.userAgentData && navigator.userAgentData.mobile) || /iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(ua)) deviceType = 'mobile';
+      else if (/iPad|Tablet/i.test(ua) || (/Mac/i.test(platform) && navigator.maxTouchPoints > 1) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) deviceType = 'tablet';
+      fd.append('device_type', deviceType);
+      const urlParams = new URLSearchParams(window.location.search);
+      const searchTerm = trackerAllowed ? (urlParams.get('search') || '') : '';
+      if(searchTerm) fd.append('search_term', searchTerm);
+      fetch('<?= base_url('online_store/track_visit'); ?>', {method:'POST', body:fd, keepalive:true}).catch(() => {});
+    }
+    recordVisit();
   })();
 
   // Newsletter signup — posts email to the server so it can be exported later

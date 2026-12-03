@@ -4207,7 +4207,7 @@ class Storefront extends CI_Controller {
 	 */
 	private function _send_digital_delivery_email($order, $items, $store, $settings){
 		$customerEmail = $order->customer_email ?? '';
-		if(empty($customerEmail) || !filter_var($customerEmail, FILTER_VALIDATE_EMAIL)){
+		if(!$this->_isDeliverableCustomerEmail($customerEmail)){
 			return;
 		}
 
@@ -4365,7 +4365,7 @@ class Storefront extends CI_Controller {
 				'order_code'        => $order->order_code,
 				'customer_name'     => htmlspecialchars($order->customer_name),
 				'customer_phone'    => htmlspecialchars($order->customer_phone),
-				'customer_email'    => $order->customer_email ?: 'N/A',
+				'customer_email'    => $this->_isDeliverableCustomerEmail($order->customer_email ?? '') ? $order->customer_email : 'N/A',
 				'customer_address'  => $order->customer_address ?: 'N/A',
 				'payment_method'    => ucfirst(str_replace('_', ' ', $order->payment_method)),
 				'shipping_method'   => $order->shipping_method ?: 'N/A',
@@ -4407,7 +4407,7 @@ class Storefront extends CI_Controller {
 			}
 
 			// ---- 2. Confirmation email to customer ----
-			if(!empty($order->customer_email) && filter_var($order->customer_email, FILTER_VALIDATE_EMAIL)){
+			if($this->_isDeliverableCustomerEmail($order->customer_email ?? '')){
 				$result2 = $this->email_service->sendTemplate($customerTemplate, $order->customer_email, $tplData, array_merge($logContext, [
 					'message_category' => 'order_notification',
 					'messaging_key' => 'order-mail:' . (int)$order->store_id . ':' . (int)$order->id . ':customer',
@@ -4417,6 +4417,13 @@ class Storefront extends CI_Controller {
 		} catch (Exception $e) {
 			log_message('error', 'Storefront: Order email exception: ' . $e->getMessage());
 		}
+	}
+
+	/** Paystack accepts a generated email for checkout, but it is not a buyer mailbox. */
+	private function _isDeliverableCustomerEmail($email){
+		$email=trim((string)$email);
+		return filter_var($email,FILTER_VALIDATE_EMAIL)
+			&& !preg_match('/^no-email\\+[^@]+@payments\\.martpoint\\.app$/i',$email);
 	}
 
 	/**

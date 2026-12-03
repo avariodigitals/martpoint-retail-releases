@@ -88,6 +88,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="<?= $this->theme_engine->googleFontLink(); ?>" rel="stylesheet">
   <link rel="stylesheet" href="<?= base_url('theme/css/font-awesome-4.7.0/css/font-awesome.min.css?v=4.7.0'); ?>">
+  <?php $this->load->view('themes/shared/tracking_bootstrap'); ?>
 
 <?php
   // The shared `mp-*` stylesheet layer.
@@ -136,5 +137,6 @@
   $this->load->view('themes/printing/scripts');
 ?>
 <?php $this->load->view('themes/shared/product_image_fallbacks'); ?>
+<?php $this->load->view('themes/shared/tracking_consent_banner'); ?>
 </body>
 </html>

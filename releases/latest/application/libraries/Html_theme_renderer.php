@@ -537,6 +537,9 @@ HTML;
     private function runtime($theme, array $data, $preview){
         $settings = (array)($data['settings'] ?? []);
         $storeId = (int)($settings['store_id'] ?? 0);
+        $gaId = strtoupper(trim((string)($settings['google_analytics_id'] ?? '')));
+        if(!preg_match('/^G-[A-Z0-9]{6,20}$/', $gaId)) $gaId = '';
+        $needsConsent = ((int)($settings['require_tracking_consent'] ?? 1) === 1);
         $currency = (array)($data['store_currency'] ?? []);
         $manifest = json_decode((string)($theme->manifest_json ?? ''), true);
         $themeKey = (string)(is_array($manifest) ? ($manifest['theme_key'] ?? $theme->theme_key ?? '') : ($theme->theme_key ?? ''));
@@ -567,6 +570,70 @@ HTML;
             'selectionEnabled'=>!empty($data['outlets']), 'availabilityUrl'=>base_url('storefront/location_availability'),
             'csrfName'=>$config['csrfName'], 'csrfHash'=>$config['csrfHash']];
         $html = '<script>window.MartPointThemeConfig=' . $json . ';window.MPThemeLocationConfig=' . json_encode($location, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) . ';</script>';
+        $trackingConfig = json_encode([
+            'storeId'=>$storeId, 'preview'=>(bool)$preview, 'required'=>$needsConsent,
+            'consentKey'=>'mp_track_consent_' . $storeId, 'gaId'=>$gaId,
+            'csrfName'=>$config['csrfName'], 'csrfHash'=>$config['csrfHash'],
+            'trackUrl'=>base_url('online_store/track_visit'),
+        ], JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT);
+        $trackingScript = <<<'JS'
+<script>
+(function(c){
+  window.MP_NEED_CONSENT=c.required;
+  var loaded=false;
+  window.mpLoadTrackers=function(){
+    if(loaded)return;loaded=true;if(!c.gaId)return;
+    window.dataLayer=window.dataLayer||[];
+    window.gtag=window.gtag||function(){dataLayer.push(arguments)};
+    gtag("js",new Date());gtag("config",c.gaId);
+    var s=document.createElement("script");s.async=true;
+    s.src="https://www.googletagmanager.com/gtag/js?id="+encodeURIComponent(c.gaId);
+    document.head.appendChild(s);
+  };
+  window.mpTrackConsent={
+    granted:function(){try{return localStorage.getItem(c.consentKey)==="yes"}catch(e){return false}},
+    grant:function(){try{localStorage.setItem(c.consentKey,"yes")}catch(e){}window.mpLoadTrackers();location.reload()},
+    decline:function(){try{localStorage.setItem(c.consentKey,"no")}catch(e){}var b=document.getElementById("mp-consent-bar");if(b)b.remove()},
+    withdraw:function(){this.decline();try{if(window.gtag)gtag("consent","update",{analytics_storage:"denied",ad_storage:"denied"})}catch(e){}},
+    showBar:function(){var b=document.getElementById("mp-consent-bar");if(b){b.style.display="flex";return}try{localStorage.removeItem(c.consentKey)}catch(e){}location.reload()}
+  };
+  if(!c.required||window.mpTrackConsent.granted())window.mpLoadTrackers();
+  function deviceType(){
+    var ua=navigator.userAgent||"";
+    var platform=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"";
+    if((navigator.userAgentData&&navigator.userAgentData.mobile)||/iPhone|iPod|Android.*Mobile|Windows Phone|Mobile/i.test(ua))return "mobile";
+    if(/iPad|Tablet/i.test(ua)||(/Mac/i.test(platform)&&navigator.maxTouchPoints>1)||(/Android/i.test(ua)&&!/Mobile/i.test(ua)))return "tablet";
+    return "desktop";
+  }
+  if(!c.preview){
+    try{
+      var trackerAllowed=!c.required||window.mpTrackConsent.granted();
+      var f=new FormData();f.append(c.csrfName,c.csrfHash);f.append("store_id",c.storeId);
+      f.append("page_url",trackerAllowed?location.href:(location.origin+location.pathname));
+      f.append("referrer",trackerAllowed?document.referrer:"");
+      f.append("consent",trackerAllowed?"1":"0");f.append("device_type",deviceType());
+      var q=new URLSearchParams(location.search);
+      if(trackerAllowed&&q.get("search"))f.append("search_term",q.get("search"));
+      fetch(c.trackUrl,{method:"POST",body:f,keepalive:true}).catch(function(){});
+    }catch(e){}
+    if(c.required){
+      try{
+        if(localStorage.getItem(c.consentKey)===null){
+          var b=document.createElement("div");b.id="mp-consent-bar";b.setAttribute("role","dialog");b.setAttribute("aria-label","Analytics preferences");
+          b.style.cssText="position:fixed;z-index:2147483000;inset:auto 16px 16px 16px;max-width:900px;margin:auto;padding:16px 18px;background:#172033;color:#fff;border-radius:12px;box-shadow:0 8px 30px #0003;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;font:14px/1.5 system-ui,sans-serif";
+          b.innerHTML="<span>MartPoint counts basic store page loads without saving a visitor ID or IP address. Allow Google Analytics measurement?</span><span style=\"display:flex;gap:8px\"><button type=\"button\" onclick=\"mpTrackConsent.decline()\" style=\"padding:9px 14px;border-radius:7px;border:1px solid #fff;background:transparent;color:#fff\">No thanks</button><button type=\"button\" onclick=\"mpTrackConsent.grant()\" style=\"padding:9px 14px;border-radius:7px;border:0;background:#fff;color:#172033;font-weight:700\">Allow</button></span>";
+          document.body.appendChild(b);
+        }
+        var p=document.createElement("button");p.type="button";p.textContent="Privacy settings";p.setAttribute("aria-label","Change analytics preferences");
+        p.style.cssText="position:fixed;z-index:2147482000;right:12px;bottom:12px;padding:7px 10px;border:1px solid #9ca3af;border-radius:8px;background:#fff;color:#172033;font:12px system-ui,sans-serif";
+        p.onclick=window.mpTrackConsent.showBar;document.body.appendChild(p);
+      }catch(e){}
+    }
+  }
+})(__MP_TRACKING_CONFIG__);
+</script>
+JS;
+        $html .= str_replace('__MP_TRACKING_CONFIG__', $trackingConfig, $trackingScript);
         foreach(['storefront_commerce.js','html_theme_connector.js','storefront_location_picker.js'] as $asset){
             $file = dirname(rtrim(APPPATH,'/')).'/theme/js/'.$asset;
             $version = is_file($file) ? (string)filemtime($file) : '1';

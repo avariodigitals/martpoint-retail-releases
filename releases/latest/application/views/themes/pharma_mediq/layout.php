@@ -83,6 +83,7 @@ $consentKey = 'mp_track_consent_' . (int)($settings->store_id ?? 0);
     function sfCartLineTotal(item){ return sfCartUnitTotal(item) * (Number(item.qty)||0); }
     function showToast(msg){ const toast = document.getElementById('toast'); if (!toast) return; toast.textContent = msg; toast.classList.add('show'); window.setTimeout(() => toast.classList.remove('show'), 2500); }
   </script>
+  <?php $this->load->view('themes/shared/tracking_bootstrap'); ?>
 </head>
 <body class="theme-pharma_mediq">
 <?php $this->load->view('themes/pharma_mediq/header'); ?>
@@ -111,7 +112,7 @@ $consentKey = 'mp_track_consent_' . (int)($settings->store_id ?? 0);
 <?php if ($consentRequired && !empty($settings->google_analytics_id . $settings->facebook_pixel_id . $settings->tiktok_pixel_id)): ?>
 <div id="mp-consent-bar" style="display:none;position:fixed;inset:auto 0 0;z-index:1100;background:#17244f;color:#fff;padding:14px 18px;font-size:13px;">
   <div style="max-width:1480px;margin:auto;display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
-    <span>We use analytics tools to improve your shopping experience.</span>
+    <span>MartPoint counts basic store page loads without saving a visitor ID or IP address. Allow Google Analytics and advertising measurement tags?</span>
     <span style="display:flex;gap:8px"><button type="button" onclick="mpTrackConsent.decline()" style="background:transparent;color:#fff;border:1px solid #8190bd;padding:8px 14px;border-radius:99px">Decline</button><button type="button" onclick="mpTrackConsent.grant()" style="background:#a7eb66;color:#17244f;border:0;padding:8px 14px;border-radius:99px;font-weight:700">Accept</button></span>
   </div>
 </div>

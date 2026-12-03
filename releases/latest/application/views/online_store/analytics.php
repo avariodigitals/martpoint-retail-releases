@@ -30,7 +30,7 @@
 <div class="mp-page-head">
   <div>
     <h2><?= htmlspecialchars($page_title); ?></h2>
-    <div class="mp-page-sub">See how people find and use your storefront during the selected period.</div>
+    <div class="mp-page-sub">See the storefront activity recorded during the selected period.</div>
   </div>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
     <div class="os-filter-tabs">
@@ -58,15 +58,14 @@
 </div>
 <?php endif; ?>
 
-<div class="mp-kpi-grid">
-  <div class="os-analytics-card"><div class="os-analytics-number"><?= number_format($summary['total']); ?></div><div class="os-analytics-label">Page Views</div></div>
-  <div class="os-analytics-card"><div class="os-analytics-number"><?= number_format($summary['unique']); ?></div><div class="os-analytics-label">Unique Sessions</div></div>
-  <div class="os-analytics-card"><div class="os-analytics-number" style="color:var(--mp-success)!important;"><?= number_format($summary['new_users']); ?></div><div class="os-analytics-label">New Users</div></div>
-  <div class="os-analytics-card"><div class="os-analytics-number" style="color:var(--mp-warning)!important;"><?= number_format($summary['returning_users']); ?></div><div class="os-analytics-label">Returning Users</div></div>
+<div class="mp-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));max-width:620px;">
+  <div class="os-analytics-card"><div class="os-analytics-number"><?= number_format($summary['total']); ?></div><div class="os-analytics-label">Tracked page loads</div></div>
+  <div class="os-analytics-card"><div class="os-analytics-number"><?= number_format($summary['unique']); ?></div><div class="os-analytics-label">Browser sessions with consent</div></div>
 </div>
+<p class="mp-form-hint" style="margin:10px 0 0;">Page-load totals include first-party counts without saving a visitor ID or IP address. Sessions, source details and shopping actions follow the consent setting for this store. Orders are recorded separately when placed. Browser blocking can still prevent a page load from being counted.</p>
 
 <div class="mp-card-form" style="margin-top:20px!important;">
-  <div class="mp-card-head"><h3><?= $chart_type == 'hour' ? 'Hourly Visits (Today)' : ($chart_type == 'month' ? 'Monthly Visits (' . htmlspecialchars($range_label) . ')' : 'Daily Visits (' . htmlspecialchars($range_label) . ')'); ?></h3></div>
+  <div class="mp-card-head"><h3><?= $chart_type == 'hour' ? 'Tracked page loads by hour (Today)' : ($chart_type == 'month' ? 'Tracked page loads by month (' . htmlspecialchars($range_label) . ')' : 'Tracked page loads by day (' . htmlspecialchars($range_label) . ')'); ?></h3></div>
   <div class="mp-card-body">
     <?php if(!empty($chart_data) && array_sum($chart_data) > 0):
       $maxChart = max($chart_data);
@@ -89,7 +88,7 @@
 </div>
 
 <div class="mp-card-form" style="margin-top:20px!important;">
-  <div class="mp-card-head"><h3>Activity Heatmap</h3><small class="text-muted">Page views by day and hour</small></div>
+  <div class="mp-card-head"><h3>Activity Heatmap</h3><small class="text-muted">Recorded page loads by day and hour</small></div>
   <div class="mp-card-body mp-dt-scroll">
     <?php
       $dowNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -122,7 +121,7 @@
 
 <div class="os-content-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;">
   <div class="mp-card-form">
-    <div class="mp-card-head"><h3>Device Breakdown</h3></div>
+    <div class="mp-card-head"><h3>Device Breakdown</h3><small class="text-muted">Share of recorded page loads, classified by the visitor’s browser</small></div>
     <div class="mp-card-body" style="text-align:center;">
       <?php
         $deviceColors = ['Desktop'=>'#3B82F6','Mobile'=>'#10B981','Tablet'=>'#F59E0B','Unknown'=>'#94A3B8'];
@@ -151,10 +150,10 @@
   </div>
 
   <div class="mp-card-form">
-    <div class="mp-card-head"><h3>Top Sources</h3><small class="text-muted">Where visitors came from; visits without a referrer appear as Direct.</small></div>
+    <div class="mp-card-head"><h3>Top Sources</h3><small class="text-muted">Page loads attributed to campaign links or referring websites. Anonymous visits are shown as Direct; browser blocking or missing referrer details can limit attribution.</small></div>
     <div class="mp-card-body" style="padding:0!important;">
       <table class="os-analytics-table" width="100%">
-        <thead><tr><th>Source</th><th class="text-right">Visitors</th></tr></thead>
+        <thead><tr><th>Source</th><th class="text-right">Page loads</th></tr></thead>
         <tbody>
           <?php foreach($top_sources as $s): ?>
           <tr><td><?= htmlspecialchars($s->source ?: 'Direct'); ?></td><td class="text-right"><?= number_format($s->visits); ?></td></tr>
@@ -199,7 +198,7 @@
 </div>
 
 <div class="mp-card-form" style="margin-top:20px!important;">
-  <div class="mp-card-head"><h3>Recent Visits</h3></div>
+  <div class="mp-card-head"><h3>Recent tracked page loads</h3></div>
   <div class="mp-card-body" style="padding:0!important;">
     <div class="mp-dt-scroll">
       <table class="os-analytics-table" width="100%">
@@ -249,7 +248,7 @@
           </div>
         </div>
       <?php endforeach; endif; ?>
-      <div style="font-size:12px;color:var(--mp-muted);margin-top:8px;">Product views, cart adds and checkout activity appear only when a visitor allows analytics. Orders are counted either way, so the totals may differ.</div>
+      <div style="font-size:12px;color:var(--mp-muted);margin-top:8px;">These are recorded actions, not unique people. Browsing activity is included only when tracking is allowed; orders are recorded when placed, so order totals can be higher than tracked browsing activity.</div>
     </div>
   </div>
 

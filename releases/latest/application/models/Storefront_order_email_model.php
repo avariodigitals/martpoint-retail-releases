@@ -7,7 +7,9 @@ class Storefront_order_email_model extends CI_Model {
 
 	private function isRetryableFailure($row) {
 		$error = strtolower((string)($row->error_message ?? ''));
-		if (strpos($error, 'accepted before this pause') !== false
+		if (strpos($error, 'no customer email address was provided') !== false
+			|| strpos($error, 'no valid customer email address') !== false
+			|| strpos($error, 'accepted before this pause') !== false
 			|| strpos($error, 'awaiting confirmation') !== false
 			|| strpos($error, 'acceptance is unknown') !== false
 			|| strpos($error, 'unknown acceptance') !== false
@@ -55,6 +57,10 @@ class Storefront_order_email_model extends CI_Model {
 			$this->load->model('storefront_model');
 			$order=$this->storefront_model->getOrder((int)$log->related_record_id);
 			if (!$order || (int)$order->store_id!==(int)$storeId) throw new RuntimeException('The linked order was not found for this store.');
+			if($log->email_type==='online_order_customer' && !$this->isDeliverableCustomerEmail($order->customer_email??'')){
+				$this->db->where('id',(int)$log->id)->update('db_email_logs',array('status'=>'failed','error_message'=>'Skipped: no customer email address was provided for this order.'));
+				return array('success'=>true,'message'=>'No customer email was provided; no email was sent.');
+			}
 			$this->load->model('email_settings_model');
 			if (!$this->email_settings_model->isReady((int)$storeId)) throw new RuntimeException('The email provider is not configured for this store.');
 			$items=$this->storefront_model->getOrderItems((int)$order->id);
@@ -107,7 +113,7 @@ class Storefront_order_email_model extends CI_Model {
 		$brand=$this->brandData($store,$settings);
 		$tplData=array_merge($brand,array(
 			'order_code'=>$order->order_code,'customer_name'=>htmlspecialchars((string)$order->customer_name),
-			'customer_phone'=>htmlspecialchars((string)$order->customer_phone),'customer_email'=>$order->customer_email?:'N/A',
+			'customer_phone'=>htmlspecialchars((string)$order->customer_phone),'customer_email'=>$this->isDeliverableCustomerEmail($order->customer_email??'')?$order->customer_email:'N/A',
 			'customer_address'=>$order->customer_address?:'N/A','payment_method'=>ucfirst(str_replace('_',' ',$order->payment_method)),
 			'shipping_method'=>$order->shipping_method?:'N/A','order_items'=>$this->itemsHtml($emailItems,$currency),
 			'order_items_text'=>implode('',array_map(function($item)use($currency){return '- '.$item['item_name'].' x'.$item['qty'].' = '.$currency.' '.number_format((float)$item['total_price'],2)."\n";},$emailItems)),
@@ -123,7 +129,7 @@ class Storefront_order_email_model extends CI_Model {
 
 		if($templateKey==='online_order_customer'){
 			$to=trim((string)($order->customer_email??''));
-			if(!filter_var($to,FILTER_VALIDATE_EMAIL))throw new RuntimeException('The order has no valid customer email address.');
+			if(!$this->isDeliverableCustomerEmail($to))throw new RuntimeException('The order has no valid customer email address.');
 			return $this->email_service->sendTemplate($templateKey,$to,$tplData,$options);
 		}
 		$to=array();
@@ -137,6 +143,12 @@ class Storefront_order_email_model extends CI_Model {
 		$to=array_values(array_unique($to));
 		if(!$to)throw new RuntimeException('The store and fulfilment branch do not have a valid notification email.');
 		return $this->email_service->sendTemplate($templateKey,count($to)===1?$to[0]:$to,$tplData,$options);
+	}
+
+	private function isDeliverableCustomerEmail($email) {
+		$email=trim((string)$email);
+		return filter_var($email,FILTER_VALIDATE_EMAIL)
+			&& !preg_match('/^no-email\\+[^@]+@payments\\.martpoint\\.app$/i',$email);
 	}
 
 	private function brandData($store,$settings) {

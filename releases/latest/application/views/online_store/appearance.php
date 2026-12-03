@@ -286,15 +286,25 @@ $themeS = htmlspecialchars($current_theme->default_secondary_color ?? '#10B981')
         <div class="mp-form-group"><label for="meta_title">Meta Title</label><input type="text" class="mp-form-control" id="meta_title" name="meta_title" value="<?= htmlspecialchars($settings->meta_title ?? ''); ?>" placeholder="Homepage title for search engines"></div>
         <div class="mp-form-group"><label for="meta_description">Meta Description</label><textarea class="mp-form-control" id="meta_description" name="meta_description" rows="2" placeholder="Short description shown in Google results"><?= htmlspecialchars($settings->meta_description ?? ''); ?></textarea></div>
         <div class="mp-form-group"><label for="meta_keywords">Meta Keywords</label><input type="text" class="mp-form-control" id="meta_keywords" name="meta_keywords" value="<?= htmlspecialchars($settings->meta_keywords ?? ''); ?>" placeholder="products, shop, online store"></div>
-        <div class="mp-form-group"><label for="google_analytics_id">Google Analytics ID</label><input type="text" class="mp-form-control" id="google_analytics_id" name="google_analytics_id" value="<?= htmlspecialchars($settings->google_analytics_id ?? ''); ?>" placeholder="G-XXXXXXXXXX or UA-XXXXX-X"></div>
+        <div class="mp-form-group full" style="border:1px solid var(--mp-border);border-radius:12px;padding:16px;background:var(--mp-bg);">
+          <label for="google_analytics_id">Connect Google Analytics</label>
+          <p class="mp-form-hint" style="margin:0 0 10px;">Use one GA4 web stream for this store. In Google Analytics, create a Web data stream using your public store address, then copy its Measurement ID (starts with <b>G-</b>). Google asks for the full address, including <code>/store/<?= htmlspecialchars((string)($settings->store_slug ?? '')); ?></code> when you use a MartPoint address.</p>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">
+            <input type="url" class="mp-form-control" id="analytics_store_url" value="<?= htmlspecialchars($analytics_store_url ?? ''); ?>" readonly style="flex:1;min-width:250px;">
+            <button type="button" class="mp-qa-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('analytics_store_url').value).then(()=>{this.textContent='Copied';setTimeout(()=>this.textContent='Copy store address',1500)}).catch(()=>document.getElementById('analytics_store_url').select())">Copy store address</button>
+            <a class="mp-qa-btn" href="<?= htmlspecialchars($analytics_store_url ?? '#', ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener">Open store</a>
+          </div>
+          <div class="mp-form-group" style="margin:0;max-width:420px;"><label for="google_analytics_id">GA4 Measurement ID</label><input type="text" class="mp-form-control" id="google_analytics_id" name="google_analytics_id" value="<?= htmlspecialchars($settings->google_analytics_id ?? ''); ?>" placeholder="G-XXXXXXXXXX" pattern="G-[A-Za-z0-9]{6,20}" autocomplete="off"><span class="mp-form-hint">Paste only the ID. MartPoint adds it to every page in your storefront; you do not need to paste code or edit a theme.</span></div>
+          <p class="mp-form-hint" style="margin:10px 0 0;">Quick steps: <a href="https://analytics.google.com/" target="_blank" rel="noopener">Open Google Analytics</a> → create/select a property → add a Web data stream using the address above → copy the <b>G-…</b> Measurement ID → paste it here and save Appearance. Keep visitor consent enabled if shoppers should choose before analytics loads.</p>
+        </div>
         <div class="mp-form-group"><label for="facebook_pixel_id">Facebook Pixel ID</label><input type="text" class="mp-form-control" id="facebook_pixel_id" name="facebook_pixel_id" value="<?= htmlspecialchars($settings->facebook_pixel_id ?? ''); ?>" placeholder="1234567890"></div>
         <div class="mp-form-group"><label for="tiktok_pixel_id">TikTok Pixel ID</label><input type="text" class="mp-form-control" id="tiktok_pixel_id" name="tiktok_pixel_id" value="<?= htmlspecialchars($settings->tiktok_pixel_id ?? ''); ?>" placeholder="C4A8BC1D77U9M2MG0P50"></div>
-        <div class="mp-form-group"><label for="require_tracking_consent">Visitor Consent for Trackers</label>
+        <div class="mp-form-group"><label for="require_tracking_consent">Consent before external tracking tags</label>
           <select class="mp-form-control" id="require_tracking_consent" name="require_tracking_consent">
-            <option value="1" <?= ($settings->require_tracking_consent ?? 1) == 1 ? 'selected' : ''; ?>>Required — load analytics only after visitor accepts</option>
-            <option value="0" <?= ($settings->require_tracking_consent ?? 1) == 0 ? 'selected' : ''; ?>>Not required — trackers load immediately</option>
+            <option value="1" <?= ($settings->require_tracking_consent ?? 1) == 1 ? 'selected' : ''; ?>>Ask first — Google Analytics and advertising tags load after acceptance</option>
+            <option value="0" <?= ($settings->require_tracking_consent ?? 1) == 0 ? 'selected' : ''; ?>>Load external tags immediately</option>
           </select>
-          <div class="mp-form-hint">When required, a consent banner is shown and Google Analytics / Meta Pixel only load after the visitor accepts.</div>
+          <div class="mp-form-hint">This controls Google Analytics and advertising tags. MartPoint’s store report counts anonymous page loads without saving a visitor ID or IP address. Session and shopping activity details remain consent-based.</div>
         </div>
         <div class="mp-form-group"><label for="robots_index">Allow Search Indexing</label>
           <select class="mp-form-control" id="robots_index" name="robots_index">

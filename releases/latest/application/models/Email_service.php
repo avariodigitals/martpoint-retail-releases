@@ -20,9 +20,13 @@ class Email_service extends CI_Model {
 			'name'=>$settings['from_name'] ?? '');
 		if(!empty($options['from_email'])) $from['email']=$options['from_email'];
 		if(!empty($options['from_name'])) $from['name']=$options['from_name'];
-		// The configured store mailbox wins over per-message overrides.
-		$reply=(!$platform && !empty($settings['reply_to'])) ? $settings['reply_to']
-			: (!empty($options['reply_to']) ? $options['reply_to'] : (!empty($settings['reply_to']) ? $settings['reply_to'] : $from['email']));
+		// Platform account mail must never inherit a fleet's SMTP mailbox.
+		// Store mail replies always go to the fleet's registered business email.
+		if($platform){
+			$reply=!empty($options['reply_to']) ? $options['reply_to'] : $from['email'];
+		}else{
+			$reply=$settings['reply_to'] ?? '';
+		}
 		return array('from'=>$from,'replyTo'=>array('email'=>$reply,'name'=>$from['name']),
 			'owner_copy_email'=>$platform ? ($settings['from_email'] ?? '') : $reply);
 	}

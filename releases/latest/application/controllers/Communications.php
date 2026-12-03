@@ -105,8 +105,8 @@ class Communications extends MY_Controller {
             $saved=$this->db->table_exists('db_email_settings')?$this->db->where('store_id',$storeId)->get('db_email_settings')->row_array():array();
             $account=$d['messaging']['account']??array();
             $d['sender_identity']=array('name'=>$identity['name'],'reply_to'=>$identity['reply_to'],
-                'saved_name'=>(string)($saved['email_from_name']??''),'saved_reply'=>(string)($saved['email_reply_to']??''),
-                'pinned_name'=>(string)($account['sender_name']??''),'pinned_reply_to'=>(string)($account['sender_reply_to']??''),
+                'saved_name'=>(string)($saved['email_from_name']??''),'saved_reply'=>'',
+                'pinned_name'=>(string)($account['sender_name']??''),'pinned_reply_to'=>'',
                 'can_edit'=>is_admin() || $this->permissions('smtp_settings'));
         }
         if($key==='automation')foreach(array('email','sms') as $audienceChannel)if($d['can_'.$audienceChannel]){$d['audience_options'][$audienceChannel]=$this->marketing_m->audienceOptions($storeId,$audienceChannel);if($this->marketing_m->canUseSegment('abandoned_carts')){$this->load->model('communication_cart_recovery_model');try{$eligible=count($this->communication_cart_recovery_model->candidates($storeId,$audienceChannel));}catch(Throwable $e){$eligible=0;}$d['audience_options'][$audienceChannel]['abandoned_carts']=array('key'=>'abandoned_carts','name'=>'Abandoned online-store carts','group'=>'Online store events','eligible'=>$eligible);}}
@@ -235,10 +235,8 @@ class Communications extends MY_Controller {
         try{
             $name=preg_replace('/[\r\n<>]/','',trim((string)$this->input->post('sender_name')));
             if($name==='' || mb_strlen($name)>90)throw new RuntimeException('Enter the name your customers should see, up to 90 characters.');
-            $reply=trim((string)$this->input->post('sender_reply_to'));
-            if($reply!=='' && !filter_var($reply,FILTER_VALIDATE_EMAIL))throw new RuntimeException('Enter a valid reply address, or leave it empty to use your business email.');
             $this->load->model('email_settings_model');
-            $this->email_settings_model->saveSettings(get_current_store_id(),array('email_from_name'=>$name,'email_reply_to'=>$reply));
+            $this->email_settings_model->saveSettings(get_current_store_id(),array('email_from_name'=>$name));
             $this->session->set_flashdata('success','Your email sender details are saved.');
         }catch(Throwable $e){$this->session->set_flashdata('failed',$e->getMessage());}
         $this->go('email','sender');

@@ -85,15 +85,14 @@
       <div class="range"><?= htmlspecialchars($range_label); ?></div>
 
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">Page Views</div><div class="kpi-value"><?= number_format($summary['total'] ?? 0); ?></div></div>
-        <div class="kpi-card"><div class="kpi-label">Unique Sessions</div><div class="kpi-value"><?= number_format($summary['unique'] ?? 0); ?></div></div>
-        <div class="kpi-card"><div class="kpi-label">New Users</div><div class="kpi-value"><?= number_format($summary['new_users'] ?? 0); ?></div></div>
-        <div class="kpi-card"><div class="kpi-label">Returning</div><div class="kpi-value"><?= number_format($summary['returning_users'] ?? 0); ?></div></div>
+        <div class="kpi-card"><div class="kpi-label">Tracked page loads</div><div class="kpi-value"><?= number_format($summary['total'] ?? 0); ?></div></div>
+        <div class="kpi-card"><div class="kpi-label">Browser sessions with consent</div><div class="kpi-value"><?= number_format($summary['unique'] ?? 0); ?></div></div>
       </div>
+      <div style="padding:0 2px 14px;color:var(--mp-muted);font-size:12px;line-height:1.5;">Page-load totals include first-party counts without saving a visitor ID or IP address. Sessions, source details and shopping actions follow this store’s consent setting. Orders are recorded separately. Browser blocking can still prevent a page load from being counted.</div>
 
       <div class="card">
         <div class="card-title">
-          <?= $chart_type == 'hour' ? 'Hourly Visits' : ($chart_type == 'month' ? 'Monthly Visits' : 'Daily Visits'); ?>
+          <?= $chart_type == 'hour' ? 'Tracked page loads by hour' : ($chart_type == 'month' ? 'Tracked page loads by month' : 'Tracked page loads by day'); ?>
         </div>
         <div style="padding:0 12px;">
           <?php if(!empty($chart_data) && array_sum($chart_data) > 0):
@@ -117,7 +116,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title">Device Breakdown</div>
+        <div class="card-title">Device Breakdown <small style="font-weight:400;color:var(--mp-muted);">Share of recorded page loads by browser device type</small></div>
         <?php
           $deviceColors = ['Desktop' => '#3B82F6', 'Mobile' => '#10B981', 'Tablet' => '#F59E0B', 'Unknown' => '#94A3B8'];
           $totalDevices = array_sum($devices);
@@ -138,11 +137,11 @@
       </div>
 
       <div class="card">
-        <div class="card-title">Top Sources <small style="font-weight:400;color:var(--mp-muted);">How visitors found your store</small></div>
+        <div class="card-title">Top Sources <small style="font-weight:400;color:var(--mp-muted);">Campaign links and referring sites; anonymous visits appear as Direct when details are unavailable.</small></div>
         <div class="list">
           <?php if(!empty($top_sources)): ?>
             <?php foreach($top_sources as $s): ?>
-              <div class="list-row"><span class="list-name"><?= htmlspecialchars($s->source ?: 'Direct'); ?></span><span class="list-val"><?= number_format($s->visits); ?> visitors</span></div>
+              <div class="list-row"><span class="list-name"><?= htmlspecialchars($s->source ?: 'Direct'); ?></span><span class="list-val"><?= number_format($s->visits); ?> page loads</span></div>
             <?php endforeach; ?>
           <?php else: ?><div class="empty">No data.</div><?php endif; ?>
         </div>
@@ -172,7 +171,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title">Activity Heatmap <small style="font-weight:400;color:var(--mp-muted);">Busiest day and hour</small></div>
+        <div class="card-title">Activity Heatmap <small style="font-weight:400;color:var(--mp-muted);">Recorded page loads by day and hour</small></div>
         <div class="list">
           <?php if(!empty($heatmap)): ?>
             <?php $mobileHeatmap = $heatmap; usort($mobileHeatmap, function($a,$b){ return (int)$b->visits <=> (int)$a->visits; }); foreach(array_slice($mobileHeatmap,0,8) as $h): ?>
@@ -188,13 +187,13 @@
         foreach($mobileFunnel as $eventKey=>$eventLabel) $mobileFunnelTotal += (int)($event_funnel[$eventKey]->hits ?? 0);
       ?>
       <div class="card">
-        <div class="card-title">Shopping Funnel · <?= htmlspecialchars($range_label); ?></div>
+        <div class="card-title">Shopping Activity · <?= htmlspecialchars($range_label); ?></div>
         <?php if($mobileFunnelTotal): ?><div class="list">
           <?php foreach($mobileFunnel as $eventKey=>$eventLabel): ?>
             <div class="list-row"><span class="list-name"><?= $eventLabel; ?></span><span class="list-val"><?= number_format((int)($event_funnel[$eventKey]->hits ?? 0)); ?></span></div>
           <?php endforeach; ?>
         </div><?php else: ?><div class="empty">No shopping activity in this period.</div><?php endif; ?>
-        <div style="padding:0 16px 14px;color:var(--mp-muted);font-size:12px;">Product views, cart adds and checkout activity appear only when a visitor allows analytics. Orders are counted either way, so totals may differ.</div>
+        <div style="padding:0 16px 14px;color:var(--mp-muted);font-size:12px;line-height:1.5;">These are recorded actions, not unique shoppers. Product views, cart adds and checkout starts are recorded only after analytics consent. Orders are recorded separately, so the counts may differ.</div>
       </div>
 
       <div class="card">
@@ -210,7 +209,7 @@
       </div>
 
       <div class="card">
-        <div class="card-title">Recent Visits</div>
+        <div class="card-title">Recent tracked page loads</div>
         <div class="list">
           <?php if(!empty($recent_visits)): ?>
             <?php foreach($recent_visits as $v): ?>

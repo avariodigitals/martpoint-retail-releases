@@ -18,18 +18,14 @@ class Messaging_client {
         return !empty($id['fleet_url']) && !empty($id['install_key']);
     }
 
-    /**
-     * The name and reply address this store wants its customers to see. MartPoint
-     * still sends from its own verified address, and can pin either value per store.
-     */
+    /** The store controls its display name; customer replies go to its business email. */
     public function senderIdentity($storeId, $store = null) {
         $store = $store ?: $this->CI->db->where('id',(int)$storeId)->get('db_store')->row();
         $cfg = $this->CI->db->table_exists('db_email_settings')
             ? $this->CI->db->where('store_id',(int)$storeId)->get('db_email_settings')->row_array() : array();
         $name = trim((string)($cfg['email_from_name'] ?? '')) ?: trim((string)($cfg['resend_from_name'] ?? ''))
             ?: trim((string)($store->store_name ?? ''));
-        $reply = trim((string)($cfg['email_reply_to'] ?? ''));
-        if (!filter_var($reply,FILTER_VALIDATE_EMAIL)) $reply = trim((string)($store->email ?? ''));
+        $reply = trim((string)($store->email ?? ''));
         return array('name'=>mb_substr($name,0,190), 'reply_to'=>filter_var($reply,FILTER_VALIDATE_EMAIL) ? $reply : '');
     }
 

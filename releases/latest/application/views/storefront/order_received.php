@@ -1,3 +1,8 @@
+<?php
+$buyerEmail = trim((string)($order->customer_email ?? ''));
+$hasBuyerEmail = filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)
+  && !preg_match('/^no-email\\+[^@]+@payments\\.martpoint\\.app$/i', $buyerEmail);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -114,7 +119,7 @@
     <div class="sf-success-title">Thank You, <?= htmlspecialchars($order->customer_name); ?>!</div>
     <div class="sf-success-msg">
       Your order has been received and is now being processed.<br>
-      <?php if(!empty($order->customer_email)): ?>A confirmation has been sent to <?= htmlspecialchars($order->customer_email); ?>.<br><?php endif; ?>
+      <?php if($hasBuyerEmail): ?>A confirmation has been sent to <?= htmlspecialchars($buyerEmail); ?>.<br><?php endif; ?>
       We'll contact you at <?= htmlspecialchars($order->customer_phone); ?> with updates.
     </div>
     <div class="sf-order-code">Order #<?= htmlspecialchars($order->order_code); ?></div>
@@ -347,10 +352,10 @@
       <span class="label">Phone</span>
       <span class="value"><?= htmlspecialchars($order->customer_phone); ?></span>
     </div>
-    <?php if(!empty($order->customer_email)): ?>
+    <?php if($hasBuyerEmail): ?>
     <div class="sf-info-row">
       <span class="label">Email</span>
-      <span class="value"><?= htmlspecialchars($order->customer_email); ?></span>
+      <span class="value"><?= htmlspecialchars($buyerEmail); ?></span>
     </div>
     <?php endif; ?>
     <?php if(!empty($order->customer_address)): ?>
@@ -380,7 +385,7 @@
   </div>
 
   <div class="sf-footer-note">
-    A confirmation has been sent<?php if(!empty($order->customer_email)): ?> to <?= htmlspecialchars($order->customer_email); ?><?php endif; ?>.<br>
+    <?php if($hasBuyerEmail): ?>A confirmation has been sent to <?= htmlspecialchars($buyerEmail); ?>.<br><?php else: ?>Your order details are saved. Keep your order code for reference.<br><?php endif; ?>
     If you have any questions, please contact <?= htmlspecialchars($store->store_name ?? 'the store'); ?>.
   </div>
   <div class="sf-footer-powered">

@@ -1364,7 +1364,8 @@ class Sales_model extends CI_Model {
 				$this->load->model('email_service');
 				$customer = get_customer_details($customer_id);
 				$sales_rec = get_sales_details($sales_id);
-				if(!empty($customer->email)){
+				$invoiceRecipient = trim((string)($customer->email ?? ''));
+				if($customer && filter_var($invoiceRecipient, FILTER_VALIDATE_EMAIL)){
 					$invoiceLink = base_url('sales/print_invoice/' . $sales_id);
 					if($standard_invoice && $this->db->field_exists('invoice_payment_token', 'db_sales')){
 						$invoiceToken = trim((string)($this->db->select('invoice_payment_token')->where('id',(int)$sales_id)->where('store_id',(int)$store_id)->get('db_sales')->row()->invoice_payment_token ?? ''));
@@ -2547,30 +2548,32 @@ class Sales_model extends CI_Model {
 		if(!$this->db->trans_status())return 'Payment could not be saved. No changes were committed.';
 		$this->db->trans_commit(); $paymentTransactionOpen=false;
 
-		// Send payment received email to customer (non-critical)
-		if($customer_id != 1){ // Skip walk-in customer
-			try {
+		// Send a receipt only to an actual valid address on this store's customer record.
+		try {
+			$customer = $this->db->select('customer_name,email')->where('id', $customer_id)->where('store_id', $saleStoreId)->get('db_customers')->row();
+			$sales_rec = get_sales_details($sales_id);
+			$recipientEmail = trim((string)($customer->email ?? ''));
+			if ($customer && $sales_rec && filter_var($recipientEmail, FILTER_VALIDATE_EMAIL)) {
 				$this->load->model('email_service');
-				$customer = get_customer_details($customer_id);
-				$sales_rec = get_sales_details($sales_id);
-				if(!empty($customer->email)){
-					$this->email_service->sendTemplate(
-						'payment_received',
-						$customer->email,
-						[
-							'customer_name'       => $customer->customer_name,
-							'invoice_number'      => $sales_rec->sales_code,
-							'amount_paid'         => store_number_format($amount),
-							'amount_due'          => store_number_format($sales_rec->grand_total - $sales_rec->paid_amount),
-							'payment_reference'   => $payment_code,
-							'store_name'          => get_store_details()->store_name,
-						],
-						['related_module' => 'sales_payments', 'related_record_id' => $sales_id]
-					);
-				}
-			} catch (Exception $e) {
-				log_message('error', 'Payment received email failed for sales_id ' . $sales_id . ': ' . $e->getMessage());
+				$this->email_service->sendTemplate(
+					'payment_received',
+					$recipientEmail,
+					[
+						'customer_name'       => $customer->customer_name,
+						'invoice_number'      => $sales_rec->sales_code,
+						'amount_paid'         => store_number_format($amount),
+						'amount_due'          => store_number_format($sales_rec->grand_total - $sales_rec->paid_amount),
+						'payment_reference'   => $payment_code,
+						'store_name'          => get_store_details($saleStoreId)->store_name,
+					],
+					['related_module' => 'sales_payments', 'related_record_id' => $sales_id]
+				);
 			}
+		} catch (Throwable $e) {
+			log_message('error', 'Payment received email failed for sales_id ' . $sales_id . ': ' . $e->getMessage());
+		}
+		// SMS receipts remain limited to identified customers, never the shared walk-in account.
+		if($customer_id != 1){
 			try {
 				$customer = $this->db->select('mobile')->where('id', $customer_id)->where('store_id', $saleStoreId)->get('db_customers')->row();
 				$sales_rec = get_sales_details($sales_id);

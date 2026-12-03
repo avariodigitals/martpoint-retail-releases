@@ -2749,6 +2749,7 @@ class Online_store extends MY_Controller {
 		$data = array_merge($this->data, [
 			'page_title' => 'Appearance',
 			'settings' => $settings,
+			'analytics_store_url' => $this->_storefront_public_url($storeId, $settings),
 			'themes' => $this->storefront_model->getThemesByIndustryForStore($industryType, true),
 			'current_theme' => $this->theme_engine->currentTheme(),
 			'store' => get_store_details($storeId),
@@ -2902,6 +2903,11 @@ class Online_store extends MY_Controller {
 		}
 		$storeId = get_current_store_id();
 		$existingAppearanceSettings = $this->storefront_model->getSettings($storeId);
+		$googleAnalyticsId = strtoupper(trim((string)$this->input->post('google_analytics_id')));
+		if($googleAnalyticsId !== '' && !preg_match('/^(G-[A-Z0-9]{6,20}|UA-[A-Z0-9-]{6,30})$/', $googleAnalyticsId)){
+			echo json_encode(['status' => 'error', 'message' => 'Enter a Google Analytics ID in the format G-XXXXXXXXXX.']);
+			return;
+		}
 
 		// Validate theme_id belongs to the store's industry
 		$themeId = (int)$this->input->post('theme_id') ?: null;
@@ -2970,7 +2976,7 @@ class Online_store extends MY_Controller {
 			'meta_title' => trim($this->input->post('meta_title')),
 			'meta_description' => trim($this->input->post('meta_description')),
 			'meta_keywords' => trim($this->input->post('meta_keywords')),
-			'google_analytics_id' => trim($this->input->post('google_analytics_id')),
+			'google_analytics_id' => $googleAnalyticsId,
 			'facebook_pixel_id' => trim($this->input->post('facebook_pixel_id')),
 			'tiktok_pixel_id' => trim($this->input->post('tiktok_pixel_id')),
 			'require_tracking_consent' => (int)$this->input->post('require_tracking_consent') ? 1 : 0,
@@ -3095,6 +3101,22 @@ class Online_store extends MY_Controller {
 			$dbError = $this->db->error();
 			echo json_encode(['status' => 'error', 'message' => 'Save failed: ' . ($dbError['message'] ?? 'Database error')]);
 		}
+	}
+
+	/** Return the public storefront URL for Google Analytics web-stream setup. */
+	private function _storefront_public_url($storeId, $settings){
+		$domains = $this->db->table_exists('db_storefront_domains')
+			? $this->storefront_model->getDomains((int)$storeId) : [];
+		foreach((array)$domains as $domain){
+			if(($domain->domain_type ?? '') === 'custom'
+				&& ($domain->connection_status ?? '') === 'connected'
+				&& ($domain->ssl_status ?? '') === 'active'){
+				return 'https://' . trim((string)$domain->domain_value, '/') . '/';
+			}
+		}
+		$this->load->helper('storefront_url');
+		if(function_exists('mp_storefront_url')) return mp_storefront_url($settings->store_slug ?? '');
+		return base_url('store/' . rawurlencode((string)($settings->store_slug ?? '')));
 	}
 
 	// ============== NAVIGATION ==============
@@ -3650,6 +3672,13 @@ class Online_store extends MY_Controller {
 			echo json_encode(['status' => 'error']);
 			return;
 		}
+		$settings = $this->storefront_model->getSettings($storeId);
+		if(!$settings || $settings->store_status !== 'active'){
+			echo json_encode(['status' => 'ignored']);
+			return;
+		}
+		$needConsent = (int)($settings->require_tracking_consent ?? 1) === 1;
+		$consented = !$needConsent || $this->input->post('consent') === '1';
 		$pageUrlRaw = trim((string)$this->input->post('page_url'));
 		$referrerRaw = trim((string)$this->input->post('referrer'));
 		$pageParts = parse_url($pageUrlRaw) ?: [];
@@ -3660,7 +3689,17 @@ class Online_store extends MY_Controller {
 		$referrer = $referrerHost;
 		$source = '';
 		$pageHost = strtolower((string)($pageParts['host'] ?? ''));
-		if($referrerHost !== '' && $referrerHost === $pageHost) $source = 'Internal';
+		$queryParts = [];
+		if(!empty($pageParts['query'])) parse_str($pageParts['query'], $queryParts);
+		$campaignSource = trim((string)($queryParts['utm_source'] ?? ''));
+		if($campaignSource !== ''){
+			$campaignSource = preg_replace('/[^a-zA-Z0-9 _.-]/', '', $campaignSource);
+			$source = substr($campaignSource, 0, 100);
+		}
+		elseif(!empty($queryParts['gclid']) || !empty($queryParts['gbraid']) || !empty($queryParts['wbraid'])) $source = 'Google Ads';
+		elseif(!empty($queryParts['fbclid'])) $source = 'Meta Ads';
+		elseif(!empty($queryParts['ttclid'])) $source = 'TikTok Ads';
+		elseif($referrerHost !== '' && $referrerHost === $pageHost) $source = 'Internal';
 		elseif(stripos($referrerHost, 'facebook.com') !== false || stripos($referrerHost, 'fb.com') !== false) $source = 'Facebook';
 		elseif(stripos($referrerHost, 'instagram.com') !== false) $source = 'Instagram';
 		elseif(stripos($referrerHost, 'twitter.com') !== false || stripos($referrerHost, 'x.com') !== false) $source = 'X/Twitter';
@@ -3674,7 +3713,6 @@ class Online_store extends MY_Controller {
 		// Extract search term from page URL or direct POST
 		$searchTerm = trim($this->input->post('search_term'));
 		if(empty($searchTerm) && !empty($pageParts['query'])){
-			parse_str($pageParts['query'], $queryParts);
 			$searchTerm = trim((string)($queryParts['search'] ?? ''));
 		}
 		$userAgent = substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
@@ -3682,14 +3720,29 @@ class Online_store extends MY_Controller {
 			echo json_encode(['status' => 'ignored']);
 			return;
 		}
+		$deviceType = strtolower(trim((string)$this->input->post('device_type', TRUE)));
+		if(!in_array($deviceType, ['mobile', 'tablet', 'desktop'], true)){
+			$clientHint = trim((string)($_SERVER['HTTP_SEC_CH_UA_MOBILE'] ?? ''));
+			if(stripos($userAgent, 'ipad') !== false || stripos($userAgent, 'tablet') !== false || (stripos($userAgent, 'android') !== false && stripos($userAgent, 'mobile') === false)) $deviceType = 'tablet';
+			elseif($clientHint === '?1' || preg_match('/mobile|iphone|ipod|android/i', $userAgent)) $deviceType = 'mobile';
+			else $deviceType = 'desktop';
+		}
+		// Non-consented first-party measurement is deliberately aggregate-only:
+		// no session identifier, referrer, campaign tag, search term or full UA.
+		if(!$consented){
+			$source = 'Direct';
+			$referrer = '';
+			$searchTerm = '';
+		}
 
 		$this->storefront_model->trackVisit($storeId, [
 			'page_url' => substr($pageUrl, 0, 500),
 			'referrer' => substr($referrer, 0, 500),
-			'user_agent' => $userAgent,
+			'user_agent' => 'device:' . ucfirst($deviceType),
 			'ip_address' => null,
-			'session_id' => session_id() ?: uniqid('sess_', true),
+			'session_id' => $consented ? (session_id() ?: uniqid('sess_', true)) : null,
 			'source' => $source,
+			'source_is_campaign' => $consented && ($campaignSource !== '' || !empty($queryParts['gclid']) || !empty($queryParts['gbraid']) || !empty($queryParts['wbraid']) || !empty($queryParts['fbclid']) || !empty($queryParts['ttclid'])) ? 1 : 0,
 			'search_term' => substr($searchTerm, 0, 255)
 		]);
 		echo json_encode(['status' => 'success']);
