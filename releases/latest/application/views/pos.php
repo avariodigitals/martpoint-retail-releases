@@ -317,6 +317,14 @@ var mp_service_staff_map = <?= json_encode($service_staff_map ?? []); ?>;
             <!-- Store Code end -->
 
 
+              <details class="mp-sale-help" style="margin:0 0 12px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;">
+                <summary style="cursor:pointer;color:#174ea6;font-weight:700;"><i class="fa fa-question-circle" aria-hidden="true"></i> How to complete a sale</summary>
+                <ol style="margin:8px 0 0;padding-left:22px;line-height:1.6;">
+                  <li>Select a customer or keep Walk-in Customer.</li>
+                  <li>Scan or search for an item, then add it to the cart and review quantities.</li>
+                  <li>Check discounts and totals, then choose Pay to record the payment.</li>
+                </ol>
+              </details>
               <div class="martpoint-pos-header-grid">
                 <div class="mp-col-left">
                   <div class="input-group" data-toggle="tooltip" title="Branch">

@@ -1174,6 +1174,14 @@ $("#item_search").autocomplete({
         //loader end
 });
 
+// Keep the item picker in sync when the cashier clears the search field.
+$(document).on('input change', '#item_search', function(){
+  if($.trim($(this).val()) === ''){
+    try { $(this).autocomplete('close'); } catch(e) {}
+    $(this).removeClass('ui-autocomplete-loading');
+  }
+});
+
 
 function set_previous_due(previous_due,tot_advance){
   $(".customer_previous_due").html(previous_due);

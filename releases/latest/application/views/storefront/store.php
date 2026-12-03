@@ -327,15 +327,14 @@
   }
 
   function addToCart(id, type, name, price, image, qty, stock){
-    if(type === 'product' && stock !== undefined && stock <= 0 && !<?= $settings->allow_backorder ? 'true' : 'false'; ?>){
-      showToast('Out of stock'); return;
-    }
+    qty = Math.max(1, parseInt(qty, 10) || 1);
     const key = type + '_' + id;
     const existing = cart.find(i => i.key === key);
+    const hasStock = type === 'product' && stock !== undefined && stock !== null && Number.isFinite(Number(stock));
+    const maxStock = hasStock ? Math.max(0, Math.floor(Number(stock))) : null;
+    if(hasStock && maxStock < 1){ showToast('Out of stock'); return; }
+    if(hasStock && (existing ? parseInt(existing.qty, 10) || 0 : 0) + qty > maxStock){ showToast('Only ' + maxStock + ' in stock'); return; }
     if(existing){
-      if(type === 'product' && stock !== undefined && !<?= $settings->allow_backorder ? 'true' : 'false'; ?>){
-        if(existing.qty + qty > stock){ showToast('Not enough stock'); return; }
-      }
       existing.qty += qty;
     } else {
       cart.push({key, id, type, name, price, image, qty: qty, stock: stock ?? 999});
@@ -346,12 +345,12 @@
 
   function openProductModal(id, name, price, image, desc, stock, oldPrice){
     modalProduct = {id, name, price, image, desc, stock};
-    modalQty = 1;
+    modalQty = Math.max(0, parseInt(stock, 10) || 0) > 0 ? 1 : 0;
     document.getElementById('modal-title').textContent = name;
     document.getElementById('modal-price').innerHTML = formatMoney(price) + (oldPrice > 0 ? ' <span style="text-decoration:line-through;font-size:16px;color:#94A3B8;margin-left:8px;">' + formatMoney(oldPrice) + '</span>' : '');
     document.getElementById('modal-desc').textContent = desc || '';
     document.getElementById('modal-img').src = image ? '<?= base_url(); ?>' + image : '';
-    document.getElementById('modal-qty').textContent = '1';
+    document.getElementById('modal-qty').textContent = String(modalQty);
     document.getElementById('product-modal').classList.add('show');
   }
 
@@ -360,12 +359,15 @@
   }
 
   function adjustModalQty(delta){
-    modalQty = Math.max(1, modalQty + delta);
+    const max = Math.max(0, parseInt(modalProduct && modalProduct.stock, 10) || 0);
+    if(max < 1){ modalQty = 0; showToast('Out of stock'); }
+    else { modalQty = Math.max(1, Math.min(max, modalQty + delta)); }
     document.getElementById('modal-qty').textContent = modalQty;
   }
 
   function addModalToCart(){
     if(!modalProduct) return;
+    if(modalQty < 1){ showToast('Out of stock'); return; }
     addToCart(modalProduct.id, 'product', modalProduct.name, modalProduct.price, modalProduct.image, modalQty, modalProduct.stock);
     closeModal();
   }

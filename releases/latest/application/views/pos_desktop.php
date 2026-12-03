@@ -1701,6 +1701,14 @@ $pos_json = static function ($value) {
     </aside>
 
     <section class="catalog">
+      <details class="pos-sale-help" style="margin:0 0 12px;padding:10px 14px;border:1px solid var(--mp-border);border-radius:12px;background:var(--mp-surface);color:var(--mp-text);">
+        <summary style="cursor:pointer;color:var(--mp-primary);font-weight:700;"><i class="fa fa-question-circle" aria-hidden="true"></i> How to make a sale</summary>
+        <ol style="margin:8px 0 0;padding-left:22px;line-height:1.6;">
+          <li>Choose a customer or keep Walk-in Customer.</li>
+          <li>Search or scan an item, then select it to add it to the cart.</li>
+          <li>Review quantities and discounts, then choose Pay to record payment.</li>
+        </ol>
+      </details>
       <div class="catalog-header">
         <?php if($mp_is_pharmacy): ?><div class="pharmacy-catalog-title"><strong>Medicine catalogue</strong><small>Search by name, SKU or barcode</small></div><?php endif; ?>
         <div class="search-bar">

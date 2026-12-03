@@ -215,6 +215,43 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     }
     .topbar .topbar-titles { flex: 1; min-width: 0; }
     .topbar .store-name { font-size: 11px; color: var(--mp-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
+    .user-identity { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
+    .topbar-actions { display:flex; align-items:center; gap:10px; }
+    .sale-time { display:inline-flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid var(--mp-border); border-radius:12px; background:var(--mp-bg); color:var(--mp-ink); font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .user-identity .avatar { width:42px; height:42px; border:2px solid #fff; box-shadow:0 0 0 1px var(--mp-border),0 3px 10px rgba(15,23,42,.10); font-size:16px; }
+    .user-identity-name { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; color:var(--mp-muted); }
+    .sale-help { position:relative; margin:-6px 0 16px; }
+    .sale-help summary { display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:8px 12px; border:1px solid var(--mp-border); border-radius:12px; color:var(--mp-primary); background:var(--mp-primary-soft); font-size:13px; font-weight:700; cursor:pointer; list-style:none; }
+    .sale-help summary::-webkit-details-marker { display:none; }
+    .sale-help-panel { margin-top:8px; padding:12px 14px; border:1px solid var(--mp-border); border-radius:12px; background:#fff; color:var(--mp-text); font-size:13px; line-height:1.5; box-shadow:0 8px 20px rgba(15,23,42,.08); }
+    .sale-help-panel ol { margin:0; padding-left:20px; }
+    .add-customer-modal { text-align:left; }
+    .add-customer-modal .form-group { margin-bottom:12px; }
+    .sale-section-title { display:none; }
+    @media (min-width:700px) and (max-width:1024px) and (orientation:portrait) {
+      #app { max-width:1100px; margin:0 auto; background:var(--mp-bg); }
+      .screen { max-width:1080px; margin:0 auto; padding:24px 28px 150px; }
+      .topbar { padding:14px 18px; margin-bottom:18px; border:1px solid var(--mp-border); border-radius:18px; background:var(--mp-surface); box-shadow:0 5px 18px rgba(15,23,42,.05); }
+      .topbar h1 { font-size:26px; }
+      .sale-help { margin:0 0 18px; }
+      .sale-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr); gap:18px; align-items:start; }
+      .sale-main-column,.sale-checkout-column { min-width:0; padding:18px; border:1px solid var(--mp-border); border-radius:18px; background:var(--mp-surface); box-shadow:0 5px 18px rgba(15,23,42,.04); }
+      .sale-checkout-column { position:sticky; top:14px; }
+      .sale-section-title { display:flex; align-items:center; gap:9px; margin:0 0 16px; color:var(--mp-ink); font-size:15px; font-weight:800; }
+      .sale-section-title .step { display:inline-flex; align-items:center; justify-content:center; width:25px; height:25px; border-radius:50%; background:var(--mp-primary-soft); color:var(--mp-primary); font-size:12px; }
+      .sale-main-column .form-group { margin-bottom:14px; }
+      #cart { max-height:310px; overflow:auto; }
+      .ship-chips { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:250px; overflow:auto; padding:2px; }
+      .ship-chip { min-width:0; border-radius:12px; text-align:left; line-height:1.35; }
+      .sale-checkout-column .cart-total { margin-top:8px; }
+    }
+    @media (min-width:700px) and (max-width:820px) and (orientation:portrait) {
+      .screen { padding-right:18px; padding-left:18px; }
+      .sale-layout { grid-template-columns:minmax(0,1fr) minmax(285px,.88fr); gap:12px; }
+      .sale-main-column,.sale-checkout-column { padding:14px; }
+      .ship-chips { grid-template-columns:1fr; }
+      .user-identity-name { display:none; }
+    }
     <?php if($mp_is_pharmacy): ?>
     body.pharmacy-mobile .topbar { border-bottom-color:#d7e7e5; }
     body.pharmacy-mobile .pharmacy-consult-card { padding:14px; border:1px solid #cfe4e4; border-radius:16px; background:#eff9f7; }
@@ -237,10 +274,14 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
             <h1><?= $mp_is_pharmacy ? 'Dispensing desk' : ($page_title ?? 'Quick Sale'); ?></h1>
           <div class="sub"><?= $init_code . $count_id; ?></div>
         </div>
-        <div class="avatar" style="overflow:hidden;">
+        <div class="topbar-actions">
+        <div class="sale-time" aria-label="Current time"><i class="fa fa-clock-o" aria-hidden="true"></i><span id="sale_clock">--:--</span></div>
+        <div class="user-identity" title="Signed in as <?= htmlspecialchars($display_name ?? 'User', ENT_QUOTES, 'UTF-8'); ?>">
+        <div class="avatar" style="overflow:hidden;" role="img" aria-label="User <?= htmlspecialchars($display_name ?? 'User', ENT_QUOTES, 'UTF-8'); ?>">
           <?php
             $avatar_src = '';
-            $profile_picture = $this->db->select('profile_picture')->where('id', $this->session->userdata('inv_userid'))->get('db_users')->row()->profile_picture;
+            $avatar_user = $this->db->select('profile_picture')->where('id', $this->session->userdata('inv_userid'))->get('db_users')->row();
+            $profile_picture = $avatar_user->profile_picture ?? '';
             if(!empty($profile_picture) && file_exists(FCPATH . $profile_picture)){
               $avatar_src = $profile_picture;
             }
@@ -248,11 +289,26 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           <?php if(!empty($avatar_src)): ?>
             <img src="<?= base_url($avatar_src); ?>" style="width:100%;height:100%;object-fit:cover;" alt="Profile">
           <?php else: ?>
-            <?= strtoupper(substr($display_name,0,1)); ?>
+            <?= htmlspecialchars(strtoupper(substr(trim((string)($display_name ?? 'User')),0,1)), ENT_QUOTES, 'UTF-8'); ?>
           <?php endif; ?>
+        </div>
+        <span class="user-identity-name"><?= htmlspecialchars($display_name ?? 'User', ENT_QUOTES, 'UTF-8'); ?></span>
+        </div>
         </div>
       </div>
 
+      <details class="sale-help">
+        <summary><i class="fa fa-question-circle" aria-hidden="true"></i> How to make a sale</summary>
+        <div class="sale-help-panel"><ol>
+          <li>Choose a customer, or keep Walk-in Customer for a quick sale.</li>
+          <li>Scan a barcode or search by item name, code or SKU. Tap a result to add it to the cart.</li>
+          <li>Review quantities, discount and delivery charges, then tap Pay and choose a payment method.</li>
+        </ol></div>
+      </details>
+
+      <div class="sale-layout">
+      <div class="sale-main-column">
+      <div class="sale-section-title"><span class="step">1</span> Add items</div>
       <div class="form-group">
         <label><?= $mp_is_pharmacy ? 'Patient' : 'Customer'; ?></label>
         <div class="customer-row">
@@ -260,7 +316,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
             <option value=""><?= $mp_is_pharmacy ? 'Select patient' : 'Select customer'; ?></option>
             <option value="<?= get_walk_in_customer_id(); ?>" selected><?= $mp_is_pharmacy ? 'Walk-in Patient' : 'Walk-in Customer'; ?></option>
           </select>
-          <button type="button" onclick="showToast('Add customer flow here', 'warning')">+</button>
+          <?php if($this->permissions('customers_add')): ?>
+          <button type="button" id="add_customer_open" aria-label="Add customer" title="Add customer"><i class="fa fa-user-plus" aria-hidden="true"></i></button>
+          <?php endif; ?>
         </div>
         <div class="due-text" id="customer_due" style="display:none;">Previous due: <strong>₦ 0.00</strong></div>
         <?php if(!empty($pos_vehicle_picker)): ?>
@@ -315,7 +373,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         <label><?= $mp_is_pharmacy ? 'Medicine barcode / code' : 'Barcode / IMEI'; ?></label>
         <div class="search-bar">
           <input type="text" class="form-control" id="barcode_input" placeholder="Scan or type barcode and press Enter" style="border:none;background:transparent;flex:1;min-height:38px;padding:0;" autocomplete="off">
-          <button type="button" id="barcode_btn" style="background:none;border:none;color:var(--mp-primary);font-size:20px;">➕</button>
+          <button type="button" id="barcode_btn" aria-label="Add barcode item" title="Add barcode item" style="background:none;border:none;color:var(--mp-primary);font-size:20px;"><i class="fa fa-plus" aria-hidden="true"></i></button>
         </div>
       </div>
 
@@ -323,7 +381,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         <label>Search Item</label>
         <div class="search-bar">
           <input type="text" class="form-control" id="item_search" placeholder="Type item name, code or SKU" style="border:none;background:transparent;flex:1;min-height:38px;padding:0;">
-          <button type="button" id="item_search_btn" style="background:none;border:none;color:var(--mp-primary);font-size:20px;">🔍</button>
+          <button type="button" id="item_search_btn" aria-label="Search items" title="Search items" style="background:none;border:none;color:var(--mp-primary);font-size:20px;"><i class="fa fa-search" aria-hidden="true"></i></button>
         </div>
         <div id="item_results" class="result-list" style="display:none;"></div>
       </div>
@@ -357,6 +415,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         </div>
       </div>
 
+      </div>
+      <div class="sale-checkout-column">
+      <div class="sale-section-title"><span class="step">2</span> Review and checkout</div>
       <div class="form-group">
         <label>Discount (₦)</label>
         <input type="number" class="form-control" id="discount" value="0" min="0" step="0.01">
@@ -398,6 +459,8 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         <button class="btn-secondary" id="pay_plan" type="button">PayPlan</button>
         <button class="btn-primary" id="pay_sale" type="button" style="background:var(--mp-success);">Pay</button>
       </div>
+      </div>
+      </div>
 
     </section>
 
@@ -420,6 +483,16 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
   <?php endif; ?>
 
   <div id="toast"></div>
+
+  <div class="modal" id="add_customer_modal" role="dialog" aria-modal="true" aria-labelledby="add_customer_title">
+    <div class="modal-box add-customer-modal">
+      <button class="modal-close" type="button" id="add_customer_close" aria-label="Close">&times;</button>
+      <h3 id="add_customer_title">Add <?= htmlspecialchars(ucfirst(mp_label('customer')), ENT_QUOTES, 'UTF-8'); ?></h3>
+      <div class="form-group"><label for="new_customer_name">Name *</label><input class="form-control" id="new_customer_name" type="text" autocomplete="name" required></div>
+      <div class="form-group"><label for="new_customer_mobile">Mobile number</label><input class="form-control" id="new_customer_mobile" type="tel" autocomplete="tel"></div>
+      <button type="button" class="btn-primary" id="add_customer_submit">Save customer</button>
+    </div>
+  </div>
 
   <div class="modal" id="payment_modal">
     <div class="modal-box">
@@ -614,6 +687,12 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     var weightScaleMode = <?= json_encode($weight_scale_mode ?? 'analog'); ?>;
     var mobileQtyDecimals = <?= max(0, min(4, (int)qty_decimal())); ?>;
     var mobileQtyStep = mobileQtyDecimals > 0 ? Math.pow(10, -mobileQtyDecimals) : 1;
+    function updateSaleClock(){
+      var clock = document.getElementById('sale_clock');
+      if(clock) clock.textContent = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', hour12:false}).format(new Date());
+    }
+    updateSaleClock();
+    window.setInterval(updateSaleClock, 30000);
 
     function mobilePharmacyNote(){
       if(!isPharmacyMobile) return '';
@@ -1093,11 +1172,20 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     }
 
     function searchItems(q){
-      if(!q || q.length < 2) return;
-      $.get(base_url + 'mobile/item_search', { q: q, price_type: getActivePriceType(), _: new Date().getTime() }, function(data){
+      q = $.trim(q || '');
+      if(!q || q.length < 2){
+        if(itemSearchRequest && itemSearchRequest.readyState !== 4) itemSearchRequest.abort();
+        searchItemsMap = {};
+        $('#item_results').empty().hide();
+        return;
+      }
+      if(itemSearchRequest && itemSearchRequest.readyState !== 4) itemSearchRequest.abort();
+      itemSearchRequest = $.get(base_url + 'mobile/item_search', { q: q, price_type: getActivePriceType(), _: new Date().getTime() }, function(data){
+        if($.trim($('#item_search').val()) !== q) return;
         if(typeof data === 'string') data = JSON.parse(data);
         showResults(data || []);
       }, 'json').fail(function(xhr){
+        if(xhr.statusText === 'abort') return;
         showToast(typeof mpAjaxError === 'function' ? mpAjaxError(xhr, 'Could not search right now. Please try again.') : 'Could not search right now. Please try again.', 'error');
       });
     }
@@ -1246,6 +1334,40 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       refreshMobileCustomerPricing();
     });
 
+    $('#add_customer_open').on('click', function(){
+      $('#new_customer_name, #new_customer_mobile').val('');
+      $('#add_customer_modal').addClass('active');
+      setTimeout(function(){ $('#new_customer_name').trigger('focus'); }, 50);
+    });
+    $('#add_customer_close').on('click', function(){ $('#add_customer_modal').removeClass('active'); });
+    $('#add_customer_modal').on('click', function(e){
+      if(e.target === this) $(this).removeClass('active');
+    });
+    $('#add_customer_submit').on('click', function(){
+      var $button = $(this);
+      var name = $.trim($('#new_customer_name').val());
+      if(!name){ showToast('Enter the customer name', 'warning'); $('#new_customer_name').trigger('focus'); return; }
+      $button.prop('disabled', true).text('Saving…');
+      $.ajax({
+        url: base_url + 'customers/add_customer_ajax',
+        type: 'POST',
+        dataType: 'json',
+        data: { customer_name: name, mobile: $.trim($('#new_customer_mobile').val()), [csrf_name]: csrf_hash }
+      }).done(function(result){
+        if(!result || result.status !== 'success'){
+          showToast((result && result.message) || 'Could not add customer', 'error');
+          return;
+        }
+        $('#customer_id').append(new Option(result.customer_name, result.customer_id, true, true)).trigger('change');
+        $('#add_customer_modal').removeClass('active');
+        showToast(result.customer_name + ' added', 'success');
+      }).fail(function(xhr){
+        var message = 'Could not add customer. Please try again.';
+        try { var response = JSON.parse(xhr.responseText); if(response.message) message = response.message; } catch(e) {}
+        showToast(message, 'error');
+      }).always(function(){ $button.prop('disabled', false).text('Save customer'); });
+    });
+
     // Fit-to-vehicle: tyre shops bill a fitting to the exact car on file.
     var mpVehicleIds = [];
     window.loadCustomerVehicles = function(cid){
@@ -1273,10 +1395,11 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       return mpVehicleIds.indexOf(v) !== -1 ? parseInt(v, 10) : 0;
     }
 
+    var itemSearchRequest = null;
     $('#item_search').on('input', function(){
       var q = $(this).val().trim();
       if(q.length >= 2) searchItems(q);
-      else $('#item_results').hide();
+      else searchItems('');
     });
 
     $('#item_search_btn').on('click', function(){

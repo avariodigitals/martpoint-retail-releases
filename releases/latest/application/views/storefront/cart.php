@@ -114,7 +114,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
   let selectedShippingMethod = '';
   let selectedCityIdx = -1;
   let selectedWarehouseId = parseInt(localStorage.getItem('sf_outlet_' + STORE_ID) || '0', 10) || <?= count($mp_cart_outlets) === 1 ? (int)$mp_cart_outlets[0]->id : 0; ?>;
-  const ALLOW_BACKORDER = <?= !empty($settings->allow_backorder) ? 'true' : 'false'; ?>;
+  const ALLOW_BACKORDER = false;
   let hasServiceAppointment = false;
   let hasServiceNote = false;
   const IS_PHARMACY = <?= $mp_cart_pharmacy ? 'true' : 'false'; ?>;
@@ -445,7 +445,12 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
   }
 
   function updateQty(idx, delta){
-    cart[idx].qty = Math.max(1, cart[idx].qty + delta);
+    const item=cart[idx];if(!item)return;
+    const isPhysical=(item.type||'product')==='product'||item.type==='physical';
+    const stock=Number(item.stock);
+    const next=Math.max(1,(parseInt(item.qty,10)||1)+delta);
+    if(isPhysical&&item.stock!==undefined&&item.stock!==null&&Number.isFinite(stock)&&next>stock){showToast(stock<1?'Out of stock':'Only '+stock+' in stock');return;}
+    item.qty=next;
     saveCart();
   }
 

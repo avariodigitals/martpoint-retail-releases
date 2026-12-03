@@ -228,9 +228,9 @@
     }
     const cartType = type === 'physical' ? 'product' : type;
     const isPhysical = (cartType === 'product');
-    if(isPhysical && stock !== undefined && stock <= 0 && !<?= ($settings->allow_backorder ?? false) ? 'true' : 'false'; ?>){
-      showToast('Out of stock'); return false;
-    }
+    const hasStockLimit = isPhysical && stock !== undefined && stock !== null && Number.isFinite(Number(stock)) && !(options && options.session_id);
+    const stockLimit = hasStockLimit ? Math.max(0, Math.floor(Number(stock))) : null;
+    if(hasStockLimit && stockLimit < 1){ showToast('Out of stock'); return false; }
     const addonPanel = document.querySelector('.mp-product-addons[data-parent-type="'+cartType+'"][data-parent-id="'+id+'"]');
     const addons = options && Array.isArray(options.addons) ? options.addons : (addonPanel ? Array.from(addonPanel.querySelectorAll('.mp-addon-choice:checked')).map(input=>({id:parseInt(input.value,10),qty:Math.min(parseInt(input.dataset.max,10)||1,Math.max(1,parseInt(input.closest('.mp-product-addon').querySelector('.mp-addon-qty').value,10)||1)),name:input.dataset.name||'',price:parseFloat(input.dataset.price)||0})) : []);
     const spice = options && ['mild','medium','hot','extra'].includes(options.spice_level) ? options.spice_level : '';
@@ -239,14 +239,13 @@
     // Event tickets: one line per session date, session carried to checkout.
     const evSession = (cartType === 'product' && options && options.session_id) ? parseInt(options.session_id, 10) : 0;
     const key = cartType + '_' + id + (addonKey ? '_' + addonKey : '') + (spice || note ? '_' + JSON.stringify([spice,note]) : '') + (evSession ? '_s' + evSession : '');
-    if(isPhysical && stock !== undefined && !<?= ($settings->allow_backorder ?? false) ? 'true' : 'false'; ?> && cart.filter(i=>i.id===id && i.type===cartType).reduce((sum,i)=>sum+Number(i.qty),qty)>stock){
-      showToast('Not enough stock'); return false;
+    const alreadyInCart = cart.filter(i=>String(i.id)===String(id) && i.type===cartType && !(i.session_id || (i.options && i.options.session_id)))
+      .reduce((sum,i)=>sum+(parseInt(i.qty,10)||0),0);
+    if(hasStockLimit && alreadyInCart + qty > stockLimit){
+      showToast('Only ' + stockLimit + ' in stock'); return false;
     }
     const existing = cart.find(i => i.key === key);
     if(existing){
-      if(isPhysical && stock !== undefined && !<?= ($settings->allow_backorder ?? false) ? 'true' : 'false'; ?>){
-        if(existing.qty + qty > stock){ showToast('Not enough stock'); return false; }
-      }
       existing.qty += qty;
     } else {
       cart.push(Object.assign({key, id, type:cartType, name, price, image, qty: qty, stock: stock ?? 999, addons:addons, spice_level:spice, note:note}, evSession ? {session_id: evSession} : {}));
@@ -267,7 +266,7 @@
     document.getElementById('modal-img').src = image ? '<?= base_url(); ?>' + image : '';
     document.getElementById('modal-qty').textContent = '1';
     const mPhys = (modalProduct.type === 'product' || modalProduct.type === 'physical');
-    const mOos = mPhys && stock !== undefined && stock <= 0 && !<?= ($settings->allow_backorder ?? false) ? 'true' : 'false'; ?>;
+    const mOos = mPhys && stock !== undefined && stock !== null && Number(stock) <= 0;
     const mAdd = document.getElementById('modal-add-btn');
     if(mAdd){ mAdd.disabled = mOos; mAdd.textContent = mOos ? 'Out of Stock' : 'Add to Cart'; mAdd.style.opacity = mOos ? '.5' : ''; mAdd.style.cursor = mOos ? 'not-allowed' : ''; }
     document.getElementById('product-modal').classList.add('show');
@@ -278,7 +277,11 @@
   }
 
   function adjustModalQty(delta){
+    const stockLimit = modalProduct && modalProduct.type !== 'service' && modalProduct.stock !== undefined && modalProduct.stock !== null
+      ? Math.max(0, Math.floor(Number(modalProduct.stock))) : null;
+    if(stockLimit !== null && stockLimit < 1){ showToast('Out of stock'); return; }
     modalQty = Math.max(1, modalQty + delta);
+    if(stockLimit !== null && modalQty > stockLimit){ modalQty = stockLimit; showToast('Only ' + stockLimit + ' in stock'); }
     document.getElementById('modal-qty').textContent = modalQty;
   }
 

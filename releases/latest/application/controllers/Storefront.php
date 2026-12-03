@@ -1889,14 +1889,14 @@ class Storefront extends CI_Controller {
 					if($isBundle){
 						$bundleComponents = $this->extras_model->getBundleComponents($id, $storeId);
 						$bundleAvailable = $this->extras_model->bundleAvailability($id, $storeId);
-						if(empty($bundleComponents) || $bundleAvailable === null || ($bundleAvailable < $qty && !$settings->allow_backorder)){
+						if(empty($bundleComponents) || $bundleAvailable === null || $bundleAvailable < $qty){
 							echo json_encode(['status' => false, 'message' => $product->item_name . ' is out of stock or has no configured components', 'csrf_hash' => $this->security->get_csrf_hash()]);
 							return;
 						}
 						$hasPhysical = true;
 					} else {
 						$hasPhysical = true;
-						if($product->stock < $qty && !$settings->allow_backorder){
+						if($product->stock < $qty){
 							// The figure comes off the shelf itself, so this says
 							// the same thing the counter would say if the order
 							// had been walked up to it.
@@ -2475,7 +2475,7 @@ class Storefront extends CI_Controller {
 		// Reserve stock for physical items atomically so concurrent orders
 		// cannot oversell the same units. The reservation is held until the
 		// order is paid/confirmed (commit) or cancelled/failed (release).
-		if(!$this->storefront_model->reserveOrderItems($orderId, $reservationItems, !empty($settings->allow_backorder))){
+		if(!$this->storefront_model->reserveOrderItems($orderId, $reservationItems, false)){
 			$this->db->trans_rollback();
 			$reason = trim((string)$this->storefront_model->last_reservation_error);
 			echo json_encode(['status' => false, 'message' => ($reason !== ''
@@ -2484,7 +2484,7 @@ class Storefront extends CI_Controller {
 			return;
 		}
 		if(!empty($bundleDraws)){
-			if($this->extras_model->reserveBundleComponents($bundleDraws, $orderId, !empty($settings->allow_backorder), $storeId, (int)($orderData['source_warehouse_id'] ?? $orderData['warehouse_id'] ?? 0)) === false){
+			if($this->extras_model->reserveBundleComponents($bundleDraws, $orderId, false, $storeId, (int)($orderData['source_warehouse_id'] ?? $orderData['warehouse_id'] ?? 0)) === false){
 				$this->db->trans_rollback();
 				echo json_encode(['status' => false, 'message' => 'A bundle component just sold out. Please review your cart and try again.', 'csrf_hash' => $this->security->get_csrf_hash()]);
 				return;
@@ -4177,7 +4177,10 @@ class Storefront extends CI_Controller {
 			$domain = $this->storefront_model->getStoreByDomain($host);
 			if($domain){
 				$settings = $this->storefront_model->getSettings($domain->store_id);
-				if($settings) return $settings;
+				if($settings){
+					$settings->allow_backorder = 0;
+					return $settings;
+				}
 			}
 		}
 
@@ -4197,6 +4200,9 @@ class Storefront extends CI_Controller {
 			echo $output;
 			exit;
 		}
+		// Public storefront orders are limited to live physical stock, even if
+		// a legacy store setting still has backorders enabled.
+		$settings->allow_backorder = 0;
 		return $settings;
 	}
 

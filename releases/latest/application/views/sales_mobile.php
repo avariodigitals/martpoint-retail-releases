@@ -254,6 +254,9 @@ padding-right: 2px;
     width: 38px; height: 38px; border-radius: 50%; background: #E0E7FF; color: #0057FF;
     display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px;
   }
+  .mp-sale-help-mobile { margin: 10px 16px; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 12px; background: #F8FAFC; color: #0F172A; }
+  .mp-sale-help-mobile summary { cursor: pointer; color: #174EA6; font-weight: 700; }
+  .mp-sale-help-mobile ol { margin: 8px 0 0; padding-left: 22px; line-height: 1.55; }
   .mp-mobile-box { background: #fff; border-radius: 16px; padding: 16px; margin: 12px 16px; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
   .mp-form-label { font-size: 14px; font-weight: 500; color: #0F172A; margin-bottom: 6px; display: block; }
   #sales-form .form-control, #sales-form .select2-container--default .select2-selection--single { border-radius: 14px; border: 1px solid #E2E8F0; min-height: 54px; font-size: 16px; background: #fff; }
@@ -379,12 +382,20 @@ padding-right: 2px;
   <div class="content-wrapper">
     <div class="mp-mobile-topbar">
       <div>
-        <?php if($bm_mobile_invoice): ?><div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint',ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
+        <div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint',ENT_QUOTES,'UTF-8'); ?></div>
         <h1><?= $bm_mobile_invoice?(isset($sales_id)?'Edit invoice':'Create invoice'):'Quick Sale'; ?></h1>
         <div class="sub"><?= $init_code . ' ' . $count_id; ?></div>
       </div>
-      <div class="avatar"><?= strtoupper(substr($this->session->userdata('display_name') ?: 'U',0,2)); ?></div>
+      <div class="avatar" title="Signed in as <?= htmlspecialchars($this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User', ENT_QUOTES, 'UTF-8'); ?>" aria-label="User <?= htmlspecialchars($this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User', ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars(strtoupper(substr($this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'U',0,2)), ENT_QUOTES, 'UTF-8'); ?></div>
     </div>
+    <details class="mp-sale-help-mobile">
+      <summary><i class="fa fa-question-circle" aria-hidden="true"></i> How to complete a sale</summary>
+      <ol>
+        <li>Choose a customer or keep Walk-in Customer.</li>
+        <li>Search for an item or scan its barcode, then review the cart.</li>
+        <li>Check discounts and totals, then use the payment controls to finish.</li>
+      </ol>
+    </details>
     <!-- **********************MODALS***************** -->
     <?php include"modals/modal_customer.php"; ?>
     <?php include"modals/modal_item.php"; ?>

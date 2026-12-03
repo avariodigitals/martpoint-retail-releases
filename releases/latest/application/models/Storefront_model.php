@@ -3871,7 +3871,7 @@ class Storefront_model extends CI_Model {
 				if(!$product || ($product->item_group ?? '') === 'Variants'){ $out['dropped'][] = $item['name'] ?? ('#'.$id); continue; }
 				$price = (float)$this->getProductEffectivePrice($product);
 				$stock = (int)($product->stock ?? 0);
-				if(($product->product_type ?? 'physical') === 'physical' && $stock <= 0 && empty($settings->allow_backorder)){
+				if(($product->product_type ?? 'physical') === 'physical' && $stock < $qty){
 					$out['dropped'][] = $product->item_name; continue;
 				}
 				$out['items'][] = array('key' => 'product_'.$id, 'id' => $id, 'type' => 'product',

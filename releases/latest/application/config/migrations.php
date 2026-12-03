@@ -772,4 +772,6 @@ return [
 	'4.0.9.330v' => '4.0.9.330_storefront_email_recipient_and_replyto_safety.sql',
 	// Use each fleet's own registered email as Reply-To and only email invoice receipts to valid customer addresses.
 	'4.0.9.331v' => '4.0.9.331_fleet_email_reply_and_invoice_receipt_safety.sql',
+	// Refresh storefront checkout, stock/cart handling, analytics and mobile sales behavior.
+	'4.0.9.332v' => '4.0.9.332_storefront_and_mobile_sales_refinements.sql',
 ];

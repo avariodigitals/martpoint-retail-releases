@@ -67,7 +67,7 @@
 
   <div class="sf-qty">
     <button onclick="adjustQty(-1)">-</button>
-    <span id="qty">1</span>
+    <span id="qty"><?= (int)$product->stock > 0 ? '1' : '0'; ?></span>
     <button onclick="adjustQty(1)">+</button>
   </div>
 
@@ -105,7 +105,7 @@
   const CURRENCY = '<?= $CURRENCY ?? '&#8358;'; ?>';
   const CSRF_NAME = '<?= $this->security->get_csrf_token_name(); ?>';
   const CSRF_HASH = '<?= $this->security->get_csrf_hash(); ?>';
-  let qty = 1;
+  let qty = <?= (int)$product->stock > 0 ? '1' : '0'; ?>;
   const product = {
     id: <?= $product->id; ?>,
     name: '<?= htmlspecialchars(addslashes($product->item_name)); ?>',
@@ -122,16 +122,21 @@
     setTimeout(() => t.classList.remove('show'), 2500);
   }
 
-  function adjustQty(d){ qty = Math.max(1, qty + d); document.getElementById('qty').textContent = qty; }
+  function adjustQty(d){
+    const max = Math.max(0, parseInt(product.stock, 10) || 0);
+    if(max < 1){ qty = 0; showToast('Out of stock'); }
+    else { qty = Math.max(1, Math.min(max, qty + d)); }
+    document.getElementById('qty').textContent = qty;
+  }
 
   function addToCart(){
     let cart = JSON.parse(localStorage.getItem('sf_cart_' + STORE_ID) || '[]');
     const key = 'product_' + product.id;
     const existing = cart.find(i => i.key === key);
+    const max = Math.max(0, parseInt(product.stock, 10) || 0);
+    if(max < 1){ showToast('Out of stock'); return; }
+    if((existing ? existing.qty : 0) + qty > max){ showToast('Only ' + max + ' in stock'); return; }
     if(existing){
-      if(existing.qty + qty > product.stock && !<?= $settings->allow_backorder ? 'true' : 'false'; ?>){
-        showToast('Not enough stock'); return;
-      }
       existing.qty += qty;
     } else {
       cart.push({key, id: product.id, type: 'product', name: product.name, price: product.price, image: product.image, qty: qty, stock: product.stock});

@@ -242,7 +242,7 @@ function getCheckoutIdempotencyKey(){
   }
   return checkoutIdempotencyKey;
 }
-const ALLOW_BACKORDER = <?= !empty($settings->allow_backorder) ? 'true' : 'false'; ?>;
+const ALLOW_BACKORDER = false; // Online orders may only use currently available physical stock.
 const MP_CART_REVIEW_ONLY = <?= !empty($cart_review_only) ? 'true' : 'false'; ?>;
 const MP_PHARMACY_UPLOAD = <?= (($theme_key ?? '') === 'pharma_mediq') ? 'true' : 'false'; ?>;
 
@@ -509,7 +509,9 @@ function renderCart(){
     const addonText=(item.addons||[]).map(addon=>String(addon.qty)+' × '+String(addon.name||'Extra')+' ('+formatMoney((Number(addon.price)||0)*(Number(addon.qty)||0))+')').join(', ');
     const isPhys = MP_DELIVERABLE_TYPES.indexOf(item.type || 'product') !== -1 || item.product_type === 'physical';
     const typeLabel = MP_TYPE_LABELS[item.type] || (MP_TYPE_LABELS[item.product_type] || '');
-    const lowStock = (item.type !== 'service') && isPhys && !ALLOW_BACKORDER && ((item.available === false) || (typeof item.stock === 'number' && item.stock > 0 && item.qty >= item.stock));
+    const stockValue = Number(item.stock);
+    const hasStockValue = item.stock !== undefined && item.stock !== null && Number.isFinite(stockValue);
+    const lowStock = (item.type !== 'service') && isPhys && ((item.available === false) || (hasStockValue && (stockValue < 1 || item.qty > stockValue)));
     const safeImage=mpCartImage(item.image);
     const imgHtml = safeImage ? '<img src="'+safeImage.replace(/"/g,'&quot;')+'" alt="'+String(item.name).replace(/[<"]/g,ch=>ch==='<'?'&lt;':'&quot;')+'">' : '';
 
@@ -519,7 +521,7 @@ function renderCart(){
     itemsHtml+='<div class="mp-item-name">'+String(item.name).replace(/</g,'&lt;')+'</div>';
     itemsHtml+='<div class="mp-item-meta">'+(typeLabel?'<span class="mp-item-type">'+typeLabel+'</span>':'')+'<span>'+formatMoney(unitTotal)+' each</span></div>';
     if(addonText) itemsHtml+='<div class="mp-item-meta">Extras: '+addonText.replace(/</g,'&lt;')+'</div>';
-    if(lowStock) itemsHtml+='<div class="mp-item-stockwarn">'+(item.available === false ? 'This quantity is not available at the selected location' : 'Only '+item.stock+' in stock')+'</div>';
+    if(lowStock) itemsHtml+='<div class="mp-item-stockwarn">'+(stockValue < 1 ? 'Out of stock at the selected location' : (item.available === false ? 'This quantity is not available at the selected location' : 'Only '+item.stock+' in stock'))+'</div>';
     itemsHtml+='</div>';
     itemsHtml+='<div class="mp-item-side">';
     itemsHtml+='<div class="mp-item-price">'+formatMoney(it)+'</div>';
@@ -573,8 +575,12 @@ function loadCartUpsells(){
 }
 function addUpsellToCart(index){
   const item=mpCartUpsellItems[index];if(!item)return;
+  const available=Math.max(0,Math.floor(Number(item.stock)||0));
+  if(available<1){showToast('Out of stock');return;}
   const existing=cartData.find(row=>String(row.id)===String(item.id)&&(row.type==='product'||row.type==='physical'));
-  if(existing){existing.qty=(parseInt(existing.qty,10)||1)+1;}
+  const current=existing?(parseInt(existing.qty,10)||1):0;
+  if(current+1>available){showToast('Only '+available+' in stock');return;}
+  if(existing){existing.qty=current+1;}
   else{cartData.push({key:'product_'+item.id,id:item.id,type:'product',name:item.name,price:item.price,image:item.image,qty:1,stock:item.stock});}
   cart=cartData;saveCartState();
 }
@@ -857,11 +863,14 @@ function clearErr(el){
 }
 function upQty(idx,delta){
   const it=cartData[idx];
+  if(!it)return;
   const isPhys=['product','physical'].indexOf(it.type||'product')!==-1||it.product_type==='physical';
   let q=it.qty+delta;
   if(q<1) q=1;
-  if(isPhys && !ALLOW_BACKORDER && typeof it.stock==='number' && it.stock>0 && q>it.stock){
-    q=it.stock; showToast('Only '+it.stock+' in stock');
+  const stock=Number(it.stock);
+  if(isPhys && it.stock!==undefined && it.stock!==null && Number.isFinite(stock) && q>stock){
+    showToast(stock<1?'Out of stock':'Only '+stock+' in stock');
+    return;
   }
   it.qty=q; saveCartState();
 }

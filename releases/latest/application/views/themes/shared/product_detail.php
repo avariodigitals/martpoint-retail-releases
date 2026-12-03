@@ -65,9 +65,9 @@ $badgeLabel = [
 
       <?php if($pType === 'physical'): ?>
       <div style="display:flex; align-items:center; gap:16px; margin-bottom:24px;">
-        <button onclick="adjustDetailQty(-1)" style="width:44px; height:44px; border-radius:50%; border:1px solid var(--mp-border); background:#fff; font-size:20px; cursor:pointer;">-</button>
-        <span id="detail-qty" style="font-size:20px; font-weight:700; min-width:30px; text-align:center;">1</span>
-        <button onclick="adjustDetailQty(1)" style="width:44px; height:44px; border-radius:50%; border:1px solid var(--mp-border); background:#fff; font-size:20px; cursor:pointer;">+</button>
+        <button id="detail-qty-minus" onclick="adjustDetailQty(-1)" style="width:44px; height:44px; border-radius:50%; border:1px solid var(--mp-border); background:#fff; font-size:20px; cursor:pointer;" <?= (int)$product->stock < 1 ? 'disabled' : ''; ?>>-</button>
+        <span id="detail-qty" style="font-size:20px; font-weight:700; min-width:30px; text-align:center;"><?= (int)$product->stock > 0 ? '1' : '0'; ?></span>
+        <button id="detail-qty-plus" onclick="adjustDetailQty(1)" style="width:44px; height:44px; border-radius:50%; border:1px solid var(--mp-border); background:#fff; font-size:20px; cursor:pointer;" <?= (int)$product->stock < 1 ? 'disabled' : ''; ?>>+</button>
       </div>
       <?php endif; ?>
 
@@ -124,7 +124,8 @@ $badgeLabel = [
 <?php endif; ?>
 
 <script>
-  let detailQty = 1;
+  let detailQty = <?= $pType === 'physical' ? ((int)$product->stock > 0 ? '1' : '0') : '1'; ?>;
+  let detailStockLimit = <?= $pType === 'physical' ? max(0, (int)$product->stock) : 'null'; ?>;
   const detailProduct = {
     id: <?= $product->id; ?>,
     type: '<?= $pType; ?>',
@@ -135,8 +136,12 @@ $badgeLabel = [
   };
 
   function adjustDetailQty(d){
+    if(detailStockLimit !== null && detailStockLimit < 1){ showToast('Out of stock'); return; }
     detailQty = Math.max(1, detailQty + d);
+    if(detailStockLimit !== null && detailQty > detailStockLimit){ detailQty = detailStockLimit; showToast('Only ' + detailStockLimit + ' in stock'); }
     document.getElementById('detail-qty').textContent = detailQty;
+    document.getElementById('detail-qty-minus').disabled = detailQty <= 1;
+    document.getElementById('detail-qty-plus').disabled = detailStockLimit !== null && detailQty >= detailStockLimit;
   }
 
   const needsVariant = <?= (($product->item_group ?? '') === 'Variants') ? 'true' : 'false'; ?>;
@@ -149,6 +154,14 @@ $badgeLabel = [
     detailProduct.price = v.price;
     detailProduct.image = v.image;
     detailProduct.stock = v.stock;
+    detailStockLimit = detailProduct.type === 'physical' ? Math.max(0, parseInt(v.stock, 10) || 0) : null;
+    detailQty = detailStockLimit === null ? 1 : (detailStockLimit > 0 ? Math.min(Math.max(1, detailQty), detailStockLimit) : 0);
+    const qtyNode = document.getElementById('detail-qty');
+    if(qtyNode) qtyNode.textContent = detailQty;
+    const minus = document.getElementById('detail-qty-minus');
+    const plus = document.getElementById('detail-qty-plus');
+    if(minus) minus.disabled = detailStockLimit !== null && (detailStockLimit < 1 || detailQty <= 1);
+    if(plus) plus.disabled = detailStockLimit !== null && (detailStockLimit < 1 || detailQty >= detailStockLimit);
     const img = document.getElementById('detail-img');
     if(img && v.image) img.src = '<?= base_url(); ?>' + v.image;
     const price = document.getElementById('detail-price');
@@ -167,6 +180,7 @@ $badgeLabel = [
       showToast('Please choose an option');
       return;
     }
+    if(detailProduct.type === 'physical' && detailQty < 1){ showToast('Out of stock'); return; }
     addToCart(p.id, detailProduct.type, p.name, p.price, p.image, detailQty, p.stock);
   }
 
