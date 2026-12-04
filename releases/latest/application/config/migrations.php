@@ -782,4 +782,6 @@ return [
 	'4.0.9.335v' => '4.0.9.335_online_order_account_posting.sql',
 	// Add date and status filters to the store-scoped MartPoint Pay statement.
 	'4.0.9.336v' => '4.0.9.336_martpoint_pay_statement_filters.sql',
+	// Limit MartPoint Pay statements to an explicitly selected final payment outcome.
+	'4.0.9.337v' => '4.0.9.337_martpoint_pay_statement_final_outcomes.sql',
 ];

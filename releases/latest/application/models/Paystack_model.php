@@ -455,8 +455,9 @@ class Paystack_model extends CI_Model {
 		if(isset($queryFilters['from'], $queryFilters['to']) && $queryFilters['from'] > $queryFilters['to']){
 			return array('status'=>false, 'message'=>'The start date must be on or before the end date.');
 		}
-		$status = strtolower(trim((string)($filters['status'] ?? '')));
-		if(in_array($status, array('success','failed','abandoned'), true)) $queryFilters['status'] = $status;
+		$status = strtolower(trim((string)($filters['status'] ?? 'success')));
+		if(!in_array($status, array('success','failed','abandoned'), true)) $status = 'success';
+		$queryFilters['status'] = $status;
 		$account = $this->get_payout_account($store_id);
 		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1){
 			return array('status'=>false, 'message'=>'MartPoint Pay is not active for this store.');

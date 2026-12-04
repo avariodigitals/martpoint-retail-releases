@@ -584,7 +584,7 @@ class Online_store extends MY_Controller {
 			'to'=>trim((string)$this->input->get('to', TRUE)),
 			'status'=>strtolower(trim((string)$this->input->get('status', TRUE))),
 		);
-		if(!in_array($filters['status'], array('success','failed','abandoned'), true)) $filters['status'] = '';
+		if(!in_array($filters['status'], array('success','failed','abandoned'), true)) $filters['status'] = 'success';
 		$statement = $this->paystack->martpoint_pay_statement($storeId, $page, $filters);
 		$data = array_merge($this->data, [
 			'page_title' => 'MartPoint Pay Statement',

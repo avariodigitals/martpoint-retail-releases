@@ -16,7 +16,7 @@
 <form class="mpp-statement-filters" method="get" action="<?= base_url('online_store/payment_statement'); ?>">
   <div><label for="statement-from">From</label><input id="statement-from" type="date" name="from" value="<?= htmlspecialchars($statement_filters['from'], ENT_QUOTES, 'UTF-8'); ?>"></div>
   <div><label for="statement-to">To</label><input id="statement-to" type="date" name="to" value="<?= htmlspecialchars($statement_filters['to'], ENT_QUOTES, 'UTF-8'); ?>"></div>
-  <div><label for="statement-status">Payment status</label><select id="statement-status" name="status"><option value="">All statuses</option><?php foreach(array('success'=>'Success','failed'=>'Failed','abandoned'=>'Abandoned') as $value=>$label): ?><option value="<?= $value; ?>" <?= $statement_filters['status'] === $value ? 'selected' : ''; ?>><?= $label; ?></option><?php endforeach; ?></select></div>
+  <div><label for="statement-status">Final payment outcome</label><select id="statement-status" name="status" required><?php foreach(array('success'=>'Success','failed'=>'Failed','abandoned'=>'Abandoned') as $value=>$label): ?><option value="<?= $value; ?>" <?= $statement_filters['status'] === $value ? 'selected' : ''; ?>><?= $label; ?></option><?php endforeach; ?></select></div>
   <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-filter"></i> Filter</button>
   <a class="btn btn-default btn-sm" href="<?= base_url('online_store/payment_statement'); ?>">Clear</a>
 </form>

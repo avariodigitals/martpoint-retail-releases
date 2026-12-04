@@ -25,13 +25,13 @@
         <a href="<?= base_url('mobile/online_store/orders'); ?>" class="back" aria-label="Back to orders"><i class="fa fa-chevron-left"></i></a>
         <div class="topbar-titles"><div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint', ENT_QUOTES, 'UTF-8'); ?></div><h1>MartPoint Pay Statement</h1></div>
       </div>
-      <p class="intro">Payment activity for this store. Only the order payment and its status are shown.</p>
-      <?php $statement_filters = $statement_filters ?? array('from'=>'','to'=>'','status'=>''); ?>
+      <p class="intro">Choose a final payment outcome. In-progress payment attempts are not included.</p>
+      <?php $statement_filters = $statement_filters ?? array('from'=>'','to'=>'','status'=>'success'); ?>
       <form class="filters" method="get" action="<?= base_url('mobile/online_store/payment_statement'); ?>">
         <label for="statement-from">From date</label><input id="statement-from" type="date" name="from" value="<?= htmlspecialchars($statement_filters['from'], ENT_QUOTES, 'UTF-8'); ?>">
         <label for="statement-to">To date</label><input id="statement-to" type="date" name="to" value="<?= htmlspecialchars($statement_filters['to'], ENT_QUOTES, 'UTF-8'); ?>">
-        <label>Payment status</label><div class="status-options">
-          <?php foreach(array(''=>'All','success'=>'Success','failed'=>'Failed','abandoned'=>'Abandoned') as $value=>$label): ?><label><input type="radio" name="status" value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); ?>" <?= $statement_filters['status'] === $value ? 'checked' : ''; ?>><span><?= $label; ?></span></label><?php endforeach; ?>
+        <label>Final payment outcome</label><div class="status-options">
+          <?php foreach(array('success'=>'Success','failed'=>'Failed','abandoned'=>'Abandoned') as $value=>$label): ?><label><input required type="radio" name="status" value="<?= htmlspecialchars($value, ENT_QUOTES, 'UTF-8'); ?>" <?= $statement_filters['status'] === $value ? 'checked' : ''; ?>><span><?= $label; ?></span></label><?php endforeach; ?>
         </div>
         <div class="filter-actions"><button type="submit"><i class="fa fa-filter"></i> Filter</button><a href="<?= base_url('mobile/online_store/payment_statement'); ?>">Clear</a></div>
       </form>

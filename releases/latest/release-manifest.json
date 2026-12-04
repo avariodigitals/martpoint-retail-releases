@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.336",
-    "previous_version": "4.0.9.335",
+    "version": "4.0.9.337",
+    "previous_version": "4.0.9.336",
     "release_date": "2026-12-04",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -2931,8 +2931,8 @@
         },
         {
             "path": "application/views/mobile/online_store/payment_statement.php",
-            "hash": "03bfa5afd2938217e95cd5ba7320bab7ff97a25673a922c16e8ca9a7c46a4232",
-            "size": 7776
+            "hash": "5e8fc124892a6b021fc4487638dd63ce506fdbc790384d1b01abb1534ab1c57e",
+            "size": 7786
         },
         {
             "path": "application/views/mobile/online_store/settings.php",
@@ -4121,8 +4121,8 @@
         },
         {
             "path": "application/views/online_store/payment_statement.php",
-            "hash": "ba8373255dcb0ffbc22b75c3a7d30b7fbddaaee2d2a931f9e6213431637a924d",
-            "size": 4591
+            "hash": "befe0d2d582ad2662d6e844a17250ebfe29a2ee8a1d8451b923b25da350f3531",
+            "size": 4569
         },
         {
             "path": "application/views/online_store/settings.php",
@@ -7221,8 +7221,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "e91ee039257d39fd4a68901dd63d2b1107ef97585b09492c19624313053614da",
-            "size": 52978
+            "hash": "0ee0c6e9b1c08b22be89f9c3801dcb92a22a24e05b5037f4accc9536847763b6",
+            "size": 53135
         },
         {
             "path": "application/config/routes.php",
@@ -7996,8 +7996,8 @@
         },
         {
             "path": "application/models/Paystack_model.php",
-            "hash": "85e2deb1b168f177b71ce5b92256ac04c6009a515b582a845fe8873698b01411",
-            "size": 48850
+            "hash": "64f8b06e106bf4036b085c71a3658bb7969a543f2918973912c4522f50a09725",
+            "size": 48881
         },
         {
             "path": "application/models/Subscription_license_model.php",
@@ -8741,8 +8741,8 @@
         },
         {
             "path": "application/controllers/Online_store.php",
-            "hash": "9a9b11101da3e1467d7c96d64b9c6a88b7715a18207ad6e393b8ad7208fc77cc",
-            "size": 238751
+            "hash": "c3877ec82fa9757abbbd571f9f03c5fd50c30da058cf20ae88f60efff1a4a3a9",
+            "size": 238758
         },
         {
             "path": "application/controllers/Intake_slots.php",
@@ -9056,8 +9056,8 @@
         },
         {
             "path": "application/controllers/Paystack_route_api.php",
-            "hash": "0965ef6e8cd9102b6e656e21801670a431e734d6e416d5a38a11e1fb781522ff",
-            "size": 15979
+            "hash": "587135bc14f56245b2d82a03b4eb7aff617a64bf90b8cd456c725b063960ad9d",
+            "size": 15942
         },
         {
             "path": "application/controllers/Tax.php",
@@ -9106,8 +9106,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "7c1900fc8a74ea0c94c6bab9005df33c15d44250722051e7e9f7fecbc955c49c",
-            "size": 454066
+            "hash": "8938c842838fe90d4dd52a5fd659494cb46670c1dcc6bc2be5710a850590fc65",
+            "size": 454073
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13756,7 +13756,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "d2c2cf05ee4738aa29c7ff5d543fff2749abf1469000f1a846fcf6dc0201d0d2",
+            "hash": "aa16190bbfc62883c3dbf383924f31fa530abfdb929c97776eb18255dfeb2a0e",
             "size": 138085
         },
         {
@@ -20923,7 +20923,8 @@
         "4.0.9.333_pos_guidance_and_sales_screen_refinements.sql",
         "4.0.9.334_martpoint_pay_statement.sql",
         "4.0.9.335_online_order_account_posting.sql",
-        "4.0.9.336_martpoint_pay_statement_filters.sql"
+        "4.0.9.336_martpoint_pay_statement_filters.sql",
+        "4.0.9.337_martpoint_pay_statement_final_outcomes.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20932,6 +20933,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "710165dbe69be32d55e82f18831d8f8d87601bd41f8a0c3b460ab7ea504165dd01b366ae590c4eed64c27bd7bcb156d620edc86756e4c7f3d6f0bc5e83363a0f",
-    "changelog": "Release 4.0.9.336"
+    "signature": "dc346a73f979766abcce1d569adb14af4a36508b1a1b37e685999c0d4dc0ed85820a0c8c8c4b7fc58b20a9a43e0a10078ad4b10778177297fb62ca00e79e3508",
+    "changelog": "Release 4.0.9.337"
 }

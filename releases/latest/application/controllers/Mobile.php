@@ -7216,7 +7216,7 @@ class Mobile extends MY_Controller {
 					'to'=>trim((string)$this->input->get('to', TRUE)),
 					'status'=>strtolower(trim((string)$this->input->get('status', TRUE))),
 				);
-				if(!in_array($filters['status'], array('success','failed','abandoned'), true)) $filters['status'] = '';
+				if(!in_array($filters['status'], array('success','failed','abandoned'), true)) $filters['status'] = 'success';
 				$statement = $this->paystack->martpoint_pay_statement((int)$store_id, $pageNumber, $filters);
 				$data['statement_rows'] = $statement['rows'] ?? [];
 				$data['statement_total'] = (int)($statement['total'] ?? 0);

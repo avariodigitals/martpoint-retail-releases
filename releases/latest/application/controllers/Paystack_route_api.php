@@ -122,10 +122,10 @@ class Paystack_route_api extends MY_Controller {
                 throw new RuntimeException('Invalid statement date range.');
             }
             $status = strtolower(trim((string)($payload['status'] ?? '')));
-            if($status !== '' && !in_array($status, array('success','failed','abandoned'), true)){
+            if(!in_array($status, array('success','failed','abandoned'), true)){
                 throw new RuntimeException('Invalid statement status filter.');
             }
-            if($status !== '') $queryFilters['status'] = $status;
+            $queryFilters['status'] = $status;
             if ($storeId < 1 || $page < 1 || $page > 100000 || !$this->db->table_exists('db_fleet_paystack_routes')) {
                 throw new RuntimeException('Invalid statement request.');
             }
