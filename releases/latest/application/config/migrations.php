@@ -780,4 +780,6 @@ return [
 	'4.0.9.334v' => '4.0.9.334_martpoint_pay_statement.sql',
 	// Allow verified online order payments to post to a configured store account.
 	'4.0.9.335v' => '4.0.9.335_online_order_account_posting.sql',
+	// Add date and status filters to the store-scoped MartPoint Pay statement.
+	'4.0.9.336v' => '4.0.9.336_martpoint_pay_statement_filters.sql',
 ];

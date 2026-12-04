@@ -142,7 +142,7 @@ class Messaging_client {
     }
 
     /** Fetch a fleet-scoped, fee-free MartPoint Pay reconciliation page. */
-    public function paystackStatement($storeId, $page = 1) {
+    public function paystackStatement($storeId, $page = 1, array $filters = array()) {
         $id = $this->identity();
         if (mp_is_central() || empty($id['fleet_url']) || strlen($id['install_key'] ?? '') < 32) {
             return array('success'=>false, 'message'=>'This installation is not enrolled with Central.');
@@ -152,7 +152,7 @@ class Messaging_client {
             return array('success'=>false, 'message'=>'The Central connection URL is invalid.');
         }
         $installUrl = rtrim(base_url(), '/') . '/';
-        $payload = json_encode(array('store_id'=>(int)$storeId, 'page'=>max(1, (int)$page)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $payload = json_encode(array_merge(array('store_id'=>(int)$storeId, 'page'=>max(1, (int)$page)), $filters), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($payload === false) return array('success'=>false, 'message'=>'Could not prepare the MartPoint Pay statement request.');
         $timestamp = (string)time();
         $envelope = array(

@@ -579,13 +579,20 @@ class Online_store extends MY_Controller {
 		if(!$this->_can_view_orders()){ $this->show_access_denied_page(); return; }
 		$storeId = (int)get_current_store_id();
 		$page = max(1, (int)$this->input->get('page'));
-		$statement = $this->paystack->martpoint_pay_statement($storeId, $page);
+		$filters = array(
+			'from'=>trim((string)$this->input->get('from', TRUE)),
+			'to'=>trim((string)$this->input->get('to', TRUE)),
+			'status'=>strtolower(trim((string)$this->input->get('status', TRUE))),
+		);
+		if(!in_array($filters['status'], array('success','failed','abandoned'), true)) $filters['status'] = '';
+		$statement = $this->paystack->martpoint_pay_statement($storeId, $page, $filters);
 		$data = array_merge($this->data, [
 			'page_title' => 'MartPoint Pay Statement',
 			'statement_rows' => $statement['rows'] ?? [],
 			'statement_total' => (int)($statement['total'] ?? 0),
 			'statement_page' => (int)($statement['page'] ?? $page),
 			'statement_page_count' => (int)($statement['page_count'] ?? 1),
+			'statement_filters' => $filters,
 			'statement_error' => empty($statement['status']) ? ($statement['message'] ?? 'MartPoint Pay statement is unavailable.') : '',
 		]);
 		$data['content'] = $this->load->view('online_store/payment_statement', $data, TRUE);

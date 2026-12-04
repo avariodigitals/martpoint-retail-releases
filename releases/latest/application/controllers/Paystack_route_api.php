@@ -109,6 +109,23 @@ class Paystack_route_api extends MY_Controller {
             $payload = $this->verifiedFleetRequest('statement', 2000);
             $storeId = (int)($payload['store_id'] ?? 0);
             $page = (int)($payload['page'] ?? 1);
+            $queryFilters = array();
+            foreach(array('from', 'to') as $key){
+                $value = trim((string)($payload[$key] ?? ''));
+                if($value !== ''){
+                    $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $value, new DateTimeZone('UTC'));
+                    if(!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $value) throw new RuntimeException('Invalid statement date filter.');
+                    $queryFilters[$key] = $value;
+                }
+            }
+            if(isset($queryFilters['from'], $queryFilters['to']) && $queryFilters['from'] > $queryFilters['to']){
+                throw new RuntimeException('Invalid statement date range.');
+            }
+            $status = strtolower(trim((string)($payload['status'] ?? '')));
+            if($status !== '' && !in_array($status, array('success','failed','abandoned'), true)){
+                throw new RuntimeException('Invalid statement status filter.');
+            }
+            if($status !== '') $queryFilters['status'] = $status;
             if ($storeId < 1 || $page < 1 || $page > 100000 || !$this->db->table_exists('db_fleet_paystack_routes')) {
                 throw new RuntimeException('Invalid statement request.');
             }
@@ -121,8 +138,9 @@ class Paystack_route_api extends MY_Controller {
                 throw new RuntimeException('MartPoint Pay is not active for this store.');
             }
 
-            $endpoint = '/transaction?subaccount_code=' . rawurlencode($route->subaccount_code)
-                . '&perPage=50&page=' . $page;
+            $endpoint = '/transaction?' . http_build_query(array_merge(array(
+                'subaccount_code'=>$route->subaccount_code, 'perPage'=>50, 'page'=>$page,
+            ), $queryFilters), '', '&', PHP_QUERY_RFC3986);
             $this->load->model('paystack_model', 'paystack');
             $result = $this->paystack->central_api_request('GET', $endpoint, null, $storeId);
             if (empty($result['status'])) throw new RuntimeException($result['message'] ?? 'Paystack transactions could not be loaded.');

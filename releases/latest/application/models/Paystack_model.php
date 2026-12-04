@@ -436,16 +436,33 @@ class Paystack_model extends CI_Model {
 	}
 
 	/** Return one store's Paystack transactions as a minimal MartPoint Pay statement. */
-	public function martpoint_pay_statement($store_id, $page = 1)
+	public function martpoint_pay_statement($store_id, $page = 1, array $filters = array())
 	{
 		$store_id = (int)$store_id;
 		$page = max(1, (int)$page);
+		$queryFilters = array();
+		foreach(array('from'=>'from', 'to'=>'to') as $inputKey=>$queryKey){
+			$value = trim((string)($filters[$inputKey] ?? ''));
+			if($value === '') continue;
+			$date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('Africa/Lagos'));
+			$errors = DateTimeImmutable::getLastErrors();
+			if(!$date || ($errors && ($errors['warning_count'] || $errors['error_count'])) || $date->format('Y-m-d') !== $value){
+				return array('status'=>false, 'message'=>'Enter valid statement dates.');
+			}
+			if($queryKey === 'to') $date = $date->setTime(23, 59, 59);
+			$queryFilters[$queryKey] = $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s\\Z');
+		}
+		if(isset($queryFilters['from'], $queryFilters['to']) && $queryFilters['from'] > $queryFilters['to']){
+			return array('status'=>false, 'message'=>'The start date must be on or before the end date.');
+		}
+		$status = strtolower(trim((string)($filters['status'] ?? '')));
+		if(in_array($status, array('success','failed','abandoned'), true)) $queryFilters['status'] = $status;
 		$account = $this->get_payout_account($store_id);
 		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1){
 			return array('status'=>false, 'message'=>'MartPoint Pay is not active for this store.');
 		}
-		$endpoint = '/transaction?subaccount_code=' . rawurlencode((string)$account->provider_subaccount_code)
-			. '&perPage=50&page=' . $page;
+		$query = array_merge(array('subaccount_code'=>(string)$account->provider_subaccount_code, 'perPage'=>50, 'page'=>$page), $queryFilters);
+		$endpoint = '/transaction?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
 		if(function_exists('mp_is_central') && !mp_is_central()){
 			$this->load->library('messaging_client');
 			// This also refreshes the Central's store-to-subaccount ownership map
@@ -453,7 +470,7 @@ class Paystack_model extends CI_Model {
 			$route = $this->messaging_client->registerPaystackPayoutRoute(
 				$store_id, (string)$account->provider_subaccount_code, true);
 			if(empty($route['success'])) return array('status'=>false, 'message'=>$route['message'] ?? 'MartPoint Pay is unavailable.');
-			$result = $this->messaging_client->paystackStatement($store_id, $page);
+			$result = $this->messaging_client->paystackStatement($store_id, $page, $queryFilters);
 			if(empty($result['success'])) return array('status'=>false, 'message'=>$result['message'] ?? 'MartPoint Pay statement is unavailable.');
 			$transactions = (array)($result['data'] ?? array());
 			$meta = (array)($result['meta'] ?? array());

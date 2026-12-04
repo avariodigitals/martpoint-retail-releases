@@ -7211,11 +7211,18 @@ class Mobile extends MY_Controller {
 			case 'payment_statement':
 				$this->load->model('paystack_model', 'paystack');
 				$pageNumber = max(1, (int)$this->input->get('page', TRUE));
-				$statement = $this->paystack->martpoint_pay_statement((int)$store_id, $pageNumber);
+				$filters = array(
+					'from'=>trim((string)$this->input->get('from', TRUE)),
+					'to'=>trim((string)$this->input->get('to', TRUE)),
+					'status'=>strtolower(trim((string)$this->input->get('status', TRUE))),
+				);
+				if(!in_array($filters['status'], array('success','failed','abandoned'), true)) $filters['status'] = '';
+				$statement = $this->paystack->martpoint_pay_statement((int)$store_id, $pageNumber, $filters);
 				$data['statement_rows'] = $statement['rows'] ?? [];
 				$data['statement_total'] = (int)($statement['total'] ?? 0);
 				$data['statement_page'] = (int)($statement['page'] ?? $pageNumber);
 				$data['statement_page_count'] = (int)($statement['page_count'] ?? 1);
+				$data['statement_filters'] = $filters;
 				$data['statement_error'] = empty($statement['status']) ? ($statement['message'] ?? 'MartPoint Pay statement is unavailable.') : '';
 				$view = 'mobile/online_store/payment_statement';
 				break;

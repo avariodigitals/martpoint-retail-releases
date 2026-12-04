@@ -2,6 +2,8 @@
 <style>
 .mpp-statement-status{font-weight:700;text-transform:capitalize}
 .mpp-statement-nav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+.mpp-statement-filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:16px;background:#fff;border:1px solid #e5e7eb;border-radius:10px}
+.mpp-statement-filters label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}.mpp-statement-filters input,.mpp-statement-filters select{min-height:38px;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px}
 </style>
 <div class="mp-page-head">
   <div>
@@ -10,6 +12,14 @@
   </div>
   <a class="btn btn-default" href="<?= base_url('online_store/orders'); ?>"><i class="fa fa-list"></i> Online Orders</a>
 </div>
+<?php $statement_filters = $statement_filters ?? array('from'=>'','to'=>'','status'=>''); ?>
+<form class="mpp-statement-filters" method="get" action="<?= base_url('online_store/payment_statement'); ?>">
+  <div><label for="statement-from">From</label><input id="statement-from" type="date" name="from" value="<?= htmlspecialchars($statement_filters['from'], ENT_QUOTES, 'UTF-8'); ?>"></div>
+  <div><label for="statement-to">To</label><input id="statement-to" type="date" name="to" value="<?= htmlspecialchars($statement_filters['to'], ENT_QUOTES, 'UTF-8'); ?>"></div>
+  <div><label for="statement-status">Payment status</label><select id="statement-status" name="status"><option value="">All statuses</option><?php foreach(array('success'=>'Success','failed'=>'Failed','abandoned'=>'Abandoned') as $value=>$label): ?><option value="<?= $value; ?>" <?= $statement_filters['status'] === $value ? 'selected' : ''; ?>><?= $label; ?></option><?php endforeach; ?></select></div>
+  <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-filter"></i> Filter</button>
+  <a class="btn btn-default btn-sm" href="<?= base_url('online_store/payment_statement'); ?>">Clear</a>
+</form>
 <div class="mp-table-wrap">
   <div class="mp-card-head"><h3>Payment activity</h3></div>
   <div class="box-body">
@@ -37,8 +47,8 @@
       <div class="mpp-statement-nav">
         <span>Page <?= (int)$statement_page; ?> of <?= (int)$statement_page_count; ?></span>
         <span>
-          <?php if((int)$statement_page > 1): ?><a class="btn btn-default btn-sm" href="<?= base_url('online_store/payment_statement?page=' . ((int)$statement_page - 1)); ?>">Previous</a><?php endif; ?>
-          <?php if((int)$statement_page < (int)$statement_page_count): ?><a class="btn btn-primary btn-sm" href="<?= base_url('online_store/payment_statement?page=' . ((int)$statement_page + 1)); ?>">Next</a><?php endif; ?>
+          <?php if((int)$statement_page > 1): ?><a class="btn btn-default btn-sm" href="<?= base_url('online_store/payment_statement') . '?' . http_build_query(array_merge($statement_filters, array('page'=>(int)$statement_page - 1))); ?>">Previous</a><?php endif; ?>
+          <?php if((int)$statement_page < (int)$statement_page_count): ?><a class="btn btn-primary btn-sm" href="<?= base_url('online_store/payment_statement') . '?' . http_build_query(array_merge($statement_filters, array('page'=>(int)$statement_page + 1))); ?>">Next</a><?php endif; ?>
         </span>
       </div>
     <?php endif; ?>
