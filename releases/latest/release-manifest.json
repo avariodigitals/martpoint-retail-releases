@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.332",
-    "previous_version": "4.0.9.331",
-    "release_date": "2026-12-03",
+    "version": "4.0.9.333",
+    "previous_version": "4.0.9.332",
+    "release_date": "2026-12-04",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -2671,8 +2671,8 @@
         },
         {
             "path": "application/views/mobile/dashboard.php",
-            "hash": "69466166a62a48c582750401f513d8208d1d1b08efe0b973996bd95f38131644",
-            "size": 36027
+            "hash": "85425e5a97313ad3f30f60cd574b6a8c142a1189f2468c198bfbf46477591bcb",
+            "size": 36307
         },
         {
             "path": "application/views/mobile/oil_gas_exchange.php",
@@ -2741,8 +2741,8 @@
         },
         {
             "path": "application/views/mobile/bottom_nav.php",
-            "hash": "cfd4ba271a11dac2aad9c95e854351fdc991a89e4a27416b94575d2a01f35560",
-            "size": 29938
+            "hash": "6f2dbe0b8e4814f93064ea85c6fd9494b997aeeca45b4ac43b6c57566eb98c98",
+            "size": 30912
         },
         {
             "path": "application/views/mobile/oil_gas_fill.php",
@@ -3376,8 +3376,8 @@
         },
         {
             "path": "application/views/mobile/sale.php",
-            "hash": "7e82babf6c918f9c2cc1d365131b69ff993ba3f3f900515c479c898767bf7d0e",
-            "size": 111049
+            "hash": "9195ca7701d9ee6718af7fc58c2dcafd94da559c580d062139c2595a5d2cf4db",
+            "size": 117197
         },
         {
             "path": "application/views/mobile/stock_transfer_receive.php",
@@ -4736,8 +4736,8 @@
         },
         {
             "path": "application/views/pos_desktop.php",
-            "hash": "e386f1e5e72be5bc57acb5799e8268474c49387e7de79494a3b62682f5c5c1fd",
-            "size": 251597
+            "hash": "7bee2b7079df974e82351f15542e4b22edf2d00f30a5451f93b757bae109d127",
+            "size": 258234
         },
         {
             "path": "application/views/suppliers/desktop/list.php",
@@ -7211,8 +7211,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "52d87c4af67e90537e2e3f9cd33e1eba1347c6f5d9620d99b8f8b83643d14914",
-            "size": 52395
+            "hash": "53009a6b6244e3701286ba59d25ecf749a8774d800065c11b7eedf12eda9b766",
+            "size": 52557
         },
         {
             "path": "application/config/routes.php",
@@ -8651,8 +8651,8 @@
         },
         {
             "path": "application/controllers/Dashboard.php",
-            "hash": "e1ba1225061014de7bc40cd1dfd289844139f6521d8c72dbd2712e2897e4d3a3",
-            "size": 67606
+            "hash": "c47a9320420295e1d35959df88a1d64a4b007c49a79cf0505480e2eaea244518",
+            "size": 69003
         },
         {
             "path": "application/controllers/Feedback.php",
@@ -9021,8 +9021,8 @@
         },
         {
             "path": "application/controllers/Pos.php",
-            "hash": "d91417ca337d01b2c528aba3c462a4ffd688a880fee88bf893b045fd3f47e131",
-            "size": 41651
+            "hash": "618a1ae49964bb0ce3d283b5622cabe2ab162bae2a61269e69339670259e33d0",
+            "size": 41909
         },
         {
             "path": "application/controllers/Services.php",
@@ -13746,8 +13746,8 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "3c537cddcaab52b6004f80aa39da5794ea60202ed80bd6a09035e09ec4ec9823",
-            "size": 137993
+            "hash": "bfed8270dc008ee039fbc6342d7e197517e1d3ca83d02ccba43b630899fa69a0",
+            "size": 138085
         },
         {
             "path": "application/helpers/document_signature_helper.php",
@@ -13911,8 +13911,8 @@
         },
         {
             "path": "application/helpers/industry_guide_helper.php",
-            "hash": "4e805d9b4792a4a0c5a7ad4bfbde71b6cab99e71e1fafe50e7b604e6c90dde6f",
-            "size": 3028
+            "hash": "f671c6595168861c4c454b8ce07071f1e2f71a4378c5e258e9e80d399670db83",
+            "size": 4413
         },
         {
             "path": "application/helpers/building_content_helper.php",
@@ -20366,8 +20366,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/skincare-customer-guide.pdf",
-            "hash": "07ade5ba03f51c6ffc13984af19d5e84b8eeaf284db47103fdf4f50113b21f41",
-            "size": 154540
+            "hash": "24b6add99ed506b132a3615b745dada2909c4354e6b38b0b8ca50a1c25095d10",
+            "size": 144559
         },
         {
             "path": "docs/product-design/customer-guide/automobile-customer-guide.html",
@@ -20436,8 +20436,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/skincare-customer-guide.html",
-            "hash": "7eec6390e5c42207af55e266f4fe48660b9960c49c8b3726b7535b8d39a0aa0d",
-            "size": 65630
+            "hash": "4c2ba5dbd5534688c9c86b09e06a907da94233020ce312b7a3cc9b3557e7b009",
+            "size": 66285
         },
         {
             "path": "docs/product-design/customer-guide/butchery-frozen-customer-guide.pdf",
@@ -20455,6 +20455,11 @@
             "size": 115562
         },
         {
+            "path": "docs/product-design/customer-guide/general-retail-provision-customer-guide.html",
+            "hash": "7cdf93d33d468b433e86a7a5a8b1142522cd3f765bca55f867cd47acef9d3ae6",
+            "size": 5512
+        },
+        {
             "path": "docs/product-design/customer-guide/nylon-polythene-customer-guide.pdf",
             "hash": "0d4235e6bc36f423a449fc26e870149088be5d9865bab2e0256a1e85702beb97",
             "size": 141406
@@ -20463,6 +20468,11 @@
             "path": "docs/product-design/customer-guide/physio-workspace-zonat-physiospace.pdf",
             "hash": "eace45148da092b4c3edc5216d39c2da70b67d6c82bdbe18e935a5e4a1745beb",
             "size": 665284
+        },
+        {
+            "path": "docs/product-design/customer-guide/supermarket-mini-mart-customer-guide.html",
+            "hash": "5d4d3ab18dba5f05bef75a0c6f5e6c5e0c76f7ad6f1415f3fb1e9461e2a6cbc7",
+            "size": 6179
         },
         {
             "path": "docs/product-design/customer-guide/butchery-frozen-customer-guide.html",
@@ -20501,8 +20511,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/index.html",
-            "hash": "7f870bd044da636f2c2d0fe7e3f03e1fa42ec4b882a0c7c0fb89d87731d55fdc",
-            "size": 9273
+            "hash": "8fcb13a16fdea621c48af05d388b4f40aa4450e2429fa09ede1120c2aa94e84d",
+            "size": 10458
         },
         {
             "path": "docs/product-design/customer-guide/tyre-shop-customer-guide.html",
@@ -20511,8 +20521,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/electronics-customer-guide.html",
-            "hash": "c53a446267f287ce5f5424a0a7dd49b56de7f8ecd64f018159fed64e70ab7d7e",
-            "size": 49419
+            "hash": "91f06a41d6c0efae1549a254356d7938ab0a34cce0fb41fdcc2022d5594787ed",
+            "size": 49115
         },
         {
             "path": "docs/product-design/customer-guide/shipping-creation-guide.html",
@@ -20531,13 +20541,18 @@
         },
         {
             "path": "docs/product-design/customer-guide/printing-shop-guide.html",
-            "hash": "99864b858f5cf615867f2aeebb9d009046534c148ecca4f6f84cc93f0968b665",
-            "size": 34930
+            "hash": "b6f6fd62641dbe4b2481ea5117d9a2753957eefa026d0358936ef2f9ebaa75e3",
+            "size": 35426
         },
         {
             "path": "docs/product-design/customer-guide/services.html",
             "hash": "bd7cce7b44e764e5d9fcf5c55b540a7c92617e9615333d59f22b12a089269a5c",
             "size": 130910
+        },
+        {
+            "path": "docs/product-design/customer-guide/travel-agency-discovery-guide.html",
+            "hash": "d453a4b52b5c202acba097dc8a5212cc9de7de6dcc3843be9578a3e266ef9488",
+            "size": 5054
         },
         {
             "path": "docs/product-design/logo.png",
@@ -20889,7 +20904,8 @@
         "4.0.9.329_storefront_anonymous_analytics.sql",
         "4.0.9.330_storefront_email_recipient_and_replyto_safety.sql",
         "4.0.9.331_fleet_email_reply_and_invoice_receipt_safety.sql",
-        "4.0.9.332_storefront_and_mobile_sales_refinements.sql"
+        "4.0.9.332_storefront_and_mobile_sales_refinements.sql",
+        "4.0.9.333_pos_guidance_and_sales_screen_refinements.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20898,6 +20914,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "2bf0e71f192c7048dcdf9bcf1aa753945e905985e92314e3685f518aa4e6409fbec692fced2962c51ae436e612d773f13a9fbaa45edd5ed8223ff0e538642d05",
-    "changelog": "Release 4.0.9.332"
+    "signature": "35861be69d2f468a4a0ff18f94fc6d2373adb9d592e23f6335012d6ba9df61b374455ba91b7f1825e4b70aa8f4e1ce31e1fb0c3380e9297d3496617e0ab2ef0b",
+    "changelog": "Release 4.0.9.333"
 }

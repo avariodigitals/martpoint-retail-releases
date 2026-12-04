@@ -774,4 +774,6 @@ return [
 	'4.0.9.331v' => '4.0.9.331_fleet_email_reply_and_invoice_receipt_safety.sql',
 	// Refresh storefront checkout, stock/cart handling, analytics and mobile sales behavior.
 	'4.0.9.332v' => '4.0.9.332_storefront_and_mobile_sales_refinements.sql',
+	// Add guided POS walkthroughs and make mobile/desktop sale screens more consistent.
+	'4.0.9.333v' => '4.0.9.333_pos_guidance_and_sales_screen_refinements.sql',
 ];

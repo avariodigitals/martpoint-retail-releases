@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Supermarket &amp; Mini Mart — MartPoint Customer Guide</title>
+  <link rel="stylesheet" href="../martpoint-brand.css">
+  <style>
+    .guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+    .guide-card{border:1px solid var(--mp-border);border-radius:var(--radius);padding:16px;background:#fff}
+    .guide-card h3{margin:0 0 8px;font-size:1rem}.guide-card p{margin:0;color:var(--mp-muted);font-size:.9rem}
+    .note{border-left:4px solid var(--mp-primary);background:#f4f7ff;padding:12px 16px;margin:16px 0}
+    li{margin:.4rem 0}
+  </style>
+</head>
+<body><div class="document">
+  <section class="page page-cover">
+    <div class="hero-pattern"></div><div class="shape shape-1"></div><div class="shape shape-2"></div>
+    <div class="cover-inner">
+      <div class="cover-top"><img src="../logo-white.png" class="logo" alt="MartPoint"><span class="pill">Retail use case</span></div>
+      <div class="cover-hero"><span class="label">Customer guide</span><h1>Market Square Mini Mart</h1>
+        <p>A practical start for stores that need reliable product records, barcode checkout, purchasing, daily sales visibility and owner oversight.</p></div>
+      <div class="spacer"></div><div class="footer-strip"><span>MartPoint Customer Guide</span><span>martpoint.com.ng</span></div>
+    </div>
+  </section>
+  <section class="page">
+    <span class="label">Start here</span><h2>What MartPoint helps you manage</h2>
+    <p class="lead">Start with the work already demonstrated in the store: record products and suppliers, receive purchases, sell through POS, track customer accounts, and review business summaries remotely.</p>
+    <div class="guide-grid">
+      <div class="guide-card"><h3>Product control</h3><p>Keep a searchable catalogue with SKU or barcode, selling price, stock quantity and a low-stock alert.</p></div>
+      <div class="guide-card"><h3>Purchasing</h3><p>Record suppliers and purchases so received stock and purchase costs have a clear source.</p></div>
+      <div class="guide-card"><h3>Checkout</h3><p>Scan or search for items, record payment, issue a receipt and retain the sale history.</p></div>
+      <div class="guide-card"><h3>Owner visibility</h3><p>Use daily sales, payment and stock reports to check activity without relying on handwritten totals.</p></div>
+    </div>
+    <div class="note"><strong>Recommended fit:</strong> established mini marts and supermarkets with a meaningful catalogue and several attendants. A pilot with roughly 800 products is a useful onboarding reference; plan an import and validation session for a catalogue of that size.</div>
+    <h3>Before the first sale</h3>
+    <ol><li>Confirm the store name, branches and staff accounts.</li><li>Import or enter products with consistent names, units, prices, SKUs and barcodes.</li><li>Check duplicate products and scan a sample of labels at POS.</li><li>Enter opening stock from a counted baseline; agree who may adjust it.</li><li>Add suppliers and record future restocks through Purchases.</li><li>Run a test sale, payment, receipt and end-of-day review with the cashier.</li></ol>
+    <p class="small">Use <em>Settings → Business Profile</em> to select the matching supermarket, mini mart or grocery profile. Menu names can vary with the store's enabled features and user permissions.</p>
+    <div class="footer-strip"><span>Supermarket &amp; Mini Mart Guide</span><span>Setup</span></div>
+  </section>
+  <section class="page">
+    <span class="label">Daily routine</span><h2>Receive, sell, reconcile</h2>
+    <div class="guide-grid">
+      <div class="guide-card"><h3>1. Receive goods</h3><p>Open Purchases, choose the supplier, add the catalogue items and quantities, verify the received cost, then save the receipt. Check that stock moved as expected.</p></div>
+      <div class="guide-card"><h3>2. Sell at POS</h3><p>Scan the barcode or search the product. Confirm item, quantity and price before taking payment. Record the actual payment method and give the customer a receipt.</p></div>
+      <div class="guide-card"><h3>3. Record customer accounts</h3><p>Attach a customer to credit or account sales and record receipts against the outstanding balance. Set clear staff rules for who can approve credit and discounts.</p></div>
+      <div class="guide-card"><h3>4. Close the day</h3><p>Compare the day's sales and recorded payment totals with cash and payment-channel records. Investigate differences before making corrections.</p></div>
+    </div>
+    <h3>Stock habits that keep reports useful</h3>
+    <ul><li>Use one product record for the same sellable item; use variants or selling units only when their stock conversion is known and verified.</li><li>Count selected shelves regularly and investigate variances before posting an adjustment.</li><li>Set low-stock alerts based on supplier lead time and normal demand.</li><li>For expiry-sensitive products, enable and demonstrate batch/expiry tracking before relying on expiry reports. Capture the lot and date from the goods received.</li><li>Test weighed goods, returns, discounts and branch transfers with the actual store setup before making them part of the operating promise.</li></ul>
+    <div class="note"><strong>Scope:</strong> MartPoint provides POS, catalogue, purchasing, customer, payment and reporting workflows. Temperature monitoring, automated replenishment, supplier ordering, and scale integration require separate validation before being promised.</div>
+    <h3>Owner's weekly check</h3><p>Review sales by day and payment method, stock alerts, recent adjustments, customer balances and purchase costs. Keep report access limited to the owner or authorised manager.</p>
+    <p class="small">For detailed generic steps, open the <a href="./user-manual.html">User Manual</a>, <a href="./purchase.html">Purchases Guide</a> and <a href="./sales.html">Sales Guide</a>.</p>
+    <div class="footer-strip"><span>Supermarket &amp; Mini Mart Guide</span><span>Operations</span></div>
+  </section>
+</div></body></html>

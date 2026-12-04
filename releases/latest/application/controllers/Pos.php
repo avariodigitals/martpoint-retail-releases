@@ -492,7 +492,14 @@ class Pos extends MY_Controller {
 		
 		// Fetch user profile picture
 		$user_profile = $this->db->select('profile_picture')->where('id', $data['user_id'])->get('db_users')->row();
-		$data['user_profile_picture'] = ($user_profile && !empty($user_profile->profile_picture)) ? base_url($user_profile->profile_picture) : '';
+		$profile_path = $user_profile ? trim((string)$user_profile->profile_picture) : '';
+		if (preg_match('/^https?:\/\//i', $profile_path)) {
+			$data['user_profile_picture'] = $profile_path;
+		} else {
+			$data['user_profile_picture'] = ($profile_path !== '' && file_exists(FCPATH . ltrim($profile_path, '/')))
+				? base_url(ltrim($profile_path, '/'))
+				: base_url('uploads/users/avatar.png');
+		}
 		
 		$name_parts = explode(' ', trim($data['display_name']));
 		$data['user_initial'] = '';

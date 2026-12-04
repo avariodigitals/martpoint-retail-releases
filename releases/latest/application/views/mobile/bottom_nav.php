@@ -41,6 +41,9 @@
       log_message('error', 'bottom_nav profile/logo lookup failed: ' . $e->getMessage());
     }
   }
+  if($profile_picture === '' && file_exists(FCPATH . 'uploads/users/avatar.png')){
+    $profile_picture = 'uploads/users/avatar.png';
+  }
   $needs_clock_out = false;
   if($user_id && $store_id){
     try {
@@ -136,8 +139,10 @@
   .mp-time-pill i { color: var(--mp-muted); font-size: 13px; }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: #E0E7FF; color: var(--mp-primary); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; overflow: hidden; text-decoration: none; flex-shrink: 0; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .mp-avatar-wrap { position: relative; display: inline-flex; margin-left: 16px; }
+  .mp-avatar-wrap { position: relative; display: inline-flex; flex-direction:column; align-items:center; gap:2px; margin-left: 12px; flex:0 0 auto; }
   .mp-avatar-trigger { border: none; background: transparent; padding: 0; cursor: pointer; }
+  .mp-avatar-name { display:block; max-width:88px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mp-muted); font-size:10px; font-weight:600; line-height:1.2; }
+  .mp-avatar-default { width:21px; height:21px; display:block; color:var(--mp-muted); }
   .mp-avatar-menu { position: absolute; top: calc(100% + 6px); right: -4px; min-width: 170px; background: #fff; border: 1px solid var(--mp-border); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); padding: 6px; z-index: 1000; display: none; }
   .mp-avatar-menu.open { display: block; }
   .mp-avatar-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; text-decoration: none; color: var(--mp-ink, #1E293B); font-size: 14px; font-weight: 500; white-space: nowrap; }
@@ -416,13 +421,14 @@
   </div>
   <?php endif; ?>
   <div class="mp-avatar-wrap">
-    <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu" style="color:var(--mp-primary);">
+    <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu for <?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?>" style="color:var(--mp-primary);">
       <?php if(!empty($profile_picture)): ?>
-        <img src="<?= base_url($profile_picture); ?>" alt="Profile">
+        <img src="<?= base_url($profile_picture); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
       <?php else: ?>
-        <?= strtoupper(substr($display_name,0,1)); ?>
+        <svg class="mp-avatar-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.25"></circle><path d="M5.5 19.25c.8-3.05 3.05-4.75 6.5-4.75s5.7 1.7 6.5 4.75"></path></svg>
       <?php endif; ?>
     </button>
+    <span class="mp-avatar-name"><?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?></span>
     <div class="mp-avatar-menu">
       <a href="<?= base_url('mobile/profile'); ?>" class="mp-avatar-item">
         <i class="fa fa-user"></i>

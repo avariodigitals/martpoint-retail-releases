@@ -412,6 +412,31 @@ class Dashboard extends MY_Controller {
 			$this->clinicDashboard();
 			return;
 		}
+		// The legacy dashboard shell is a desktop layout, even though its cards
+		// can shrink. Route phones and explicit mobile links to the dedicated
+		// mobile dashboard before loading the desktop dashboard queries/view.
+		// Specialised workspaces above keep their own mobile-aware renderers.
+		$requested_screen = strtolower(trim((string)$this->input->get('screen', TRUE)));
+		if(($requested_screen === 'mobile' || ($requested_screen !== 'desktop' && is_mobile()))
+			&& $this->permissions('dashboard_view')){
+			$from = trim((string)$this->input->get('from', TRUE));
+			$to = trim((string)$this->input->get('to', TRUE));
+			if(!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)){
+				$today = date('Y-m-d');
+				$range = (string)$this->input->get('range', TRUE);
+				$rangeDates = [
+					'Today' => [$today, $today],
+					'7Days' => [date('Y-m-d', strtotime('-6 days')), $today],
+					'30Days' => [date('Y-m-d', strtotime('-29 days')), $today],
+					'LastMonth' => [date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('last day of last month'))],
+					'ThisMonth' => [date('Y-m-01'), $today],
+					'ThisYear' => [date('Y-01-01'), $today],
+				];
+				list($from, $to) = $rangeDates[$range] ?? [$today, $today];
+			}
+			redirect('mobile?' . http_build_query(['from' => $from, 'to' => $to]));
+			return;
+		}
 		$this->load->model('dashboard_model');//Model
 
 		// Branch / Warehouse Filter

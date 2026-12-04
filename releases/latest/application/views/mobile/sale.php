@@ -215,16 +215,23 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     }
     .topbar .topbar-titles { flex: 1; min-width: 0; }
     .topbar .store-name { font-size: 11px; color: var(--mp-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
-    .user-identity { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
-    .topbar-actions { display:flex; align-items:center; gap:10px; }
-    .sale-time { display:inline-flex; align-items:center; gap:6px; padding:8px 10px; border:1px solid var(--mp-border); border-radius:12px; background:var(--mp-bg); color:var(--mp-ink); font-size:12px; font-weight:700; font-variant-numeric:tabular-nums; }
-    .user-identity .avatar { width:42px; height:42px; border:2px solid #fff; box-shadow:0 0 0 1px var(--mp-border),0 3px 10px rgba(15,23,42,.10); font-size:16px; }
-    .user-identity-name { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; font-weight:600; color:var(--mp-muted); }
-    .sale-help { position:relative; margin:-6px 0 16px; }
-    .sale-help summary { display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:8px 12px; border:1px solid var(--mp-border); border-radius:12px; color:var(--mp-primary); background:var(--mp-primary-soft); font-size:13px; font-weight:700; cursor:pointer; list-style:none; }
-    .sale-help summary::-webkit-details-marker { display:none; }
-    .sale-help-panel { margin-top:8px; padding:12px 14px; border:1px solid var(--mp-border); border-radius:12px; background:#fff; color:var(--mp-text); font-size:13px; line-height:1.5; box-shadow:0 8px 20px rgba(15,23,42,.08); }
-    .sale-help-panel ol { margin:0; padding-left:20px; }
+    .sale-guide-launcher { display:flex; flex-direction:column; align-items:flex-start; gap:5px; width:100%; margin:-4px 0 16px; }
+    .sale-guide-launcher button { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:42px; padding:9px 13px; border:1px solid var(--mp-border); border-radius:12px; color:var(--mp-primary); background:var(--mp-primary-soft); font-size:13px; font-weight:800; white-space:nowrap; cursor:pointer; }
+    .sale-guide-launcher span { color:var(--mp-muted); font-size:12px; }
+    .sale-tour[hidden] { display:none!important; }
+    .sale-tour { position:fixed; inset:0; z-index:10010; pointer-events:none; }
+    .sale-tour-card { position:fixed; left:50%; bottom:calc(var(--mp-mobile-footer-height, 86px) + 112px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); width:min(390px,calc(100vw - 28px)); max-height:min(52vh,390px); overflow-y:auto; padding:16px; border:1px solid var(--mp-border); border-radius:16px; background:#fff; color:var(--mp-text); box-shadow:0 16px 48px rgba(15,23,42,.24); pointer-events:auto; }
+    .sale-tour-card .tour-top { display:flex; align-items:center; justify-content:space-between; gap:10px; color:var(--mp-muted); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
+    .sale-tour-card .tour-close { border:0; background:transparent; color:var(--mp-muted); font-size:22px; line-height:1; cursor:pointer; }
+    .sale-tour-card h3 { margin:8px 0 5px; font-size:17px; }
+    .sale-tour-card p { margin:0; font-size:13px; line-height:1.5; }
+    .sale-tour-card .tour-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:14px; }
+    .sale-tour-card .tour-actions button { min-height:40px; padding:8px 13px; border:1px solid var(--mp-border); border-radius:10px; background:#fff; color:var(--mp-ink); font-weight:700; cursor:pointer; }
+    .sale-tour-card .tour-actions .tour-skip { margin-right:auto; padding-left:0; border:0; color:var(--mp-muted); }
+    .sale-tour-card .tour-actions .tour-next { margin-left:auto; border-color:var(--mp-primary); background:var(--mp-primary); color:#fff; }
+    .sale-tour-card .tour-auto-start { display:flex;align-items:flex-start;gap:8px;margin-top:12px;color:var(--mp-muted);font-size:12px;line-height:1.35; }
+    .sale-tour-card .tour-auto-start input { flex:0 0 auto;margin:1px 0 0; }
+    .mp-sale-tour-target { position:relative!important; z-index:10011!important; outline:3px solid var(--mp-primary)!important; outline-offset:3px; border-radius:12px; box-shadow:0 0 0 4px var(--mp-primary-soft)!important; }
     .add-customer-modal { text-align:left; }
     .add-customer-modal .form-group { margin-bottom:12px; }
     .sale-section-title { display:none; }
@@ -233,7 +240,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       .screen { max-width:1080px; margin:0 auto; padding:24px 28px 150px; }
       .topbar { padding:14px 18px; margin-bottom:18px; border:1px solid var(--mp-border); border-radius:18px; background:var(--mp-surface); box-shadow:0 5px 18px rgba(15,23,42,.05); }
       .topbar h1 { font-size:26px; }
-      .sale-help { margin:0 0 18px; }
+      .sale-guide-launcher { margin-bottom:18px; }
       .sale-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr); gap:18px; align-items:start; }
       .sale-main-column,.sale-checkout-column { min-width:0; padding:18px; border:1px solid var(--mp-border); border-radius:18px; background:var(--mp-surface); box-shadow:0 5px 18px rgba(15,23,42,.04); }
       .sale-checkout-column { position:sticky; top:14px; }
@@ -250,7 +257,21 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       .sale-layout { grid-template-columns:minmax(0,1fr) minmax(285px,.88fr); gap:12px; }
       .sale-main-column,.sale-checkout-column { padding:14px; }
       .ship-chips { grid-template-columns:1fr; }
-      .user-identity-name { display:none; }
+    }
+    /* A phone held sideways can report a 600–1023px CSS viewport. Keep it in
+       the mobile flow instead of applying the tablet landscape split. */
+    @media (max-width:1023px) and (orientation:landscape) {
+      #app { max-width:600px; margin:0 auto; }
+      .screen { width:100%; max-width:600px; padding:76px 16px 160px; }
+      .sale-layout { display:block; }
+      .sale-main-column,.sale-checkout-column { padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
+      .sale-checkout-column { position:static; }
+      #catalog_toggle { display:flex !important; }
+      #catalog_dropdown:not([style*="display: block"]) { display:none !important; }
+      #catalog_dropdown { position:static; width:auto; height:auto; padding:16px; margin:0; border:1px solid var(--mp-border); border-radius:16px; background:#fff; overflow-y:visible; }
+      #catalog_close { display:block; }
+      .recent-grid { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:auto; gap:12px; max-height:340px; }
+      .recent-item { height:auto; }
     }
     <?php if($mp_is_pharmacy): ?>
     body.pharmacy-mobile .topbar { border-bottom-color:#d7e7e5; }
@@ -274,37 +295,12 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
             <h1><?= $mp_is_pharmacy ? 'Dispensing desk' : ($page_title ?? 'Quick Sale'); ?></h1>
           <div class="sub"><?= $init_code . $count_id; ?></div>
         </div>
-        <div class="topbar-actions">
-        <div class="sale-time" aria-label="Current time"><i class="fa fa-clock-o" aria-hidden="true"></i><span id="sale_clock">--:--</span></div>
-        <div class="user-identity" title="Signed in as <?= htmlspecialchars($display_name ?? 'User', ENT_QUOTES, 'UTF-8'); ?>">
-        <div class="avatar" style="overflow:hidden;" role="img" aria-label="User <?= htmlspecialchars($display_name ?? 'User', ENT_QUOTES, 'UTF-8'); ?>">
-          <?php
-            $avatar_src = '';
-            $avatar_user = $this->db->select('profile_picture')->where('id', $this->session->userdata('inv_userid'))->get('db_users')->row();
-            $profile_picture = $avatar_user->profile_picture ?? '';
-            if(!empty($profile_picture) && file_exists(FCPATH . $profile_picture)){
-              $avatar_src = $profile_picture;
-            }
-          ?>
-          <?php if(!empty($avatar_src)): ?>
-            <img src="<?= base_url($avatar_src); ?>" style="width:100%;height:100%;object-fit:cover;" alt="Profile">
-          <?php else: ?>
-            <?= htmlspecialchars(strtoupper(substr(trim((string)($display_name ?? 'User')),0,1)), ENT_QUOTES, 'UTF-8'); ?>
-          <?php endif; ?>
-        </div>
-        <span class="user-identity-name"><?= htmlspecialchars($display_name ?? 'User', ENT_QUOTES, 'UTF-8'); ?></span>
-        </div>
-        </div>
       </div>
 
-      <details class="sale-help">
-        <summary><i class="fa fa-question-circle" aria-hidden="true"></i> How to make a sale</summary>
-        <div class="sale-help-panel"><ol>
-          <li>Choose a customer, or keep Walk-in Customer for a quick sale.</li>
-          <li>Scan a barcode or search by item name, code or SKU. Tap a result to add it to the cart.</li>
-          <li>Review quantities, discount and delivery charges, then tap Pay and choose a payment method.</li>
-        </ol></div>
-      </details>
+      <div class="sale-guide-launcher">
+        <button type="button" id="start_sale_tour"><i class="fa fa-location-arrow" aria-hidden="true"></i> Show me what to do</button>
+        <span>Follow the prompts to complete a sale.</span>
+      </div>
 
       <div class="sale-layout">
       <div class="sale-main-column">
@@ -316,7 +312,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
             <option value=""><?= $mp_is_pharmacy ? 'Select patient' : 'Select customer'; ?></option>
             <option value="<?= get_walk_in_customer_id(); ?>" selected><?= $mp_is_pharmacy ? 'Walk-in Patient' : 'Walk-in Customer'; ?></option>
           </select>
-          <?php if($this->permissions('customers_add')): ?>
+          <?php if(get_instance()->permissions('customers_add')): ?>
           <button type="button" id="add_customer_open" aria-label="Add customer" title="Add customer"><i class="fa fa-user-plus" aria-hidden="true"></i></button>
           <?php endif; ?>
         </div>
@@ -460,6 +456,16 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         <button class="btn-primary" id="pay_sale" type="button" style="background:var(--mp-success);">Pay</button>
       </div>
       </div>
+      </div>
+
+      <div class="sale-tour" id="sale_tour" data-tour-user="<?= (int)$this->session->userdata('inv_userid'); ?>" data-tour-store="<?= (int)$this->session->userdata('store_id'); ?>" hidden aria-hidden="true">
+        <div class="sale-tour-card" role="dialog" aria-modal="false" aria-labelledby="sale_tour_title" aria-describedby="sale_tour_text" aria-live="polite">
+          <div class="tour-top"><span id="sale_tour_step"></span><button type="button" class="tour-close" id="sale_tour_close" aria-label="Close guide">&times;</button></div>
+          <h3 id="sale_tour_title"></h3>
+          <p id="sale_tour_text"></p>
+          <label class="tour-auto-start"><input type="checkbox" id="sale_tour_never_auto"> Never start automatically. I’ll open the guide when I need it.</label>
+          <div class="tour-actions"><button type="button" class="tour-skip" id="sale_tour_skip">Skip guide</button><button type="button" id="sale_tour_prev">Back</button><button type="button" class="tour-next" id="sale_tour_next">Next</button></div>
+        </div>
       </div>
 
     </section>
@@ -687,13 +693,6 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     var weightScaleMode = <?= json_encode($weight_scale_mode ?? 'analog'); ?>;
     var mobileQtyDecimals = <?= max(0, min(4, (int)qty_decimal())); ?>;
     var mobileQtyStep = mobileQtyDecimals > 0 ? Math.pow(10, -mobileQtyDecimals) : 1;
-    function updateSaleClock(){
-      var clock = document.getElementById('sale_clock');
-      if(clock) clock.textContent = new Intl.DateTimeFormat([], {hour:'2-digit', minute:'2-digit', hour12:false}).format(new Date());
-    }
-    updateSaleClock();
-    window.setInterval(updateSaleClock, 30000);
-
     function mobilePharmacyNote(){
       if(!isPharmacyMobile) return '';
       var parts = [];
@@ -1951,5 +1950,74 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
   <?php $this->load->view('mobile/bottom_nav', ['active' => ($active ?? 'sale')]); ?>
   <?php $this->load->view('mobile/mp_alert'); ?>
   <?php $this->load->view('mobile/chat'); ?>
+  <script>
+  (function(){
+    var steps = [
+      {selector:'#customer_id', title:'Choose a customer', text:'Tap here to keep the walk-in customer or choose someone from your customer list.'},
+      {selector:'#price_type_chips', title:'Choose a price type', text:'Select retail or wholesale when both options are available.'},
+      {selector:'#barcode_input', title:'Scan a barcode', text:'Tap here and scan or enter a barcode. You can also search for an item in the next step.'},
+      {selector:'#item_search', title:'Find an item', text:'Tap here and type the item name, code or SKU. Choose a result to add it to the cart.'},
+      {selector:'#catalog_toggle', title:'Browse the catalog', text:'Open Product Catalog to browse items by category if you do not know the item name.'},
+      {selector:'#cart', title:'Review the cart', text:'Check the selected items and quantities here. Tap a line to edit it when needed.'},
+      {selector:'#discount', title:'Apply a discount', text:'Enter a discount if this sale needs one. Leave it at zero if there is no discount.'},
+      {selector:'#grand_total', title:'Check the total', text:'Review the amount due, including any delivery charge, before taking payment.'},
+      {selector:'#pay_sale', title:'Complete the sale', text:'When the customer is ready, tap Pay to choose the payment method and save the sale.'}
+    ];
+    var tour = document.getElementById('sale_tour');
+    var current = 0;
+    var activeTarget = null;
+    if(!tour) return;
+    var guideStoragePrefix = 'mp-pos-sale-guide:' + tour.getAttribute('data-tour-store') + ':' + tour.getAttribute('data-tour-user');
+    var neverAutoKey = guideStoragePrefix + ':never-auto';
+    var lastAutoKey = guideStoragePrefix + ':last-auto-date';
+    var autoStartChoice = document.getElementById('sale_tour_never_auto');
+    function localDateKey(){
+      var now = new Date();
+      return now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+    }
+    function storageGet(key){ try { return window.localStorage.getItem(key); } catch(e) { return null; } }
+    function storageSet(key,value){ try { window.localStorage.setItem(key,value); } catch(e) {} }
+    var visibleSteps = steps.filter(function(step){
+      var el = document.querySelector(step.selector);
+      return !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+    });
+    function closeTour(){
+      if(activeTarget) activeTarget.classList.remove('mp-sale-tour-target');
+      activeTarget = null;
+      tour.hidden = true;
+      tour.setAttribute('aria-hidden','true');
+    }
+    function showStep(index){
+      if(index < 0 || index >= visibleSteps.length) return closeTour();
+      if(activeTarget) activeTarget.classList.remove('mp-sale-tour-target');
+      current = index;
+      var step = visibleSteps[current];
+      activeTarget = document.querySelector(step.selector);
+      if(!activeTarget) return closeTour();
+      activeTarget.scrollIntoView({behavior:'smooth', block:'center'});
+      activeTarget.classList.add('mp-sale-tour-target');
+      document.getElementById('sale_tour_step').textContent = 'Step ' + (current + 1) + ' of ' + visibleSteps.length;
+      document.getElementById('sale_tour_title').textContent = step.title;
+      document.getElementById('sale_tour_text').textContent = step.text;
+      document.getElementById('sale_tour_prev').hidden = current === 0;
+      document.getElementById('sale_tour_next').textContent = current === visibleSteps.length - 1 ? 'Finish' : 'Next';
+      tour.hidden = false;
+      tour.setAttribute('aria-hidden','false');
+    }
+    autoStartChoice.checked = storageGet(neverAutoKey) === '1';
+    autoStartChoice.addEventListener('change', function(){ storageSet(neverAutoKey, this.checked ? '1' : '0'); });
+    document.getElementById('start_sale_tour').addEventListener('click', function(){ storageSet(lastAutoKey, localDateKey()); showStep(0); });
+    document.getElementById('sale_tour_close').addEventListener('click', closeTour);
+    document.getElementById('sale_tour_skip').addEventListener('click', closeTour);
+    document.getElementById('sale_tour_prev').addEventListener('click', function(){ showStep(current - 1); });
+    document.getElementById('sale_tour_next').addEventListener('click', function(){ current === visibleSteps.length - 1 ? closeTour() : showStep(current + 1); });
+    document.addEventListener('keydown', function(event){ if(event.key === 'Escape' && !tour.hidden) closeTour(); });
+    var today = localDateKey();
+    if(storageGet(neverAutoKey) !== '1' && storageGet(lastAutoKey) !== today){
+      storageSet(lastAutoKey, today);
+      window.setTimeout(function(){ if(tour.hidden) showStep(0); }, 850);
+    }
+  })();
+  </script>
 </body>
 </html>

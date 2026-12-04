@@ -3,7 +3,7 @@
     return false;
   }
   function app_version(){
-    return '4.0.9.332';
+    return '4.0.9.333';
   }
 
   /** Read settings without consuming a query another screen is building. */
@@ -1550,15 +1550,15 @@
   function get_profile_picture(){
     $CI =& get_instance();
     $row = $CI->db->select('profile_picture')->where("id",$CI->session->userdata('inv_userid'))->get('db_users')->row();
-    $profile_picture = $row ? $row->profile_picture : '';
-    if(!empty($profile_picture)){
-      $profile_picture = base_url($profile_picture);
+    $profile_picture = trim((string)($row->profile_picture ?? ''));
+    if($profile_picture !== '' && preg_match('/^https?:\/\//i', $profile_picture)){
+      return $profile_picture;
     }
-    else{
-      // Shared default avatar used across desktop + mobile (see uploads/users/avatar.png).
-      $profile_picture = base_url("uploads/users/avatar.png");
+    if($profile_picture !== '' && file_exists(FCPATH . ltrim($profile_picture, '/'))){
+      return base_url(ltrim($profile_picture, '/'));
     }
-    return $profile_picture;
+    // Shared default avatar used across desktop + mobile.
+    return base_url('uploads/users/avatar.png');
   }
 
   /**

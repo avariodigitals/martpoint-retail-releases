@@ -158,7 +158,7 @@
     <section class="screen">
       <?php
         // Avatar should only be the user's profile picture; never the store logo
-        $avatar_src = (!empty($profile_picture) && file_exists(FCPATH . $profile_picture)) ? $profile_picture : '';
+        $avatar_src = (!empty($profile_picture) && file_exists(FCPATH . $profile_picture)) ? $profile_picture : 'uploads/users/avatar.png';
         $is_oil_processing = function_exists('mp_get_store_profile')
           && ((mp_get_store_profile()['industry_type'] ?? '') === 'oil_processing_plant');
         $this->load->helper('industry_guide');
@@ -182,13 +182,14 @@
         </div>
         <?php endif; ?>
         <div class="mp-avatar-wrap">
-          <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu" style="color:var(--mp-primary);">
+          <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu for <?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?>" style="color:var(--mp-primary);">
             <?php if(!empty($avatar_src)): ?>
-              <img src="<?= base_url($avatar_src); ?>" alt="Profile">
+              <img src="<?= base_url($avatar_src); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
             <?php else: ?>
               <?= strtoupper(substr($display_name,0,1)); ?>
             <?php endif; ?>
           </button>
+          <span class="mp-avatar-name"><?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?></span>
           <div class="mp-avatar-menu">
             <a href="<?= base_url('mobile/profile'); ?>" class="mp-avatar-item">
               <i class="fa fa-user"></i>
