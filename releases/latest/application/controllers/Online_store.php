@@ -165,6 +165,7 @@ class Online_store extends MY_Controller {
 			'categories' => $this->db->where('store_id', $storeId)->where('status', 1)->get('db_category')->result(),
 			'warehouses' => $this->db->where('store_id', $storeId)->where('status', 1)->get('db_warehouse')->result(),
 			'paystack_enabled' => $this->paystack->is_enabled(),
+			'online_payment_accounts' => $this->_onlinePaymentAccounts($storeId),
 			'paypal_account' => $this->storefront_paypal->accountSummary($storeId)
 		]);
 		$data['shipping_countries']=$this->db->select('country')->from('db_country')->where('status',1)->order_by('country','ASC')->get()->result_array();
@@ -173,6 +174,13 @@ class Online_store extends MY_Controller {
 		$data['shipping_zone_rows']=mp_shipping_zone_editor_rows($data['settings']->city_shipping_json ?? '');
 		$data['content'] = $this->load->view('online_store/settings', $data, TRUE);
 		$this->load->view('mp_layout', $data);
+	}
+
+	private function _onlinePaymentAccounts($storeId){
+		if(!$this->db->table_exists('ac_accounts')) return [];
+		$this->db->select('id,account_name')->from('ac_accounts')->where('store_id',(int)$storeId)->where('status',1);
+		if($this->db->field_exists('delete_bit','ac_accounts')) $this->db->where('delete_bit',0);
+		return $this->db->order_by('account_name','ASC')->get()->result();
 	}
 
 	/** Save store-scoped PayPal REST credentials. The secret is never returned to the browser. */
@@ -358,6 +366,16 @@ class Online_store extends MY_Controller {
 				'newsletter_title' => trim($this->input->post('newsletter_title')),
 				'newsletter_subtitle' => trim($this->input->post('newsletter_subtitle'))
 			];
+			if($this->db->field_exists('online_payment_account_id','db_storefront_settings')){
+				$accountId = (int)$this->input->post('online_payment_account_id');
+				if($accountId > 0){
+					if(!$this->db->table_exists('ac_accounts')) throw new InvalidArgumentException('The account list is unavailable.');
+					$accountQuery = $this->db->where('id',$accountId)->where('store_id',(int)$storeId)->where('status',1);
+					if($this->db->field_exists('delete_bit','ac_accounts')) $accountQuery->where('delete_bit',0);
+					if(!$accountQuery->count_all_results('ac_accounts')) throw new InvalidArgumentException('Choose an active account belonging to this store.');
+				}
+				$data['online_payment_account_id'] = $accountId > 0 ? $accountId : null;
+			}
 			// The guest customer-pricing prompt is store-controlled, while prices
 			// remain resolved and validated by the server-side customer policy.
 			if($this->db->field_exists('customer_pricing_notice_enabled', 'db_storefront_settings')){
@@ -542,13 +560,35 @@ class Online_store extends MY_Controller {
 	public function orders(){
 		if(!$this->_can_view_orders()){ $this->show_access_denied_page(); return; }
 		$status = $this->input->get('status');
+		$paymentStatus = $this->input->get('payment_status');
+		$allowedPaymentStatuses = ['paid','unpaid','partially_paid','failed','refunded'];
+		if(!in_array($paymentStatus, $allowedPaymentStatuses, true)) $paymentStatus = null;
 		$data = array_merge($this->data, [
 			'page_title' => 'Online Orders',
-			'orders' => $this->storefront_model->getOrders(null, $status ?: null, 50, 0),
-			'total' => $this->storefront_model->countOrders(null, $status ?: null),
-			'current_status' => $status ?: 'all'
+			'orders' => $this->storefront_model->getOrders(null, $status ?: null, 50, 0, $paymentStatus),
+			'total' => $this->storefront_model->countOrders(null, $status ?: null, $paymentStatus),
+			'current_status' => $status ?: 'all',
+			'current_payment_status' => $paymentStatus ?: 'all',
 		]);
 		$data['content'] = $this->load->view('online_store/orders', $data, TRUE);
+		$this->load->view('mp_layout', $data);
+	}
+
+	/** Store-scoped Paystack activity for straightforward payment reconciliation. */
+	public function payment_statement(){
+		if(!$this->_can_view_orders()){ $this->show_access_denied_page(); return; }
+		$storeId = (int)get_current_store_id();
+		$page = max(1, (int)$this->input->get('page'));
+		$statement = $this->paystack->martpoint_pay_statement($storeId, $page);
+		$data = array_merge($this->data, [
+			'page_title' => 'MartPoint Pay Statement',
+			'statement_rows' => $statement['rows'] ?? [],
+			'statement_total' => (int)($statement['total'] ?? 0),
+			'statement_page' => (int)($statement['page'] ?? $page),
+			'statement_page_count' => (int)($statement['page_count'] ?? 1),
+			'statement_error' => empty($statement['status']) ? ($statement['message'] ?? 'MartPoint Pay statement is unavailable.') : '',
+		]);
+		$data['content'] = $this->load->view('online_store/payment_statement', $data, TRUE);
 		$this->load->view('mp_layout', $data);
 	}
 

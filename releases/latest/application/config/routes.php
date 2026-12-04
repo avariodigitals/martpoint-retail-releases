@@ -179,6 +179,7 @@ $route['online_store/send_domain_instructions'] = 'online_store/send_domain_inst
 $route['online_store/update_domain_status'] = 'online_store/update_domain_status';
 $route['online_store/delete_domain/(:num)'] = 'online_store/delete_domain/$1';
 $route['online_store/orders'] = 'online_store/orders';
+$route['online_store/payment_statement'] = 'online_store/payment_statement';
 $route['online_store/order/(:num)'] = 'online_store/order_detail/$1';
 $route['online_store/send_payment_link/(:num)'] = 'online_store/send_payment_link/$1';
 // Public invoice link a customer opens from an SMS or email — the 32-character

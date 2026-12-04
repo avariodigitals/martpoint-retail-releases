@@ -7082,7 +7082,7 @@ class Mobile extends MY_Controller {
 	{
 		$is_store_admin = is_admin() || is_store_admin() || $this->session->userdata('role_id') == 1;
 		$can_view_store = $this->permissions('online_store_view') || $this->permissions('online_store_edit') || $is_store_admin;
-		$can_view_orders = $this->permissions('online_store_orders') && in_array($page, ['orders', 'order'], true);
+		$can_view_orders = $this->permissions('online_store_orders') && in_array($page, ['orders', 'order', 'payment_statement'], true);
 		if(!mp_feature_enabled('online_store') || (!$can_view_store && !$can_view_orders)){
 			$this->show_access_denied_page();
 			return;
@@ -7098,6 +7098,7 @@ class Mobile extends MY_Controller {
 		$menu_items = [
 			['title' => 'Store Dashboard', 'icon' => 'fa-dashboard', 'url' => 'mobile/online_store/dashboard'],
 			['title' => 'Orders', 'icon' => 'fa-shopping-cart', 'url' => 'mobile/online_store/orders'],
+			['title' => 'MartPoint Pay Statement', 'icon' => 'fa-credit-card', 'url' => 'mobile/online_store/payment_statement'],
 			['title' => 'Online Products', 'icon' => 'fa-cube', 'url' => 'mobile/online_store/products'],
 			['title' => 'Services', 'icon' => 'fa-wrench', 'url' => 'mobile/online_store/services'],
 			['title' => 'QR Codes', 'icon' => 'fa-qrcode', 'url' => 'mobile/online_store/qr_codes'],
@@ -7136,6 +7137,7 @@ class Mobile extends MY_Controller {
 		$page_titles = [
 			'dashboard' => 'Store Dashboard',
 			'orders' => 'Orders',
+			'payment_statement' => 'MartPoint Pay Statement',
 			'products' => 'Online Products',
 			'services' => 'Services',
 			'qr_codes' => 'QR Codes',
@@ -7199,9 +7201,23 @@ class Mobile extends MY_Controller {
 				break;
 			case 'orders':
 				$status = $this->input->get('status', TRUE) ?: null;
+				$paymentStatus = $this->input->get('payment_status', TRUE) ?: null;
+				if(!in_array($paymentStatus, ['paid','unpaid','partially_paid','failed','refunded'], true)) $paymentStatus = null;
 				$data['current_status'] = $status;
-				$data['orders'] = $this->storefront_model->getOrders(null, $status, 50, 0);
+				$data['current_payment_status'] = $paymentStatus;
+				$data['orders'] = $this->storefront_model->getOrders(null, $status, 50, 0, $paymentStatus);
 				$view = 'mobile/online_store/orders';
+				break;
+			case 'payment_statement':
+				$this->load->model('paystack_model', 'paystack');
+				$pageNumber = max(1, (int)$this->input->get('page', TRUE));
+				$statement = $this->paystack->martpoint_pay_statement((int)$store_id, $pageNumber);
+				$data['statement_rows'] = $statement['rows'] ?? [];
+				$data['statement_total'] = (int)($statement['total'] ?? 0);
+				$data['statement_page'] = (int)($statement['page'] ?? $pageNumber);
+				$data['statement_page_count'] = (int)($statement['page_count'] ?? 1);
+				$data['statement_error'] = empty($statement['status']) ? ($statement['message'] ?? 'MartPoint Pay statement is unavailable.') : '';
+				$view = 'mobile/online_store/payment_statement';
 				break;
 			case 'products':
 			case 'products_online':
@@ -7356,6 +7372,12 @@ class Mobile extends MY_Controller {
 				$data['store'] = get_store_details($store_id);
 				$data['categories'] = $this->db->where('store_id', $store_id)->where('status', 1)->get('db_category')->result();
 				$data['warehouses'] = $this->db->where('store_id', $store_id)->where('status', 1)->get('db_warehouse')->result();
+				$data['online_payment_accounts'] = [];
+				if($this->db->table_exists('ac_accounts')){
+					$this->db->select('id,account_name')->from('ac_accounts')->where('store_id',(int)$store_id)->where('status',1);
+					if($this->db->field_exists('delete_bit','ac_accounts')) $this->db->where('delete_bit',0);
+					$data['online_payment_accounts'] = $this->db->order_by('account_name','ASC')->get()->result();
+				}
 				$this->load->model('paystack_model','paystack');
 				$data['paystack_enabled'] = $this->paystack->is_enabled();
 				$view = 'mobile/online_store/settings';

@@ -107,9 +107,9 @@ $maison = $maison_forme_content ?? [];
 
 <div class="fm-container">
   <div class="fm-breadcrumb">
-    <a href="<?= base_url('store/' . $slug); ?>">Home</a>
+    <a href="<?= base_url('store/' . $slug); ?>"><?= htmlspecialchars($maison['shop_breadcrumb_home'] ?? 'Home'); ?></a>
     <span class="sep">/</span>
-    <span>Shop</span>
+    <span><?= htmlspecialchars($maison['shop_breadcrumb'] ?? 'Shop'); ?></span>
     <?php if(!empty($search)): ?>
     <span class="sep">/</span><span>"<?= htmlspecialchars($search); ?>"</span>
     <?php endif; ?>
@@ -117,21 +117,21 @@ $maison = $maison_forme_content ?? [];
 
   <div class="fm-page">
     <div class="fm-page-head">
-      <div class="fm-section-label">Shop</div>
-      <h1 class="fm-section-title"><?= !empty($search) ? 'Search: ' . htmlspecialchars($search) : htmlspecialchars($maison['shop_heading'] ?? 'The collection'); ?></h1>
+      <div class="fm-section-label"><?= htmlspecialchars($maison['shop_section_label'] ?? 'Shop'); ?></div>
+      <h1 class="fm-section-title"><?= !empty($search) ? htmlspecialchars($maison['search_results_prefix'] ?? 'Search') . ': ' . htmlspecialchars($search) : htmlspecialchars($maison['shop_heading'] ?? 'The collection'); ?></h1>
       <?php if(empty($search)): ?><p style="margin-top:12px;color:#77776E"><?= htmlspecialchars($maison['shop_intro'] ?? 'Pieces chosen for the way you move through the world.'); ?></p><?php endif; ?>
     </div>
 
     <div class="fm-filters">
       <div class="fm-search-bar">
         <span class="fm-search-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-        <input type="text" placeholder="<?= htmlspecialchars($maison['shop_search'] ?? 'Search the collection', ENT_QUOTES); ?>" value="<?= htmlspecialchars($search ?? ''); ?>" onkeydown="if(event.key==='Enter'){const u=new URL(location.href);u.searchParams.set('search',this.value);u.searchParams.delete('page');location.href=u.href;}">
+        <input type="search" aria-label="<?= htmlspecialchars($maison['shop_search_label'] ?? 'Search products', ENT_QUOTES); ?>" placeholder="<?= htmlspecialchars($maison['shop_search'] ?? 'Search the collection', ENT_QUOTES); ?>" value="<?= htmlspecialchars($search ?? ''); ?>" onkeydown="if(event.key==='Enter'){const u=new URL(location.href);u.searchParams.set('search',this.value);u.searchParams.delete('page');location.href=u.href;}">
       </div>
-      <?php if(!empty($categories)): ?>
-      <a href="<?= base_url('store/' . $slug . '/products'); ?>" class="fm-filter-chip <?= empty($category_id) ? 'active' : ''; ?>">All</a>
+      <?php if(!empty($categories)): ?><div class="fm-category-filters">
+      <a href="<?= base_url('store/' . $slug . '/products'); ?>" class="fm-filter-chip <?= empty($category_id) ? 'active' : ''; ?>"><?= htmlspecialchars($maison['shop_filter_all'] ?? 'All'); ?></a>
       <?php foreach($categories as $cat): ?>
       <a href="<?= base_url('store/' . $slug . '/products?category=' . $cat->id); ?>" class="fm-filter-chip <?= ($category_id ?? 0) == $cat->id ? 'active' : ''; ?>"><?= htmlspecialchars($cat->category_name); ?></a>
-      <?php endforeach; ?>
+      <?php endforeach; ?></div>
       <?php endif; ?>
     </div>
 
@@ -142,44 +142,45 @@ $maison = $maison_forme_content ?? [];
         $oldPrice = $p->original_price ?? $p->sales_price;
         $hasDiscount = $oldPrice > $price;
         $discountPct = $hasDiscount ? round((($oldPrice - $price) / $oldPrice) * 100) : 0;
-        $img = ($p->item_image && file_exists($p->item_image)) ? mp_minified_image_url($p->item_image, 600) : '';
+        $img = (!empty($p->item_image) && (function_exists('sf_product_image_exists') ? sf_product_image_exists($p->item_image) : file_exists($p->item_image))) ? mp_minified_image_url($p->item_image, 600) : '';
       ?>
       <?php
-        $jsNm = htmlspecialchars(addslashes($p->item_name));
-        $jsDs = htmlspecialchars(addslashes($p->description ?? ''));
         $pUrl = base_url('store/' . $slug . '/product/' . $p->id);
         $isVar = !empty($p->variant_count);
-        $goDetail = "location.href='{$pUrl}'";
+        $itemName = (string)($p->item_name ?? '');
+        $itemImage = (string)($p->item_image ?? '');
+        $itemStock = (int)($p->stock ?? 0);
       ?>
-<div class="fm-product-card" onclick="<?= $isVar ? $goDetail : "openProductModal(" . $p->id . ", '" . $jsNm . "', " . $price . ", '" . $p->item_image . "', '" . $jsDs . "', " . $p->stock . ", " . ($hasDiscount ? $oldPrice : 0) . ")"; ?>">
+      <article class="fm-product-card">
         <?php if($hasDiscount && $discountPct > 0): ?>
         <span class="fm-product-badge">-<?= $discountPct; ?>%</span>
         <?php endif; ?>
-        <button class="fm-product-wishlist" onclick="event.stopPropagation();"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
         <div class="fm-product-media">
+          <a href="<?= htmlspecialchars($pUrl, ENT_QUOTES); ?>" aria-label="<?= htmlspecialchars(($maison['collection_product_link'] ?? 'View this piece') . ': ' . $itemName, ENT_QUOTES); ?>">
           <?php if($img): ?>
           <img src="<?= $img; ?>" alt="<?= htmlspecialchars($p->item_name); ?>" loading="lazy" decoding="async">
           <?php else: ?>
-          <div class="fm-product-placeholder"><span><?= htmlspecialchars($p->display_brand ?? ($store->store_name ?? 'Store')); ?></span></div>
+          <div class="fm-product-placeholder"><span><?= htmlspecialchars(trim((string)($p->display_brand ?? '')) !== '' ? $p->display_brand : ($store->store_name ?? 'Store')); ?></span></div>
           <?php endif; ?>
+          </a>
         </div>
         <div class="fm-product-body">
           <?php if(!empty($p->category_name)): ?>
           <div class="fm-product-brand"><?= htmlspecialchars($p->category_name); ?></div>
           <?php endif; ?>
-          <div class="fm-product-name"><?= htmlspecialchars($p->item_name); ?></div>
+          <a class="fm-product-name" href="<?= htmlspecialchars($pUrl, ENT_QUOTES); ?>"><?= htmlspecialchars($itemName); ?></a>
           <div class="fm-product-footer">
             <div class="fm-product-price"><?= sf_currency($price, $cur); ?><?php if($hasDiscount): ?><span class="old"><?= sf_currency($oldPrice, $cur); ?></span><?php endif; ?></div>
             <div class="fm-card-actions">
-              <button class="fm-add-btn"<?= ($p->stock <= 0 && empty($settings->allow_backorder) && empty($isVar)) ? ' disabled style="opacity:.45;cursor:not-allowed;pointer-events:none;"' : ''; ?> onclick="event.stopPropagation();<?= $isVar ? $goDetail : "addToCart(" . $p->id . ",'product','" . $jsNm . "'," . $price . ",'" . $p->item_image . "',1," . $p->stock . ")"; ?>" aria-label="Add to cart"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add</button>
-              <button class="fm-wa-btn"onclick="event.stopPropagation();<?= (($p->stock <= 0 && empty($settings->allow_backorder)) ? "window.open('https://wa.me/" . preg_replace('/[^0-9]/','',$settings->whatsapp_number ?? '') . "?text='+encodeURIComponent('Hello, is " . $jsNm . " back in stock?'),'_blank')" : ($isVar ? $goDetail : "openWhatsAppOrderModal(" . $p->id . ",'" . $jsNm . "'," . $price . ",'" . $p->item_image . "'," . $p->stock . ")")); ?>" aria-label="<?= $p->stock <= 0 && empty($settings->allow_backorder) ? 'Ask about availability' : 'Order via WhatsApp'; ?>"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/></svg> WhatsApp<?= $p->stock <= 0 && empty($settings->allow_backorder) ? 'Ask about availability' : 'WhatsApp'; ?></button>
+              <button type="button" class="fm-add-btn" data-product-id="<?= (int)$p->id; ?>" data-name="<?= htmlspecialchars($itemName, ENT_QUOTES); ?>" data-price="<?= (float)$price; ?>" data-image="<?= htmlspecialchars($itemImage, ENT_QUOTES); ?>" data-stock="<?= $itemStock; ?>" data-needs-options="<?= $isVar ? 'true' : 'false'; ?>" data-product-url="<?= htmlspecialchars($pUrl, ENT_QUOTES); ?>" <?= ($itemStock <= 0 && empty($settings->allow_backorder) && !$isVar) ? 'disabled' : ''; ?> aria-label="<?= htmlspecialchars(($isVar ? ($maison['product_choose_options'] ?? 'Choose options') : ($maison['product_add'] ?? 'Add to bag')) . ': ' . $itemName, ENT_QUOTES); ?>"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> <?= htmlspecialchars($isVar ? ($maison['product_choose_options'] ?? 'Choose options') : ($maison['product_add'] ?? 'Add to bag')); ?></button>
+              <?php if(!empty($settings->whatsapp_number)): ?><button type="button" class="fm-wa-btn" data-product-id="<?= (int)$p->id; ?>" data-name="<?= htmlspecialchars($itemName, ENT_QUOTES); ?>" data-price="<?= (float)$price; ?>" data-image="<?= htmlspecialchars($itemImage, ENT_QUOTES); ?>" data-stock="<?= $itemStock; ?>" data-needs-options="<?= $isVar ? 'true' : 'false'; ?>" data-product-url="<?= htmlspecialchars($pUrl, ENT_QUOTES); ?>" aria-label="<?= htmlspecialchars(($itemStock <= 0 && empty($settings->allow_backorder) ? ($maison['product_whatsapp_availability'] ?? 'Ask about availability') : ($maison['product_whatsapp_order'] ?? 'Order via WhatsApp')) . ': ' . $itemName, ENT_QUOTES); ?>"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/></svg> <?= htmlspecialchars($itemStock <= 0 && empty($settings->allow_backorder) ? ($maison['product_whatsapp_availability'] ?? 'Ask about availability') : ($maison['product_whatsapp_order'] ?? 'WhatsApp order')); ?></button><?php endif; ?>
             </div>
           </div>
           <?php if($p->stock <= 0 && !($settings->allow_backorder ?? false)): ?>
-          <div class="fm-product-stock">Out of Stock</div>
+          <div class="fm-product-stock"><?= htmlspecialchars($maison['product_stock_out'] ?? 'Currently out of stock'); ?></div>
           <?php endif; ?>
         </div>
-      </div>
+      </article>
       <?php endforeach; ?>
     </div>
 
@@ -202,7 +203,7 @@ $maison = $maison_forme_content ?? [];
       <div class="fm-empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></div>
       <div class="fm-empty-title"><?= htmlspecialchars($maison['empty_heading'] ?? 'A new edit is on its way.'); ?></div>
       <p class="fm-empty-text"><?= htmlspecialchars($maison['empty_text'] ?? 'Check back soon for the latest pieces.'); ?></p>
-      <a href="<?= base_url('store/' . $slug . '/products'); ?>" class="fm-btn-dark">View All Products</a>
+      <a href="<?= base_url('store/' . $slug . '/products'); ?>" class="fm-btn-dark"><?= htmlspecialchars($maison['empty_button'] ?? 'View all products'); ?></a>
     </div>
     <?php endif; ?>
   </div>
@@ -212,8 +213,8 @@ $maison = $maison_forme_content ?? [];
   <div class="wa-order-modal-overlay" onclick="closeWhatsAppOrderModal()"></div>
   <div class="wa-order-modal-card">
     <div class="wa-order-modal-header">
-      <h3 class="wa-order-modal-title">Order via WhatsApp</h3>
-      <button class="wa-order-modal-close" onclick="closeWhatsAppOrderModal()" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      <h3 class="wa-order-modal-title"><?= htmlspecialchars($maison['whatsapp_form_title'] ?? 'Order via WhatsApp'); ?></h3>
+      <button class="wa-order-modal-close" onclick="closeWhatsAppOrderModal()" aria-label="<?= htmlspecialchars($maison['whatsapp_close_label'] ?? 'Close', ENT_QUOTES); ?>"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
     <div class="wa-order-modal-body">
       <div class="wa-order-modal-product">
@@ -225,25 +226,25 @@ $maison = $maison_forme_content ?? [];
       </div>
       <div class="wa-order-modal-fields">
         <div>
-          <label for="wa-modal-name">Your Name</label>
-          <input type="text" id="wa-modal-name" placeholder="Enter your name">
+          <label for="wa-modal-name"><?= htmlspecialchars($maison['whatsapp_name_label'] ?? 'Your name'); ?></label>
+          <input type="text" id="wa-modal-name" placeholder="<?= htmlspecialchars($maison['whatsapp_name_placeholder'] ?? 'Enter your name', ENT_QUOTES); ?>">
         </div>
         <div>
-          <label for="wa-modal-phone">Phone Number</label>
-          <input type="tel" id="wa-modal-phone" placeholder="Enter your phone number">
+          <label for="wa-modal-phone"><?= htmlspecialchars($maison['whatsapp_phone_label'] ?? 'Phone number'); ?></label>
+          <input type="tel" id="wa-modal-phone" placeholder="<?= htmlspecialchars($maison['whatsapp_phone_placeholder'] ?? 'Enter your phone number', ENT_QUOTES); ?>">
         </div>
         <div>
-          <label for="wa-modal-qty">Quantity</label>
+          <label for="wa-modal-qty"><?= htmlspecialchars($maison['whatsapp_qty_label'] ?? 'Quantity'); ?></label>
           <input type="number" id="wa-modal-qty" value="1" min="1">
         </div>
         <div>
-          <label for="wa-modal-note">Note (optional)</label>
-          <textarea id="wa-modal-note" placeholder="Any special requests..."></textarea>
+          <label for="wa-modal-note"><?= htmlspecialchars($maison['whatsapp_note_label'] ?? 'Note (optional)'); ?></label>
+          <textarea id="wa-modal-note" placeholder="<?= htmlspecialchars($maison['whatsapp_note_placeholder'] ?? 'Any special requests…', ENT_QUOTES); ?>"></textarea>
         </div>
       </div>
       <div class="wa-order-modal-actions">
-        <button class="wa-order-modal-cancel" onclick="closeWhatsAppOrderModal()">Cancel</button>
-        <button class="wa-order-modal-send" onclick="sendWhatsAppOrder()"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/></svg> Send via WhatsApp</button>
+        <button class="wa-order-modal-cancel" onclick="closeWhatsAppOrderModal()"><?= htmlspecialchars($maison['whatsapp_cancel'] ?? 'Cancel'); ?></button>
+        <button class="wa-order-modal-send" onclick="sendWhatsAppOrder()"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/></svg> <?= htmlspecialchars($maison['whatsapp_send'] ?? 'Send via WhatsApp'); ?></button>
       </div>
     </div>
   </div>
@@ -251,12 +252,44 @@ $maison = $maison_forme_content ?? [];
 
 <script>
 let waOrderProduct = null;
+document.addEventListener('click', function(event){
+  const addButton = event.target.closest('.fm-add-btn');
+  if(addButton){
+    const data = addButton.dataset;
+    if(addButton.disabled) return;
+    if(data.needsOptions === 'true'){ window.location.href = data.productUrl; return; }
+    addToCart(Number(data.productId), 'product', data.name, Number(data.price), data.image, 1, Number(data.stock));
+    return;
+  }
+  const whatsappButton = event.target.closest('.fm-wa-btn');
+  if(!whatsappButton) return;
+  const data = whatsappButton.dataset;
+  if(addButtonForVariant(data.productUrl, data.productId)) return;
+  if(Number(data.stock) <= 0 && !<?= !empty($settings->allow_backorder) ? 'true' : 'false'; ?>){
+    const number = <?= json_encode(preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? '')); ?>;
+    if(number){
+      const message = <?= json_encode($maison['product_whatsapp_availability_message'] ?? 'Hello, is this item available?', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ' ' + data.name + ' ' + data.productUrl;
+      window.open('https://wa.me/' + number + '?text=' + encodeURIComponent(message), '_blank', 'noopener');
+    }
+    return;
+  }
+  openWhatsAppOrderModal(Number(data.productId), data.name, Number(data.price), data.image, Number(data.stock));
+});
+function addButtonForVariant(url, id){
+  const button = document.querySelector('.fm-add-btn[data-product-id="' + Number(id) + '"]');
+  if(button && button.dataset.needsOptions === 'true'){ window.location.href = url; return true; }
+  return false;
+}
 function openWhatsAppOrderModal(id, name, price, image, stock){
   waOrderProduct = {id, name, price, image, stock};
   document.getElementById('wa-modal-product-name').textContent = name;
   document.getElementById('wa-modal-product-price').textContent = formatMoney(price);
-  if(image) document.getElementById('wa-modal-product-img').src = '<?= base_url(); ?>' + image;
+  const imageNode = document.getElementById('wa-modal-product-img');
+  imageNode.src = image ? '<?= base_url(); ?>' + image : '';
+  imageNode.alt = name;
+  imageNode.style.display = image ? '' : 'none';
   document.getElementById('wa-modal-qty').value = 1;
+  document.getElementById('wa-modal-qty').max = stock > 0 ? stock : '';
   document.getElementById('wa-modal-name').value = '';
   document.getElementById('wa-modal-phone').value = '';
   document.getElementById('wa-modal-note').value = '';
@@ -273,21 +306,22 @@ function sendWhatsAppOrder(){
   const phone = document.getElementById('wa-modal-phone').value.trim();
   const qty = parseInt(document.getElementById('wa-modal-qty').value) || 1;
   const note = document.getElementById('wa-modal-note').value.trim();
-  if(!name || !phone){ showToast('Please enter your name and phone number'); return; }
-  const storeName = '<?= htmlspecialchars(addslashes($store->store_name ?? 'Store')); ?>';
+  if(!name || !phone){ showToast(<?= json_encode($maison['whatsapp_required_message'] ?? 'Please enter your name and phone number', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>); return; }
+  if(qty < 1 || (waOrderProduct.stock > 0 && qty > waOrderProduct.stock)){ showToast(<?= json_encode($maison['whatsapp_qty_error'] ?? 'Please choose an available quantity', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>); return; }
+  const storeName = <?= json_encode((string)($store->store_name ?? 'Store'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
   const waNumber = '<?= preg_replace("/[^0-9]/", "", $settings->whatsapp_number ?? ""); ?>';
-  if(!waNumber){ showToast('WhatsApp ordering is not available'); return; }
-  let msg = 'Hello, I would like to order from ' + storeName;
-  msg += '\n\nProduct: ' + waOrderProduct.name;
-  msg += '\nQuantity: ' + qty;
-  msg += '\nPrice: ' + formatMoney(waOrderProduct.price * qty);
-  msg += '\n\nMy Details:';
-  msg += '\nName: ' + name;
-  msg += '\nPhone: ' + phone;
-  if(note) msg += '\nNote: ' + note;
-  msg += '\n\nThank you.';
-  window.open('https://wa.me/' + waNumber + '?text=' + encodeURIComponent(msg), '_blank');
+  if(!waNumber){ showToast(<?= json_encode($maison['whatsapp_unavailable_message'] ?? 'WhatsApp ordering is not available', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>); return; }
+  let msg = <?= json_encode($maison['whatsapp_message_opening'] ?? 'Hello, I would like to order from', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ' ' + storeName;
+  msg += '\n\n' + <?= json_encode($maison['whatsapp_product_field'] ?? 'Product', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ': ' + waOrderProduct.name;
+  msg += '\n' + <?= json_encode($maison['whatsapp_message_quantity'] ?? 'Quantity', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ': ' + qty;
+  msg += '\n' + <?= json_encode($maison['whatsapp_message_price'] ?? 'Price', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ': ' + formatMoney(waOrderProduct.price * qty);
+  msg += '\n\n' + <?= json_encode($maison['whatsapp_customer_details'] ?? 'My details', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ':';
+  msg += '\n' + <?= json_encode($maison['whatsapp_message_name'] ?? 'Name', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ': ' + name;
+  msg += '\n' + <?= json_encode($maison['whatsapp_message_phone'] ?? 'Phone', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ': ' + phone;
+  if(note) msg += '\n' + <?= json_encode($maison['whatsapp_message_note'] ?? 'Note', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ': ' + note;
+  msg += '\n\n' + <?= json_encode($maison['whatsapp_message_thanks'] ?? 'Thank you.', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  window.open('https://wa.me/' + waNumber + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   closeWhatsAppOrderModal();
-  showToast('Opening WhatsApp with your order details...');
+  showToast(<?= json_encode($maison['whatsapp_opening_message'] ?? 'Opening WhatsApp with your order details…', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
 }
 </script>

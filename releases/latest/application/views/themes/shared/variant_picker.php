@@ -27,7 +27,7 @@ $sfMode = $sf_picker_mode ?? 'nav';
 .sf-variant-chip-price { font-size:12px; opacity:.65; }
 </style>
 <div class="sf-variant-picker" role="group" aria-label="Product options">
-  <div class="sf-variant-picker-label">Choose an option</div>
+  <div class="sf-variant-picker-label"><?= htmlspecialchars($sf_variant_label ?? 'Choose an option'); ?></div>
   <div class="sf-variant-chips">
     <?php foreach($product_variants as $v):
       $sfOos = ($v->stock <= 0) && !$sfAllowBackorder;

@@ -358,6 +358,7 @@ class Storefront_model extends CI_Model {
 				'allow_paystack' => 1,
 				'allow_whatsapp' => 1,
 				'allow_pay_on_delivery' => 1,
+				'online_payment_account_id' => null,
 				'partner_marketplace_enabled' => 0,
 				'customer_pricing_notice_enabled' => 1,
 				'customer_pricing_notice_title' => 'Customer pricing',
@@ -458,7 +459,7 @@ class Storefront_model extends CI_Model {
 			}
 		}
 		// Drop keys for columns that may not exist yet on un-migrated installs
-		foreach(['marquee_items', 'city_shipping_enabled', 'city_shipping_json', 'background_color', 'nav_json', 'partner_marketplace_enabled', 'multicurrency_enabled', 'checkout_currencies_json', 'currency_rates_json', 'currency_country_defaults_json', 'currency_gateway_map_json', 'currency_default_code', 'currency_rates_updated_at', 'currency_rates_updated_by', 'storefront_tax_enabled', 'storefront_tax_rate', 'storefront_tax_mode', 'customer_pricing_notice_enabled', 'customer_pricing_notice_title', 'customer_pricing_notice_text', 'customer_pricing_notice_link_text', 'customer_verification_mode'] as $col){
+		foreach(['marquee_items', 'city_shipping_enabled', 'city_shipping_json', 'background_color', 'nav_json', 'partner_marketplace_enabled', 'multicurrency_enabled', 'checkout_currencies_json', 'currency_rates_json', 'currency_country_defaults_json', 'currency_gateway_map_json', 'currency_default_code', 'currency_rates_updated_at', 'currency_rates_updated_by', 'storefront_tax_enabled', 'storefront_tax_rate', 'storefront_tax_mode', 'customer_pricing_notice_enabled', 'customer_pricing_notice_title', 'customer_pricing_notice_text', 'customer_pricing_notice_link_text', 'customer_verification_mode', 'online_payment_account_id'] as $col){
 			if(isset($data[$col]) && !$this->db->field_exists($col, 'db_storefront_settings')) unset($data[$col]);
 		}
 		$exists = $this->db->where('store_id', $storeId)->get('db_storefront_settings')->num_rows() > 0;
@@ -1038,7 +1039,7 @@ class Storefront_model extends CI_Model {
 			}
 			$data['idempotency_key'] = substr((string)$data['idempotency_key'], 0, 96);
 		}
-		$data['order_code'] = $this->generateOrderCode();
+		$data['order_code'] = $this->generateOrderCode((int)$data['store_id']);
 		// Online checkout spans independently deployed fleets. Keep additive
 		// currency/tax snapshot fields optional until that fleet has migrated.
 		$data = $this->_existingColumnsOnly('db_online_orders', $data);
@@ -2259,11 +2260,14 @@ class Storefront_model extends CI_Model {
 		return $released;
 	}
 
-	public function getOrders($storeId = null, $status = null, $limit = 50, $offset = 0){
+	public function getOrders($storeId = null, $status = null, $limit = 50, $offset = 0, $paymentStatus = null){
 		$storeId = $storeId ?: get_current_store_id();
 		$this->db->where('store_id', $storeId);
 		if($status){
 			$this->db->where('order_status', $status);
+		}
+		if($paymentStatus){
+			$this->db->where('payment_status', $paymentStatus);
 		}
 		if($this->db->field_exists('created_at', 'db_online_orders')) $this->db->order_by('created_at', 'desc');
 		$this->db->order_by('id', 'desc');
@@ -2271,11 +2275,14 @@ class Storefront_model extends CI_Model {
 		return $this->db->get('db_online_orders')->result();
 	}
 
-	public function countOrders($storeId = null, $status = null){
+	public function countOrders($storeId = null, $status = null, $paymentStatus = null){
 		$storeId = $storeId ?: get_current_store_id();
 		$this->db->where('store_id', $storeId);
 		if($status){
 			$this->db->where('order_status', $status);
+		}
+		if($paymentStatus){
+			$this->db->where('payment_status', $paymentStatus);
 		}
 		return $this->db->count_all_results('db_online_orders');
 	}
@@ -2349,10 +2356,19 @@ class Storefront_model extends CI_Model {
 
 	// ============== HELPERS ==============
 
-	private function generateOrderCode(){
-		$prefix = 'WEB-' . date('Ymd');
-		$count = $this->db->like('order_code', $prefix, 'after')->count_all_results('db_online_orders');
-		return $prefix . '-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+	private function generateOrderCode($storeId){
+		$storeId = (int)$storeId;
+		if($storeId <= 0 || !$this->db->table_exists('db_online_order_counters')){
+			// Older installs retain their current numbering until the counter
+			// migration has been applied.
+			$prefix = 'WEB-' . date('Ymd');
+			$count = $this->db->like('order_code', $prefix, 'after')->count_all_results('db_online_orders');
+			return $prefix . '-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+		}
+		$this->db->query('INSERT INTO db_online_order_counters (store_id,last_number) VALUES (?,LAST_INSERT_ID(1))
+			ON DUPLICATE KEY UPDATE last_number=LAST_INSERT_ID(last_number+1)', array($storeId));
+		$number = (int)$this->db->query('SELECT LAST_INSERT_ID() AS order_number')->row()->order_number;
+		return 'WEB-' . str_pad((string)$number, 6, '0', STR_PAD_LEFT);
 	}
 
 	public function getProductSoldCounts($storeId = null){

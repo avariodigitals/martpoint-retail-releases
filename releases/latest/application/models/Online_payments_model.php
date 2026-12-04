@@ -379,6 +379,7 @@ class Online_payments_model extends CI_Model {
 	 */
 	public function postVerifiedLines($storeId, $orderId, $salesId){
 		if(!$this->available() || (int)$salesId <= 0) return 0;
+		$accountId = $this->_onlinePaymentAccountId($storeId);
 		$this->db->trans_begin();
 		$sale = $this->db->query('SELECT grand_total FROM db_sales WHERE id=? AND store_id=? FOR UPDATE',
 			[(int)$salesId, (int)$storeId])->row();
@@ -398,7 +399,7 @@ class Online_payments_model extends CI_Model {
 			$appliedAmount = min($gatewayAmount, $remaining);
 			if($appliedAmount <= 0) continue;
 			$when = $line->verified_at ?: $line->recorded_at;
-			$this->db->insert('db_salespayments', [
+			$paymentData = [
 				'store_id'            => (int)$storeId,
 				'sales_id'            => (int)$salesId,
 				'payment_date'        => date('Y-m-d', strtotime((string)$when)),
@@ -413,9 +414,14 @@ class Online_payments_model extends CI_Model {
 				'created_by'          => 'OnlineStore',
 				'status'              => 1,
 				'customer_id'         => $customerId > 0 ? $customerId : null,
-			]);
+			];
+			if($accountId && $this->db->field_exists('account_id', 'db_salespayments')) $paymentData['account_id'] = $accountId;
+			$this->db->insert('db_salespayments', $paymentData);
 			$paymentId = (int)$this->db->insert_id();
 			if(!$paymentId){ $this->db->trans_rollback(); return 0; }
+			if($accountId && !$this->_postPaymentToAccount($paymentId, $storeId, $accountId, $appliedAmount, $when, $customerId, $paymentData['payment_note'])){
+				$this->db->trans_rollback(); return 0;
+			}
 			$this->db->where('id', (int)$line->id)->where('salespayment_id IS NULL')
 				->update('db_online_order_payments', ['salespayment_id' => $paymentId, 'updated_at' => date('Y-m-d H:i:s')]);
 			if($this->db->affected_rows() !== 1){ $this->db->trans_rollback(); return 0; }
@@ -430,9 +436,45 @@ class Online_payments_model extends CI_Model {
 				}
 			}
 		}
+		if($posted && $accountId){
+			$this->load->helper('accounts');
+			if(!update_account_balance($accountId)){ $this->db->trans_rollback(); return 0; }
+		}
 		if($this->db->trans_status() === false){ $this->db->trans_rollback(); return 0; }
 		$this->db->trans_commit();
 		return $posted;
+	}
+
+	/** Resolve the store's configured receiving account, rechecking ownership and active state. */
+	private function _onlinePaymentAccountId($storeId){
+		if(!$this->db->table_exists('db_storefront_settings') || !$this->db->field_exists('online_payment_account_id','db_storefront_settings') || !$this->db->table_exists('ac_accounts')) return 0;
+		$settings = $this->db->select('online_payment_account_id')->where('store_id',(int)$storeId)->get('db_storefront_settings')->row();
+		$accountId = (int)($settings->online_payment_account_id ?? 0);
+		if($accountId <= 0) return 0;
+		$this->db->from('ac_accounts')->where('id',$accountId)->where('store_id',(int)$storeId)->where('status',1);
+		if($this->db->field_exists('delete_bit','ac_accounts')) $this->db->where('delete_bit',0);
+		return $this->db->count_all_results() ? $accountId : 0;
+	}
+
+	/** Mirror a confirmed sale payment into the selected store account exactly once. */
+	private function _postPaymentToAccount($paymentId, $storeId, $accountId, $amount, $when, $customerId, $note){
+		if(!$this->db->table_exists('ac_transactions')){
+			log_message('error', 'Online payment '.$paymentId.' could not be posted: ac_transactions is missing.');
+			return false;
+		}
+		$existing = $this->db->where('ref_salespayments_id',(int)$paymentId)->where('transaction_type','SALES PAYMENT')->count_all_results('ac_transactions');
+		if($existing) return true;
+		$transaction = [
+			'transaction_type' => 'SALES PAYMENT', 'ref_salespayments_id' => (int)$paymentId,
+			'debit_account_id' => null, 'debit_amt' => 0,
+			'credit_account_id' => (int)$accountId, 'credit_amt' => (float)$amount,
+			'store_id' => (int)$storeId, 'created_by' => 'OnlineStore', 'created_date' => date('Y-m-d'),
+			'transaction_date' => date('Y-m-d', strtotime((string)$when)), 'note' => (string)$note,
+			'payment_code' => '', 'customer_id' => (int)$customerId > 0 ? (int)$customerId : null,
+			'supplier_id' => null,
+		];
+		$this->db->insert('ac_transactions', $transaction);
+		return $this->db->affected_rows() === 1;
 	}
 
 	/** Has any verified money reached this order's ledger? Used to stop the card

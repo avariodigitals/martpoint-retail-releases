@@ -107,6 +107,20 @@
         <label><input type="checkbox" id="allow_whatsapp" name="allow_whatsapp" <?= ($settings->allow_whatsapp ?? 1) ? 'checked' : ''; ?>> Allow WhatsApp Orders</label>
         <label><input type="checkbox" id="allow_pay_on_delivery" name="allow_pay_on_delivery" <?= ($settings->allow_pay_on_delivery ?? 1) ? 'checked' : ''; ?>> Allow Pay on Delivery</label>
       </div>
+      <?php if ($this->db->field_exists('online_payment_account_id', 'db_storefront_settings')): ?>
+        <div class="mp-form-group" style="margin-top:14px;">
+          <label for="online_payment_account_id">Account receiving online order payments</label>
+          <select class="mp-form-control" id="online_payment_account_id" name="online_payment_account_id">
+            <option value="0">Do not post to an account</option>
+            <?php foreach (($online_payment_accounts ?? []) as $account): ?>
+              <option value="<?= (int)$account->id; ?>" <?= (int)($settings->online_payment_account_id ?? 0) === (int)$account->id ? 'selected' : ''; ?>><?= htmlspecialchars($account->account_name, ENT_QUOTES, 'UTF-8'); ?></option>
+            <?php endforeach; ?>
+          </select>
+          <small class="mp-form-hint">Verified payments from any online order payment method are added to this account and Account Book. Pending and failed payments are not posted.</small>
+        </div>
+      <?php else: ?>
+        <div class="mp-form-hint" style="margin-top:12px;">Apply database migration 4.0.9.335 to select the receiving account for online payments.</div>
+      <?php endif; ?>
 
       <div class="os-section-title"><i class="fa fa-lock"></i> Customer sign-in verification</div>
       <p class="mp-form-hint" style="margin-bottom:10px;">Choose how customers verify access to their account. If you turn verification off, customers can still browse and order as guests; account sign-in and saved wishlists remain unavailable until verification is enabled.</p>

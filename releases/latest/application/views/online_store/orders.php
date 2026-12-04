@@ -23,9 +23,25 @@
     <h2><?= htmlspecialchars($page_title); ?></h2>
     <div class="mp-page-sub"><?= number_format((int)$total); ?> order(s) found</div>
   </div>
+  <div>
+  <div style="font-size:12px;font-weight:700;color:var(--mp-muted);margin:0 0 6px;">Order status</div>
   <div class="os-filter-tabs">
     <?php foreach($statuses as $key => $label): ?>
-    <a href="<?= base_url('online_store/orders'.($key!='all'?'?status='.$key:'')); ?>" class="<?= $current_status==$key ? 'active' : ''; ?>"><?= $label; ?></a>
+    <?php $query = []; if($key !== 'all') $query['status'] = $key; if(($current_payment_status ?? 'all') !== 'all') $query['payment_status'] = $current_payment_status; ?>
+    <a href="<?= base_url('online_store/orders'.($query ? '?' . http_build_query($query) : '')); ?>" class="<?= $current_status==$key ? 'active' : ''; ?>"><?= $label; ?></a>
+    <?php endforeach; ?>
+    <a href="<?= base_url('online_store/payment_statement'); ?>">MartPoint Pay Statement</a>
+  </div>
+  </div>
+</div>
+
+<div style="margin:0 0 14px;">
+  <div style="font-size:12px;font-weight:700;color:var(--mp-muted);margin:0 0 6px;">Payment status</div>
+  <div class="os-filter-tabs">
+    <?php $paymentStatuses = ['all'=>'All payments','unpaid'=>'Unpaid','partially_paid'=>'Partially paid','paid'=>'Paid','failed'=>'Failed','refunded'=>'Refunded']; ?>
+    <?php foreach($paymentStatuses as $key => $label): ?>
+      <?php $query = []; if(($current_status ?? 'all') !== 'all') $query['status'] = $current_status; if($key !== 'all') $query['payment_status'] = $key; ?>
+      <a href="<?= base_url('online_store/orders'.($query ? '?' . http_build_query($query) : '')); ?>" class="<?= ($current_payment_status ?? 'all') === $key ? 'active' : ''; ?>"><?= $label; ?></a>
     <?php endforeach; ?>
   </div>
 </div>
@@ -38,7 +54,7 @@
         <thead>
           <tr>
             <th>Order #</th><th>Date</th><th>Customer</th><th>Phone</th><th>Type</th>
-            <th>Total</th><th>Payment</th><th>Status</th><th>Action</th>
+            <th>Total</th><th>Payment</th><th>Order Status</th><th>Action</th>
           </tr>
         </thead>
         <tbody>

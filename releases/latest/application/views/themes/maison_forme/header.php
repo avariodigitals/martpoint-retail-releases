@@ -83,6 +83,7 @@ body { min-width:0; }
   .footer-bottom { display:grid; grid-template-columns:1fr; gap:8px; }
 }
 </style>
+<link rel="stylesheet" href="<?= base_url('theme/css/maison-forme.css?v=1'); ?>">
 <div class="announcement"><span><?= nl2br(htmlspecialchars(str_replace('\\n', "\n", $maison['announcement_left'] ?? 'INDEPENDENT IN SPIRIT.'))); ?></span><span class="center"><?= htmlspecialchars($maison['announcement'] ?? 'A considered wardrobe. A point of view.'); ?></span><span><?= nl2br(htmlspecialchars(str_replace('\\n', "\n", $maison['announcement_right'] ?? 'LAGOS · EVERYWHERE'))); ?></span></div>
 <header class="masthead">
   <div class="mast-side"><?= nl2br(htmlspecialchars(str_replace('\\n', "\n", $maison['mast_left'] ?? 'CLOTHES FOR LIVING.\nNOT JUST THE OCCASION.'))); ?></div>
@@ -90,8 +91,8 @@ body { min-width:0; }
   <div class="mast-side"><?= nl2br(htmlspecialchars(str_replace('\\n', "\n", $maison['mast_right'] ?? 'AN INDEPENDENT\nFASHION PERSPECTIVE.'))); ?></div>
 </header>
 <nav class="nav" aria-label="Main navigation">
-  <button class="mobile-menu" id="menuButton" type="button">Menu +</button>
-  <div class="nav-links">
+  <button class="mobile-menu" id="menuButton" type="button" aria-expanded="false" aria-controls="maison-navigation"><?= htmlspecialchars($maison['nav_mobile_open'] ?? 'Menu +'); ?></button>
+  <div class="nav-links" id="maison-navigation">
     <a href="<?= base_url('store/' . rawurlencode($slug) . '/products'); ?>"><?= htmlspecialchars($maison['nav_new'] ?? 'New arrivals'); ?></a>
     <?php if(!empty($categories)): foreach(array_slice($categories, 0, 4) as $category): ?>
     <a href="<?= base_url('store/' . rawurlencode($slug) . '/products?category=' . (int)$category->id); ?>"><?= htmlspecialchars($category->category_name); ?></a>
@@ -102,14 +103,14 @@ body { min-width:0; }
     <a href="<?= base_url('store/' . rawurlencode($slug)); ?>#journal"><?= htmlspecialchars($maison['nav_story'] ?? 'The editorial'); ?></a>
   </div>
   <div class="nav-tools">
-    <a id="searchButton" href="<?= base_url('store/' . rawurlencode($slug) . '/products'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span class="nav-tool-label">Search</span></a>
-    <a href="<?= base_url('store/' . rawurlencode($slug) . '/account'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.8-4 3.3-6 7.5-6s6.7 2 7.5 6"/></svg><span class="nav-tool-label">Account</span></a>
-    <?php if(!empty($wishlist_enabled)): ?><a class="mp-wishlist-link" href="<?= base_url('store/' . rawurlencode($slug) . '/wishlist'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.2-8.8 10.2-8.8 10.2S3.2 14 3.2 8.8a4.4 4.4 0 0 1 8.8-.2 4.4 4.4 0 0 1 8.8.2Z"/></svg><span class="nav-tool-label">Wishlist</span> <span class="mp-wishlist-link-count"><?= count($wishlist_item_ids ?? []); ?></span></a><?php endif; ?>
-    <a id="bagButton" href="<?= base_url('store/' . rawurlencode($slug) . '/cart'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5L4 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="nav-tool-label">Bag</span><span class="bag-count" id="cart-count">0</span></a>
+    <a id="searchButton" href="<?= base_url('store/' . rawurlencode($slug) . '/products'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg><span class="nav-tool-label"><?= htmlspecialchars($maison['nav_search'] ?? 'Search'); ?></span></a>
+    <a href="<?= base_url('store/' . rawurlencode($slug) . '/account'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c.8-4 3.3-6 7.5-6s6.7 2 7.5 6"/></svg><span class="nav-tool-label"><?= htmlspecialchars($maison['nav_account'] ?? 'Account'); ?></span></a>
+    <?php if(!empty($wishlist_enabled)): ?><a class="mp-wishlist-link" href="<?= base_url('store/' . rawurlencode($slug) . '/wishlist'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 8.8c0 5.2-8.8 10.2-8.8 10.2S3.2 14 3.2 8.8a4.4 4.4 0 0 1 8.8-.2 4.4 4.4 0 0 1 8.8.2Z"/></svg><span class="nav-tool-label"><?= htmlspecialchars($maison['nav_wishlist'] ?? 'Wishlist'); ?></span> <span class="mp-wishlist-link-count"><?= count($wishlist_item_ids ?? []); ?></span></a><?php endif; ?>
+    <a id="bagButton" href="<?= base_url('store/' . rawurlencode($slug) . '/cart'); ?>"><svg class="nav-tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5L4 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg><span class="nav-tool-label"><?= htmlspecialchars($maison['nav_bag'] ?? 'Bag'); ?></span><span class="bag-count" id="cart-count">0</span></a>
   </div>
 </nav>
 <script>
-(function(){var menu=document.getElementById('menuButton'),nav=document.querySelector('.nav');if(menu&&nav){menu.addEventListener('click',function(){nav.classList.toggle('menu-open');menu.textContent=nav.classList.contains('menu-open')?'Close −':'Menu +';});}})();
+(function(){var menu=document.getElementById('menuButton'),nav=document.querySelector('.nav'),openLabel=<?= json_encode($maison['nav_mobile_open'] ?? 'Menu +', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,closeLabel=<?= json_encode($maison['nav_mobile_close'] ?? 'Close −', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;if(menu&&nav){menu.addEventListener('click',function(){var open=nav.classList.toggle('menu-open');menu.setAttribute('aria-expanded',open?'true':'false');menu.textContent=open?closeLabel:openLabel;});document.addEventListener('keydown',function(event){if(event.key==='Escape'&&nav.classList.contains('menu-open')){nav.classList.remove('menu-open');menu.setAttribute('aria-expanded','false');menu.textContent=openLabel;menu.focus();}});}})();
 </script>
 <style>
 /* Keep the Maison header actions in one intentional row at every breakpoint. */

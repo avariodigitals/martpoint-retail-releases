@@ -33,6 +33,14 @@
     .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--mp-ink); margin-bottom: 6px; }
     .form-control { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--mp-border); font-family: inherit; font-size: 14px; }
     .form-control:focus { border-color: var(--mp-primary); outline: none; }
+    select.mp-select { display: none; }
+    .mp-select-wrap { position: relative; width: 100%; }
+    .mp-select-trigger { width: 100%; padding: 12px 14px; border: 1px solid var(--mp-border); border-radius: 12px; background: #fff; font: inherit; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+    .mp-select-options { display: none; border: 1px solid var(--mp-border); border-radius: 12px; background: #fff; max-height: 220px; overflow-y: auto; margin-top: 6px; }
+    .mp-select-wrap.open .mp-select-options { display: block; }
+    .mp-select-option { padding: 12px 14px; border-bottom: 1px solid var(--mp-border); cursor: pointer; }
+    .mp-select-option:last-child { border-bottom: 0; }
+    .mp-select-option.active { background: #EFF6FF; color: var(--mp-primary); font-weight: 600; }
     textarea.form-control { min-height: 90px; resize: vertical; }
     .choice-group { display: flex; flex-wrap: wrap; gap: 8px; }
     .choice { padding: 10px 14px; border-radius: 20px; border: 1px solid var(--mp-border); background: #fff; font-size: 13px; font-weight: 600; color: var(--mp-ink); cursor: pointer; }
@@ -150,6 +158,20 @@
             <label class="check"><input type="checkbox" name="allow_whatsapp" value="1" <?= ($settings->allow_whatsapp ?? 1) ? 'checked' : ''; ?>> Allow WhatsApp Orders</label>
             <label class="check"><input type="checkbox" name="allow_pay_on_delivery" value="1" <?= ($settings->allow_pay_on_delivery ?? 1) ? 'checked' : ''; ?>> Allow Pay on Delivery</label>
           </div>
+          <?php if ($this->db->field_exists('online_payment_account_id', 'db_storefront_settings')): ?>
+          <div class="form-group">
+            <label class="form-label" for="online_payment_account_id">Account receiving online order payments</label>
+            <select class="form-control mp-select" id="online_payment_account_id" name="online_payment_account_id">
+              <option value="0">Do not post to an account</option>
+              <?php foreach (($online_payment_accounts ?? []) as $account): ?>
+                <option value="<?= (int)$account->id; ?>" <?= (int)($settings->online_payment_account_id ?? 0) === (int)$account->id ? 'selected' : ''; ?>><?= htmlspecialchars($account->account_name, ENT_QUOTES, 'UTF-8'); ?></option>
+              <?php endforeach; ?>
+            </select>
+            <p class="hint">Verified payments from any online order payment method are added to this account and Account Book. Pending and failed payments are not posted.</p>
+          </div>
+          <?php else: ?>
+          <div class="form-group"><p class="hint">Apply database migration 4.0.9.335 to select the receiving account for online payments.</p></div>
+          <?php endif; ?>
         </div>
 
         <div class="card">
@@ -293,6 +315,22 @@
       t.style.borderRadius='12px'; t.style.textAlign='center'; t.style.zIndex='1000'; t.style.fontWeight='600';
       document.body.appendChild(t); setTimeout(()=>t.remove(), 3000);
     }
+    document.querySelectorAll('select.mp-select').forEach(function(sel){
+      const wrap=document.createElement('div');wrap.className='mp-select-wrap';
+      sel.parentNode.insertBefore(wrap,sel);wrap.appendChild(sel);
+      const trigger=document.createElement('button');trigger.type='button';trigger.className='mp-select-trigger';
+      const list=document.createElement('div');list.className='mp-select-options';list.setAttribute('role','listbox');
+      wrap.appendChild(trigger);wrap.appendChild(list);
+      function render(){
+        trigger.textContent=sel.options[sel.selectedIndex]?.textContent||'Select an account';
+        list.innerHTML='';Array.from(sel.options).forEach(function(opt,index){
+          const item=document.createElement('div');item.className='mp-select-option'+(opt.selected?' active':'');item.textContent=opt.textContent;item.setAttribute('role','option');item.setAttribute('aria-selected',opt.selected?'true':'false');
+          item.addEventListener('click',function(){sel.selectedIndex=index;sel.dispatchEvent(new Event('change',{bubbles:true}));wrap.classList.remove('open');render();});list.appendChild(item);
+        });
+      }
+      trigger.addEventListener('click',function(){document.querySelectorAll('.mp-select-wrap.open').forEach(function(other){if(other!==wrap)other.classList.remove('open');});wrap.classList.toggle('open');});
+      sel.addEventListener('change',render);render();
+    });
     let smIndex = <?= count($savedMethods); ?>;
     function addShippingMethod(){
       const c = document.getElementById('shipping-methods-container');

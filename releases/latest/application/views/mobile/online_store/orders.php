@@ -55,10 +55,22 @@
         </div>
       </div>
 
+      <div style="font-size:12px;font-weight:700;color:var(--mp-muted);margin:0 0 6px;">Order status</div>
       <div class="status-pills">
         <?php $statuses = ['' => 'All', 'pending' => 'Pending', 'paid' => 'Paid', 'processing' => 'Processing', 'ready' => 'Ready', 'completed' => 'Completed', 'cancelled' => 'Cancelled']; ?>
         <?php foreach($statuses as $key => $label): ?>
-          <a href="<?= base_url('mobile/online_store/orders' . ($key ? '?status=' . $key : '')); ?>" class="pill <?= ($current_status === $key || ($key === '' && !$current_status)) ? 'active' : ''; ?>"><?= $label; ?></a>
+          <?php $query = []; if($key) $query['status'] = $key; if(!empty($current_payment_status)) $query['payment_status'] = $current_payment_status; ?>
+          <a href="<?= base_url('mobile/online_store/orders' . ($query ? '?' . http_build_query($query) : '')); ?>" class="pill <?= ($current_status === $key || ($key === '' && !$current_status)) ? 'active' : ''; ?>"><?= $label; ?></a>
+        <?php endforeach; ?>
+        <a href="<?= base_url('mobile/online_store/payment_statement'); ?>" class="pill">MartPoint Pay Statement</a>
+      </div>
+
+      <div style="font-size:12px;font-weight:700;color:var(--mp-muted);margin:0 0 6px;">Payment status</div>
+      <div class="status-pills">
+        <?php $paymentStatuses = ['' => 'All payments', 'unpaid' => 'Unpaid', 'partially_paid' => 'Partially paid', 'paid' => 'Paid', 'failed' => 'Failed', 'refunded' => 'Refunded']; ?>
+        <?php foreach($paymentStatuses as $key => $label): ?>
+          <?php $query = []; if(!empty($current_status)) $query['status'] = $current_status; if($key) $query['payment_status'] = $key; ?>
+          <a href="<?= base_url('mobile/online_store/orders' . ($query ? '?' . http_build_query($query) : '')); ?>" class="pill <?= (($current_payment_status ?? '') === $key) ? 'active' : ''; ?>"><?= $label; ?></a>
         <?php endforeach; ?>
       </div>
 

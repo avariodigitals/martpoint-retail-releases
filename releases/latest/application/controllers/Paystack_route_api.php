@@ -43,6 +43,7 @@ class Paystack_route_api extends MY_Controller {
                 'subaccount_code' => $payload['subaccount_code'],
                 'enabled' => $payload['enabled'],
             ));
+            $this->rememberFleetPaystackRoute((int)$fleet['id'], $payload['store_id'], $payload['subaccount_code'], $payload['enabled']);
 
             return $this->respond(array('success' => true, 'message' => 'Payout route registered.'));
         } catch (Throwable $e) {
@@ -100,6 +101,65 @@ class Paystack_route_api extends MY_Controller {
                 ->set_header('Cache-Control', 'no-store')
                 ->set_output(json_encode(array('success'=>false, 'message'=>'Central could not process this MartPoint Pay request.')));
         }
+    }
+
+    /** Return only the signed fleet's registered store subaccount transactions. */
+    public function statement() {
+        try {
+            $payload = $this->verifiedFleetRequest('statement', 2000);
+            $storeId = (int)($payload['store_id'] ?? 0);
+            $page = (int)($payload['page'] ?? 1);
+            if ($storeId < 1 || $page < 1 || $page > 100000 || !$this->db->table_exists('db_fleet_paystack_routes')) {
+                throw new RuntimeException('Invalid statement request.');
+            }
+            $installUrl = (string)$this->input->post('install_url');
+            $fleet = $this->db->select('id')->where('install_url', $installUrl)->get('db_fleet_installs')->row();
+            if (!$fleet) throw new RuntimeException('Fleet authentication failed.');
+            $route = $this->db->where('fleet_install_id', (int)$fleet->id)->where('store_id', $storeId)
+                ->where('enabled', 1)->get('db_fleet_paystack_routes')->row();
+            if (!$route || !preg_match('/^ACCT_[A-Za-z0-9]+$/D', (string)$route->subaccount_code)) {
+                throw new RuntimeException('MartPoint Pay is not active for this store.');
+            }
+
+            $endpoint = '/transaction?subaccount_code=' . rawurlencode($route->subaccount_code)
+                . '&perPage=50&page=' . $page;
+            $this->load->model('paystack_model', 'paystack');
+            $result = $this->paystack->central_api_request('GET', $endpoint, null, $storeId);
+            if (empty($result['status'])) throw new RuntimeException($result['message'] ?? 'Paystack transactions could not be loaded.');
+
+            // Return the fields needed for reconciliation only. Fee, split and
+            // settlement details stay out of the fleet statement response.
+            $items = array();
+            foreach ((array)($result['data'] ?? array()) as $row) {
+                if (!is_array($row)) continue;
+                $items[] = array(
+                    'reference' => (string)($row['reference'] ?? ''),
+                    'amount' => (int)($row['amount'] ?? 0),
+                    'currency' => (string)($row['currency'] ?? ''),
+                    'status' => (string)($row['status'] ?? 'unknown'),
+                    'created_at' => (string)($row['created_at'] ?? ''),
+                    'paid_at' => (string)($row['paid_at'] ?? ''),
+                );
+            }
+            $meta = $result['raw']['meta'] ?? array();
+            return $this->respond(array('success'=>true, 'data'=>$items, 'meta'=>array(
+                'page'=>(int)($meta['page'] ?? $page),
+                'pageCount'=>(int)($meta['pageCount'] ?? 1),
+                'total'=>(int)($meta['total'] ?? count($items)),
+            )));
+        } catch (Throwable $e) {
+            log_message('error', 'Paystack fleet statement relay failed: '.mb_substr(strip_tags($e->getMessage()), 0, 300));
+            return $this->output->set_status_header(503)->set_content_type('application/json')
+                ->set_header('Cache-Control', 'no-store')
+                ->set_output(json_encode(array('success'=>false, 'message'=>'MartPoint Pay statement is unavailable.')));
+        }
+    }
+
+    private function rememberFleetPaystackRoute($fleetId, $storeId, $subaccountCode, $enabled) {
+        if (!$this->db->table_exists('db_fleet_paystack_routes')) return;
+        $this->db->query('INSERT INTO db_fleet_paystack_routes (fleet_install_id,store_id,subaccount_code,enabled,created_at,updated_at)
+            VALUES (?,?,?,?,NOW(),NOW()) ON DUPLICATE KEY UPDATE subaccount_code=VALUES(subaccount_code),enabled=VALUES(enabled),updated_at=NOW()',
+            array((int)$fleetId, (int)$storeId, (string)$subaccountCode, $enabled ? 1 : 0));
     }
 
     private function verifiedFleetRequest($action, $maxBytes) {

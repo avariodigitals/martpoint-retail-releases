@@ -776,4 +776,8 @@ return [
 	'4.0.9.332v' => '4.0.9.332_storefront_and_mobile_sales_refinements.sql',
 	// Add guided POS walkthroughs and make mobile/desktop sale screens more consistent.
 	'4.0.9.333v' => '4.0.9.333_pos_guidance_and_sales_screen_refinements.sql',
+	// Add store-scoped Paystack routing and continuous online order numbering.
+	'4.0.9.334v' => '4.0.9.334_martpoint_pay_statement.sql',
+	// Allow verified online order payments to post to a configured store account.
+	'4.0.9.335v' => '4.0.9.335_online_order_account_posting.sql',
 ];

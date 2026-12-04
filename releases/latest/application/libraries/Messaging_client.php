@@ -141,6 +141,29 @@ class Messaging_client {
         ));
     }
 
+    /** Fetch a fleet-scoped, fee-free MartPoint Pay reconciliation page. */
+    public function paystackStatement($storeId, $page = 1) {
+        $id = $this->identity();
+        if (mp_is_central() || empty($id['fleet_url']) || strlen($id['install_key'] ?? '') < 32) {
+            return array('success'=>false, 'message'=>'This installation is not enrolled with Central.');
+        }
+        $centralUrl = rtrim((string)$id['fleet_url'], '/');
+        if (parse_url($centralUrl, PHP_URL_SCHEME) !== 'https' || !parse_url($centralUrl, PHP_URL_HOST)) {
+            return array('success'=>false, 'message'=>'The Central connection URL is invalid.');
+        }
+        $installUrl = rtrim(base_url(), '/') . '/';
+        $payload = json_encode(array('store_id'=>(int)$storeId, 'page'=>max(1, (int)$page)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if ($payload === false) return array('success'=>false, 'message'=>'Could not prepare the MartPoint Pay statement request.');
+        $timestamp = (string)time();
+        $envelope = array(
+            'install_url'=>$installUrl,
+            'timestamp'=>$timestamp,
+            'payload'=>$payload,
+            'signature'=>Messaging_pricing::signature('paystack_statement', $timestamp, $installUrl, $payload, $id['install_key']),
+        );
+        return $this->transport($centralUrl.'/paystack_route_api/statement', $envelope);
+    }
+
     private function paystackRelay($action, array $payload) {
         $id = $this->identity();
         if (mp_is_central() || empty($id['fleet_url']) || strlen($id['install_key'] ?? '') < 32) {

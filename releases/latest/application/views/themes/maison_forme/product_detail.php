@@ -7,8 +7,13 @@
 $slug = $settings->store_slug ?? '';
 $cur = $store_currency ?? null;
 $maison = $maison_forme_content ?? [];
-$img = ($product->item_image && file_exists($product->item_image)) ? mp_minified_image_url($product->item_image, 900) : '';
-$hasDiscount = $product->original_price > $product->effective_price;
+$img = (!empty($product->item_image) && (function_exists('sf_product_image_exists') ? sf_product_image_exists($product->item_image) : file_exists($product->item_image))) ? mp_minified_image_url($product->item_image, 900) : '';
+$detailPrice = (float)($product->effective_price ?? $product->sales_price ?? 0);
+$detailOriginalPrice = (float)($product->original_price ?? $product->sales_price ?? 0);
+$hasDiscount = $detailOriginalPrice > $detailPrice;
+$hasBackorder = !empty($settings->allow_backorder);
+$isVariantParent = (($product->item_group ?? '') === 'Variants');
+$isAvailable = (int)($product->stock ?? 0) > 0 || $hasBackorder;
 ?>
 <style>
   .theme-maison_forme { background:#F4F1E9; color:#22231F; }
@@ -76,9 +81,9 @@ $hasDiscount = $product->original_price > $product->effective_price;
 
 <div class="fm-container">
   <div class="fm-breadcrumb">
-    <a href="<?= base_url('store/' . $slug); ?>">Home</a>
+    <a href="<?= base_url('store/' . $slug); ?>"><?= htmlspecialchars($maison['shop_breadcrumb_home'] ?? 'Home'); ?></a>
     <span class="sep">/</span>
-    <a href="<?= base_url('store/' . $slug . '/products'); ?>">Shop</a>
+    <a href="<?= base_url('store/' . $slug . '/products'); ?>"><?= htmlspecialchars($maison['shop_breadcrumb'] ?? 'Shop'); ?></a>
     <span class="sep">/</span>
     <span><?= htmlspecialchars($product->item_name); ?></span>
   </div>
@@ -87,55 +92,59 @@ $hasDiscount = $product->original_price > $product->effective_price;
     <div class="fm-pd-layout">
       <div class="fm-pd-gallery">
         <?php if($img): ?>
-        <img src="<?= $img; ?>" alt="<?= htmlspecialchars($product->item_name); ?>" loading="lazy" decoding="async">
+        <img src="<?= $img; ?>" alt="<?= htmlspecialchars($product->item_name); ?>" loading="eager" fetchpriority="high" decoding="async">
         <?php else: ?>
-        <div class="fm-pd-gallery-placeholder"><?= htmlspecialchars($product->display_brand ?? ($store->store_name ?? 'Store')); ?></div>
+          <div class="fm-pd-gallery-placeholder"><?= htmlspecialchars(trim((string)($product->display_brand ?? '')) !== '' ? $product->display_brand : ($store->store_name ?? 'Store')); ?></div>
         <?php endif; ?>
       </div>
       <div class="fm-pd-meta">
-        <div class="fm-pd-kicker"><?= htmlspecialchars($product->category_name ?? 'Collection'); ?></div>
+        <div class="fm-pd-kicker"><?= htmlspecialchars($product->category_name ?? ($maison['product_category_fallback'] ?? 'Collection')); ?></div>
         <h1 class="fm-pd-name"><?= htmlspecialchars($product->item_name); ?></h1>
         <div class="fm-pd-price">
-          <?= sf_currency($product->effective_price, $cur); ?>
+          <?= sf_currency($detailPrice, $cur); ?>
           <?php if($hasDiscount): ?>
-          <span class="old"><?= sf_currency($product->original_price, $cur); ?></span>
+          <span class="old"><?= sf_currency($detailOriginalPrice, $cur); ?></span>
           <?php endif; ?>
         </div>
-        <div class="fm-pd-stock <?= (int)$product->stock <= 0 ? 'out' : ''; ?>">
-          <?= (int)$product->stock > 0 ? 'In stock &middot; Ships within 24 hours' : 'Out of stock'; ?>
+        <div class="fm-pd-stock <?= !$isAvailable && !$isVariantParent ? 'out' : ''; ?>">
+          <?= $isVariantParent ? htmlspecialchars($maison['product_choose_option_hint'] ?? 'Choose an available option below') : ((int)$product->stock > 0 ? ((int)$product->stock === 1 ? htmlspecialchars($maison['product_stock_single'] ?? 'In stock · 1 available') : htmlspecialchars(str_replace('{count}', (string)(int)$product->stock, $maison['product_stock_count'] ?? 'In stock · {count} available'))) : ($hasBackorder ? htmlspecialchars($maison['product_stock_backorder'] ?? 'Available to order') : htmlspecialchars($maison['product_stock_out'] ?? 'Currently out of stock'))); ?>
         </div>
         <p class="fm-pd-desc"><?= nl2br(htmlspecialchars($product->description ?? '')); ?></p>
 
-                <?php $this->load->view('themes/shared/variant_picker'); ?>
+                <div id="product-options"><?php $this->load->view('themes/shared/variant_picker', ['sf_variant_label' => $maison['product_option_label'] ?? 'Choose an option']); ?></div>
 
-<div class="fm-pd-qty">
-          <button onclick="adjustDetailQty(-1)">-</button>
+<?php if(!$isVariantParent): ?><div class="fm-pd-qty" aria-label="<?= htmlspecialchars($maison['product_quantity_label'] ?? 'Quantity', ENT_QUOTES); ?>">
+          <button type="button" aria-label="<?= htmlspecialchars($maison['product_quantity_decrease'] ?? 'Decrease quantity', ENT_QUOTES); ?>" onclick="adjustDetailQty(-1)">-</button>
           <span id="detail-qty">1</span>
-          <button onclick="adjustDetailQty(1)">+</button>
-        </div>
+          <button type="button" aria-label="<?= htmlspecialchars($maison['product_quantity_increase'] ?? 'Increase quantity', ENT_QUOTES); ?>" onclick="adjustDetailQty(1)">+</button>
+        </div><?php endif; ?>
 
         <div class="fm-pd-actions">
-          <button class="fm-btn fm-btn-primary" onclick="addDetailToCart()"><?= htmlspecialchars($maison['product_add'] ?? 'Add to bag'); ?></button>
-          <button class="fm-btn fm-btn-outline" onclick="addDetailToCart();window.location.href='<?= base_url('store/' . $slug . '/cart'); ?>'">Buy It Now</button>
+          <?php if($isVariantParent): ?>
+          <a class="fm-btn fm-btn-primary" href="#product-options"><?= htmlspecialchars($maison['product_choose_option'] ?? 'Choose an option'); ?></a>
+          <?php else: ?>
+          <button class="fm-btn fm-btn-primary" onclick="addDetailToCart()" <?= !$isAvailable ? 'disabled aria-disabled="true"' : ''; ?>><?= htmlspecialchars($maison['product_add'] ?? 'Add to bag'); ?></button>
+          <button class="fm-btn fm-btn-outline" onclick="buyDetailNow()" <?= !$isAvailable ? 'disabled aria-disabled="true"' : ''; ?>><?= htmlspecialchars($maison['product_buy_now'] ?? 'Buy it now'); ?></button>
+          <?php endif; ?>
           <?php if(!empty($settings->whatsapp_number)): ?>
-          <button class="fm-btn fm-btn-wa" onclick="sendDetailWhatsApp()"><?= (int)$product->stock <= 0 && empty($settings->allow_backorder) ? 'Ask about availability' : 'Order via WhatsApp'; ?></button>
+          <button class="fm-btn fm-btn-wa" onclick="sendDetailWhatsApp()"><?= (int)$product->stock <= 0 && empty($settings->allow_backorder) ? htmlspecialchars($maison['product_whatsapp_availability'] ?? 'Ask about availability') : htmlspecialchars($maison['product_whatsapp_order'] ?? 'Order via WhatsApp'); ?></button>
           <?php endif; ?>
         </div>
-        <?php if((int)$product->stock <= 0 && empty($settings->allow_backorder)) $this->load->view('themes/shared/restock_subscribe', ['sf_item_id' => $product->id]); ?>
+        <?php if(!$isVariantParent && (int)$product->stock <= 0 && empty($settings->allow_backorder)) $this->load->view('themes/shared/restock_subscribe', ['sf_item_id' => $product->id]); ?>
 
         <?php if(!empty($related_products)): ?>
         <div class="fm-pd-related">
           <div class="fm-section-label" style="margin-bottom:14px;"><?= htmlspecialchars($maison['related_heading'] ?? 'You may also like'); ?></div>
           <div class="fm-product-grid" style="grid-template-columns:repeat(2,1fr);gap:14px;">
             <?php foreach($related_products as $p):
-              $pImg = ($p->item_image && file_exists($p->item_image)) ? mp_minified_image_url($p->item_image, 400) : '';
+              $pImg = (!empty($p->item_image) && (function_exists('sf_product_image_exists') ? sf_product_image_exists($p->item_image) : file_exists($p->item_image))) ? mp_minified_image_url($p->item_image, 400) : '';
             ?>
             <a href="<?= base_url('store/' . $slug . '/product/' . $p->id); ?>" class="fm-product-card">
               <div class="fm-product-media">
                 <?php if($pImg): ?>
                 <img src="<?= $pImg; ?>" alt="<?= htmlspecialchars($p->item_name); ?>" loading="lazy" decoding="async">
                 <?php else: ?>
-                <div class="fm-product-placeholder"><span><?= htmlspecialchars($p->display_brand ?? ($store->store_name ?? 'Store')); ?></span></div>
+                <div class="fm-product-placeholder"><span><?= htmlspecialchars(trim((string)($p->display_brand ?? '')) !== '' ? $p->display_brand : ($store->store_name ?? 'Store')); ?></span></div>
                 <?php endif; ?>
               </div>
               <div class="fm-product-body">
@@ -155,18 +164,34 @@ $hasDiscount = $product->original_price > $product->effective_price;
 <script>
   let detailQty = 1;
   const detailProduct = {
-    id: <?= $product->id; ?>,
-    name: '<?= htmlspecialchars(addslashes($product->item_name)); ?>',
-    price: <?= $product->effective_price; ?>,
-    image: '<?= $product->item_image; ?>',
+    id: <?= (int)$product->id; ?>,
+    name: <?= json_encode((string)$product->item_name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
+    price: <?= $detailPrice; ?>,
+    image: <?= json_encode((string)($product->item_image ?? ''), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>,
     stock: <?= (int)$product->stock; ?>
   };
-  function adjustDetailQty(d){ detailQty = Math.max(1, detailQty + d); document.getElementById('detail-qty').textContent = detailQty; }
-  function addDetailToCart(){ addToCart(detailProduct.id, 'product', detailProduct.name, detailProduct.price, detailProduct.image, detailQty, detailProduct.stock); }
+  const detailAllowBackorder = <?= $hasBackorder ? 'true' : 'false'; ?>;
+  function adjustDetailQty(d){
+    const max = detailAllowBackorder || detailProduct.stock <= 0 ? Infinity : detailProduct.stock;
+    detailQty = Math.min(max, Math.max(1, detailQty + d));
+    document.getElementById('detail-qty').textContent = detailQty;
+  }
+  function addDetailToCart(){
+    if(<?= $isVariantParent ? 'true' : 'false'; ?>){
+      const options = document.querySelector('.sf-variant-picker');
+      if(options) options.scrollIntoView({behavior:'smooth', block:'center'});
+      showToast(<?= json_encode($maison['product_choose_option_error'] ?? 'Choose an option first', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>);
+      return false;
+    }
+    return addToCart(detailProduct.id, 'product', detailProduct.name, detailProduct.price, detailProduct.image, detailQty, detailProduct.stock);
+  }
+  function buyDetailNow(){
+    if(addDetailToCart()){ window.location.href = <?= json_encode(base_url('store/' . $slug . '/cart')); ?>; }
+  }
   function sendDetailWhatsApp(){
-    if(typeof detailProduct !== 'undefined' && detailProduct.stock !== undefined && detailProduct.stock <= 0 && (!detailProduct.type || detailProduct.type === 'product' || detailProduct.type === 'physical') && !<?= ($settings->allow_backorder ?? false) ? 'true' : 'false'; ?>){ const wnum2 = '<?= preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? ''); ?>'; if(wnum2) window.open('https://wa.me/' + wnum2 + '?text=' + encodeURIComponent('Hello, is ' + detailProduct.name + ' back in stock?'), '_blank'); return; }
-    let msg = 'Hello, I am interested in: ' + detailProduct.name + ' — ' + formatMoney(detailProduct.price);
-    const wnum = '<?= preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? ''); ?>';
-    if(wnum) window.open('https://wa.me/' + wnum + '?text=' + encodeURIComponent(msg), '_blank');
+    if(detailProduct.stock <= 0 && !detailAllowBackorder){ const wnum2 = <?= json_encode(preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? '')); ?>; if(wnum2) window.open('https://wa.me/' + wnum2 + '?text=' + encodeURIComponent(<?= json_encode($maison['product_whatsapp_availability_message'] ?? 'Hello, is this item available?', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ' ' + detailProduct.name), '_blank', 'noopener'); return; }
+    let msg = <?= json_encode($maison['product_whatsapp_interest_prefix'] ?? 'Hello, I am interested in:', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> + ' ' + detailProduct.name + ' — ' + formatMoney(detailProduct.price);
+    const wnum = <?= json_encode(preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? '')); ?>;
+    if(wnum) window.open('https://wa.me/' + wnum + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
   }
 </script>

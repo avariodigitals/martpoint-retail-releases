@@ -411,7 +411,7 @@
     const form = e.target;
     const input = form.querySelector('input[type=email]');
     const email = (input && input.value || '').trim();
-    if(!email){ showToast('Please enter your email'); return false; }
+    if(!email){ showToast(form.getAttribute('data-required-message') || 'Please enter your email'); return false; }
     const btn = form.querySelector('button');
     if(btn) btn.disabled = true;
     const fd = new FormData();
@@ -421,10 +421,10 @@
     fetch('<?= base_url('store/' . ($settings->store_slug ?? '') . '/subscribe'); ?>', {method:'POST', body:fd})
       .then(r => r.json())
       .then(res => {
-        showToast(res.message || 'Thank you for subscribing!');
+        showToast(form.getAttribute('data-success-message') || res.message || 'Thank you for subscribing!');
         if(res.status) form.reset();
       })
-      .catch(() => showToast('Could not subscribe right now. Please try again.'))
+      .catch(() => showToast(form.getAttribute('data-error-message') || 'Could not subscribe right now. Please try again.'))
       .finally(() => { if(btn) btn.disabled = false; });
     return false;
   }

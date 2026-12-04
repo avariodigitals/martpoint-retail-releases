@@ -435,6 +435,77 @@ class Paystack_model extends CI_Model {
 			->get('db_payment_subaccounts')->row();
 	}
 
+	/** Return one store's Paystack transactions as a minimal MartPoint Pay statement. */
+	public function martpoint_pay_statement($store_id, $page = 1)
+	{
+		$store_id = (int)$store_id;
+		$page = max(1, (int)$page);
+		$account = $this->get_payout_account($store_id);
+		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1){
+			return array('status'=>false, 'message'=>'MartPoint Pay is not active for this store.');
+		}
+		$endpoint = '/transaction?subaccount_code=' . rawurlencode((string)$account->provider_subaccount_code)
+			. '&perPage=50&page=' . $page;
+		if(function_exists('mp_is_central') && !mp_is_central()){
+			$this->load->library('messaging_client');
+			// This also refreshes the Central's store-to-subaccount ownership map
+			// for accounts created before the statement endpoint was introduced.
+			$route = $this->messaging_client->registerPaystackPayoutRoute(
+				$store_id, (string)$account->provider_subaccount_code, true);
+			if(empty($route['success'])) return array('status'=>false, 'message'=>$route['message'] ?? 'MartPoint Pay is unavailable.');
+			$result = $this->messaging_client->paystackStatement($store_id, $page);
+			if(empty($result['success'])) return array('status'=>false, 'message'=>$result['message'] ?? 'MartPoint Pay statement is unavailable.');
+			$transactions = (array)($result['data'] ?? array());
+			$meta = (array)($result['meta'] ?? array());
+		} else {
+			$result = $this->api_request('GET', $endpoint, null, $store_id);
+			if(empty($result['status'])) return array('status'=>false, 'message'=>$result['message'] ?? 'MartPoint Pay statement is unavailable.');
+			$transactions = (array)($result['data'] ?? array());
+			$meta = (array)($result['raw']['meta'] ?? array());
+		}
+
+		$references = array();
+		foreach($transactions as $transaction){
+			$reference = trim((string)($transaction['reference'] ?? ''));
+			if($reference !== '') $references[$reference] = true;
+		}
+		$orderByReference = array();
+		if($references && $this->db->table_exists('db_online_order_paystack_attempts')
+			&& $this->db->table_exists('db_online_orders')){
+			$attempts = $this->db->select('a.reference,o.id AS order_id,o.order_code')
+				->from('db_online_order_paystack_attempts a')
+				->join('db_online_orders o', 'o.id=a.online_order_id AND o.store_id=a.store_id', 'left')
+				->where('a.store_id', $store_id)->where_in('a.reference', array_keys($references))
+				->get()->result();
+			foreach($attempts as $attempt) $orderByReference[(string)$attempt->reference] = $attempt;
+		}
+		if($references && $this->db->table_exists('db_online_orders')
+			&& $this->db->field_exists('paystack_reference', 'db_online_orders')){
+			$orders = $this->db->select('id AS order_id,order_code,paystack_reference AS reference')
+				->where('store_id', $store_id)->where_in('paystack_reference', array_keys($references))
+				->get('db_online_orders')->result();
+			foreach($orders as $order) if(!isset($orderByReference[(string)$order->reference])) $orderByReference[(string)$order->reference] = $order;
+		}
+
+		$rows = array();
+		foreach($transactions as $transaction){
+			$reference = (string)($transaction['reference'] ?? '');
+			$order = $orderByReference[$reference] ?? null;
+			$rows[] = array(
+				'reference'=>$reference,
+				'order_id'=>$order ? (int)$order->order_id : null,
+				'order_code'=>$order ? (string)$order->order_code : '',
+				'amount'=>((float)($transaction['amount'] ?? 0)) / 100,
+				'currency'=>strtoupper((string)($transaction['currency'] ?? '')),
+				'status'=>strtolower((string)($transaction['status'] ?? 'unknown')),
+				'date'=>(string)(($transaction['paid_at'] ?? '') ?: ($transaction['created_at'] ?? '')),
+			);
+		}
+		return array('status'=>true, 'rows'=>$rows, 'page'=>$page,
+			'page_count'=>max(1, (int)($meta['pageCount'] ?? $meta['page_count'] ?? 1)),
+			'total'=>(int)($meta['total'] ?? count($rows)));
+	}
+
 
 	/** Refresh the locally displayed verification state from Paystack's current record. */
 	public function refresh_payout_account_status($store_id = null)
