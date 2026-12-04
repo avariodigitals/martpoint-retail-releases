@@ -153,15 +153,6 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
                   <div style="font-size:13px; color:var(--fx-muted);">Cash or card when your order arrives</div>
                 </div>
               </label>
-              <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
-              <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer; transition:border-color .15s;" onmouseover="this.style.borderColor='var(--fx-green)'" onmouseout="this.style.borderColor='var(--fx-border)'">
-                <input type="radio" name="payment_method" value="whatsapp" style="width:20px;height:20px;accent-color:var(--fx-green);">
-                <div style="flex:1; display:flex; align-items:center; gap:12px;">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.008-.57-.008-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.13 1.558 5.931L.157 24l6.305-1.654a11.882 11.882 0 0 0 5.587 1.396h.004c6.552 0 11.887-5.335 11.89-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>
-                  <span style="font-weight:600; color:#25D366;">Order via WhatsApp</span>
-                </div>
-              </label>
-              <?php endif; ?>
             </div>
           </fieldset>
 
@@ -173,8 +164,13 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
 
           <button type="submit" class="fx-card-add" style="width:100%; padding:18px; font-size:17px;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12V7H5v5"/><path d="M7 12l5 5 10-10"/></svg>
-            Place Order
+            <?= !empty($paystack_enabled) ? 'Pay Now' : 'Place Order'; ?>
           </button>
+          <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
+          <button type="button" id="fx-whatsapp-order" class="fx-card-add" style="width:100%; padding:18px; font-size:17px; margin-top:10px; background:#25d366; color:#fff;" onclick="fxStartWhatsappOrder()">
+            <i class="fa fa-whatsapp" aria-hidden="true"></i> Order via WhatsApp
+          </button>
+          <?php endif; ?>
         </form>
       </div>
 
@@ -231,6 +227,7 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script>
 const FX_OUTLETS = <?= json_encode(array_map(function($outlet){ return ['id' => (int)$outlet->id, 'name' => (string)$outlet->warehouse_name]; }, $fxOutlets), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+let fxCheckoutDeliveryFee = 0;
 document.addEventListener('DOMContentLoaded',function(){
   const items = JSON.parse(localStorage.getItem('sf_cart_'+STORE_ID)||'[]');
   const lines = document.getElementById('fx-checkout-lines');
@@ -258,9 +255,13 @@ document.addEventListener('DOMContentLoaded',function(){
     const zone=isDelivery&&zones&&document.querySelector('[name="shipping_city"]:checked');
     let fee=zone?Number(zone.dataset.fee):Number(selected?.dataset.fee||0);
     if(zone && Number(zone.dataset.freeOver)>0 && subtotal>=Number(zone.dataset.freeOver))fee=0;
+    fxCheckoutDeliveryFee=fee;
     const awaiting=isDelivery&&zones&&!zone;
     document.getElementById('checkout-delivery').textContent=awaiting?'Choose an area':(selected?.dataset.quote==='1'?'Confirmed by restaurant':formatMoney(fee));
     document.getElementById('checkout-total').textContent=awaiting?'Choose delivery area':formatMoney(subtotal+fee);
+    const payButton=checkoutForm?.querySelector('button[type="submit"]');
+    const payment=document.querySelector('[name="payment_method"]:checked')?.value||'pay_on_delivery';
+    if(payButton) payButton.textContent=payment==='paystack'?'Pay Now':'Place Order';
   }
   document.querySelectorAll('[name="delivery_method"],[name="shipping_city"],[name="payment_method"]').forEach(el=>el.addEventListener('change',totals));document.querySelectorAll('[name="state"],[name="city"]').forEach(el=>el.addEventListener('input',totals));totals();
 });
@@ -304,6 +305,19 @@ document.querySelectorAll('input[name="delivery_method"]').forEach(radio => {
 });
 
 const checkoutForm = document.getElementById('checkout-form');
+let fxWhatsappWindow = null;
+let fxPaymentOverride = '';
+function fxStartWhatsappOrder(){
+  if(!<?= (!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)) ? 'true' : 'false'; ?>) return;
+  if(!checkoutForm?.reportValidity()) return;
+  if(!checkoutForm.querySelector('[name="delivery_method"]:checked')){showToast('Choose delivery or pickup to continue');return;}
+  if(FX_OUTLETS.length>1&&!fxSelectedOutlet){showToast('Please choose a fulfilment location');return;}
+  if(!JSON.parse(localStorage.getItem('sf_cart_'+STORE_ID)||'[]').length){showToast('Your cart is empty');return;}
+  fxWhatsappWindow=window.open('about:blank','_blank');
+  const whatsappButton=document.getElementById('fx-whatsapp-order');if(whatsappButton)whatsappButton.disabled=true;
+  fxPaymentOverride='whatsapp';
+  checkoutForm?.requestSubmit();
+}
 if(checkoutForm){
   checkoutForm.addEventListener('submit', async function(event){
     event.preventDefault();
@@ -326,7 +340,8 @@ if(checkoutForm){
     const state = (form.querySelector('[name="state"]')?.value || '').trim();
     const area = (form.querySelector('[name="area"]')?.value || '').trim();
     const deliveryMethod = form.querySelector('[name="delivery_method"]:checked')?.value || 'delivery';
-    const paymentMethod = form.querySelector('[name="payment_method"]:checked')?.value || 'pay_on_delivery';
+    const paymentMethod = fxPaymentOverride || form.querySelector('[name="payment_method"]:checked')?.value || 'pay_on_delivery';
+    fxPaymentOverride='';
     const notes = (form.querySelector('[name="notes"]')?.value || '').trim();
     const cart = JSON.parse(localStorage.getItem('sf_cart_' + STORE_ID) || '[]');
     if(!cart.length){ showToast('Your cart is empty'); return; }
@@ -334,12 +349,29 @@ if(checkoutForm){
     try{
       const result=await window.MPCommerce.quote(cart,fxSelectedOutlet);
       if(window.MPCommerce.changed(cart,result.items)){
+        if(fxWhatsappWindow&&!fxWhatsappWindow.closed)fxWhatsappWindow.close();fxWhatsappWindow=null;
+        const whatsappButton=document.getElementById('fx-whatsapp-order');if(whatsappButton)whatsappButton.disabled=false;
         localStorage.setItem('sf_cart_'+STORE_ID,JSON.stringify(result.items));
         showToast('Your prices have been updated. Please review your cart.');
         window.location.href=<?= json_encode(base_url('store/'.($settings->store_slug ?? '').'/cart')); ?>;return;
       }
       cart.splice(0,cart.length,...result.items);
-    }catch(error){showToast(error.message);return;}
+    }catch(error){if(fxWhatsappWindow&&!fxWhatsappWindow.closed)fxWhatsappWindow.close();fxWhatsappWindow=null;showToast(error.message);return;}
+    let whatsappUrl='';
+    if(paymentMethod==='whatsapp'){
+      let message='Hello, I would like to place an order from <?= htmlspecialchars(addslashes($store->store_name ?? 'your store')); ?>.\n\nItems:\n';
+      let subtotal=0;
+      cart.forEach(item=>{const line=sfCartLineTotal(item);subtotal+=line;message+=String(item.qty||0)+' x '+(item.name||'Item')+' — '+formatMoney(line)+'\n';(item.addons||[]).forEach(addon=>{message+='   + '+(addon.qty||1)+' x '+addon.name+'\n';});if(item.note)message+='   Note: '+item.note+'\n';});
+      const deliveryText=document.getElementById('checkout-delivery')?.textContent.trim()||'To be confirmed';
+      message+='\nSubtotal: '+formatMoney(subtotal)+'\nDelivery: '+deliveryText+'\nTotal: '+formatMoney(subtotal+fxCheckoutDeliveryFee)+'\n\nName: '+(firstName+' '+lastName).trim()+'\nPhone: '+phone;
+      if(email) message+='\nEmail: '+email;
+      if(address||city||state||area) message+='\nAddress: '+[address,city,state,area].filter(Boolean).join(', ');
+      message+='\nFulfilment: '+deliveryMethod;
+      if(notes) message+='\nNotes: '+notes;
+      message+='\n\nThank you.';
+      const number='<?= preg_replace('/[^0-9]/','',$settings->whatsapp_number ?? ''); ?>';
+      if(number) whatsappUrl='https://wa.me/'+number+'?text='+encodeURIComponent(message);
+    }
     const data = new FormData();
     data.append('store_id', STORE_ID);
     data.append('customer_name', (firstName + ' ' + lastName).trim());
@@ -365,6 +397,7 @@ if(checkoutForm){
       .then(result => {
         if(result.csrf_hash && csrf) csrf.value = result.csrf_hash;
         if(!result.status){ throw new Error(result.message || 'We could not place your order.'); }
+        if(whatsappUrl){ if(fxWhatsappWindow&&!fxWhatsappWindow.closed) fxWhatsappWindow.location.href=whatsappUrl; else window.open(whatsappUrl,'_blank','noopener'); fxWhatsappWindow=null; }
         if(result.payment_required){
           if(!result.public_key || !window.PaystackPop) throw new Error('Payment could not open. Your basket is saved; please try again.');
           const paystackConfig = {
@@ -397,8 +430,11 @@ if(checkoutForm){
         if(result.redirect_url) window.location.href = result.redirect_url;
       })
       .catch(error => {
+        if(fxWhatsappWindow&&!fxWhatsappWindow.closed) fxWhatsappWindow.close();
+        fxWhatsappWindow=null;
+        const whatsappButton=document.getElementById('fx-whatsapp-order');if(whatsappButton)whatsappButton.disabled=false;
         showToast(error.message || 'Network error. Please try again.');
-        if(submitButton){ submitButton.disabled = false; submitButton.textContent = 'Place Order'; }
+        if(submitButton){ submitButton.disabled = false; submitButton.textContent = document.querySelector('[name="payment_method"]:checked')?.value==='paystack'?'Pay Now':'Place Order'; }
       });
   });
 }

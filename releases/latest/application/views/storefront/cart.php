@@ -303,19 +303,13 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     <?php if($settings->allow_paystack && $paystack_enabled): ?>
     html += '<div class="sf-pay-opt active" onclick="selectPayment(this,\'paystack\')">';
     html += '<input type="radio" name="paymethod" value="paystack" checked>';
-    html += '<div><div class="sf-pay-label">MartPoint Pay</div><div class="sf-pay-desc">Pay securely with card, bank or USSD · checkout provided by Paystack</div></div>';
+    html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Pay securely with card, bank or USSD · checkout provided by Paystack</div></div>';
     html += '</div>';
     <?php endif; ?>
     <?php if(!empty($paypal_enabled)): ?>
     html += '<div class="sf-pay-opt<?= !$paystack_enabled ? ' active' : ''; ?>" onclick="selectPayment(this,\'paypal\')">';
     html += '<input type="radio" name="paymethod" value="paypal"<?= !$paystack_enabled ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay securely with PayPal</div><div class="sf-pay-desc">Complete payment in <?= htmlspecialchars($store_currency['code']??'foreign currency',ENT_QUOTES); ?> through PayPal</div></div></div>';
-    <?php endif; ?>
-    <?php if($settings->allow_whatsapp && $settings->whatsapp_number): ?>
-    html += '<div class="sf-pay-opt<?= ((!$settings->allow_paystack || !$paystack_enabled) && empty($paypal_enabled)) ? ' active' : ''; ?>" onclick="selectPayment(this,\'whatsapp\')">';
-    html += '<input type="radio" name="paymethod" value="whatsapp"<?= ((!$settings->allow_paystack || !$paystack_enabled) && empty($paypal_enabled)) ? ' checked' : ''; ?>>';
-    html += '<div><div class="sf-pay-label">Order via WhatsApp</div><div class="sf-pay-desc">Send order to store on WhatsApp</div></div>';
-    html += '</div>';
     <?php endif; ?>
     <?php if($settings->allow_pay_on_delivery): ?>
     html += '<div class="sf-pay-opt" onclick="selectPayment(this,\'pay_on_delivery\')">';
@@ -325,7 +319,10 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     <?php endif; ?>
     html += '</div>';
 
-    html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()">Place Order</button>';
+    html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()"><?= ($settings->allow_paystack && $paystack_enabled) ? 'Pay Now' : 'Place Order'; ?></button>';
+    <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
+    html += '<button type="button" class="sf-btn" id="whatsapp-checkout-btn" onclick="placeOrder(\'whatsapp\')" style="margin-top:10px;background:#25d366;color:#fff">Order via WhatsApp</button>';
+    <?php endif; ?>
     html += '</div>';
 
     container.innerHTML = html;
@@ -432,6 +429,8 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     el.classList.add('active');
     el.querySelector('input').checked = true;
     selectedPayment = method;
+    const button=document.getElementById('checkout-btn');
+    if(button) button.textContent=method==='paystack'?'Pay Now':(method==='paypal'?'Continue to PayPal':(method==='pay_on_delivery'?'Place Order — Pay on Delivery':'Place Order'));
   }
 
   function selectOutlet(el, id){
@@ -480,7 +479,9 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     }
     return changed;
   }
-  async function placeOrder(){
+  async function placeOrder(methodOverride){
+    const orderMethod = methodOverride || selectedPayment;
+    const actionButton = document.getElementById(methodOverride === 'whatsapp' ? 'whatsapp-checkout-btn' : 'checkout-btn');
     if(commerceSubmitting)return;
     commerceSubmitting=true;
     try{
@@ -505,9 +506,9 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       if(!rxInput || !rxInput.files || !rxInput.files[0]){ showToast('Please attach the prescription for the prescription-only items in your cart'); return; }
     }
 
-    const btn = document.getElementById('checkout-btn');
+    const btn = actionButton;
     btn.disabled = true;
-    btn.textContent = 'Processing...';
+    btn.textContent = orderMethod === 'whatsapp' ? 'Opening WhatsApp…' : (orderMethod === 'paystack' ? 'Opening payment…' : 'Processing...');
 
     // Build cart payload
     const cartPayload = cart.map(i => ({
@@ -516,7 +517,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       note: i.service_note || '', requires_appointment: i.requires_appointment || false, requires_note: i.requires_note || false
     }));
 
-    if(selectedPayment === 'whatsapp'){
+    if(orderMethod === 'whatsapp'){
       // Build WhatsApp message and open
       let msg = 'Hello, I would like to place an order from <?= htmlspecialchars(addslashes($store->store_name ?? 'your store')); ?>.';
       msg += '\n\nItems:\n';
@@ -548,7 +549,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       return;
     }
 
-    submitOrder(selectedPayment, name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn);
+    submitOrder(orderMethod, name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn);
   }
 
   function submitOrder(paymentMethod, name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn){
@@ -600,13 +601,13 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       } else {
         showToast(res.message || 'Failed to place order');
         btn.disabled = false;
-        btn.textContent = 'Place Order';
+        btn.textContent = paymentMethod === 'whatsapp' ? 'Order via WhatsApp' : (paymentMethod === 'paystack' ? 'Pay Now' : 'Place Order');
       }
     })
     .catch(err => {
       showToast(err.message || 'Network error. Please try again.');
       btn.disabled = false;
-      btn.textContent = 'Place Order';
+      btn.textContent = paymentMethod === 'whatsapp' ? 'Order via WhatsApp' : (paymentMethod === 'paystack' ? 'Pay Now' : 'Place Order');
     });
   }
 

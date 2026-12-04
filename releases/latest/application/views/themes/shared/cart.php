@@ -439,7 +439,7 @@ function renderCart(){
   html += '<div class="mp-checkout-card-title"><span class="mp-step-num">'+stepNum+'</span> Order &amp; Payment</div>';
   html += '<div class="mp-payment-options">';
   <?php if($settings->allow_paystack && $paystack_enabled): ?>
-  html += '<div class="mp-payment-option active" onclick="selPay(this,\'paystack\')"><input type="radio" name="paymethod" aria-label="Pay with MartPoint Pay" value="paystack" checked><div><div class="mp-pay-label">MartPoint Pay</div><div class="mp-pay-desc">Pay securely with card, bank or USSD · checkout provided by Paystack</div></div></div>';
+  html += '<div class="mp-payment-option active" onclick="selPay(this,\'paystack\')"><input type="radio" name="paymethod" aria-label="Pay now" value="paystack" checked><div><div class="mp-pay-label">Pay Now</div><div class="mp-pay-desc">Pay securely with card, bank or USSD · checkout provided by Paystack</div></div></div>';
   <?php endif; ?>
   <?php if(!empty($paypal_enabled)): ?>
   html += '<div class="mp-payment-option<?= !$paystack_enabled?' active':''; ?>" onclick="selPay(this,\'paypal\')"><input type="radio" name="paymethod" aria-label="Pay securely with PayPal" value="paypal"<?= !$paystack_enabled?' checked':''; ?>><div><div class="mp-pay-label">Pay securely with PayPal</div><div class="mp-pay-desc">Complete payment in <?= htmlspecialchars($store_currency['code']??'foreign currency',ENT_QUOTES); ?> through PayPal</div></div></div>';
@@ -448,10 +448,6 @@ function renderCart(){
   if(isCartPhysicalOnly()){
     html += '<div class="mp-payment-option" onclick="selPay(this,\'pay_on_delivery\')"><input type="radio" name="paymethod" aria-label="Pay on delivery" value="pay_on_delivery"><div><div class="mp-pay-label">Pay on Delivery</div><div class="mp-pay-desc">Pay when your order arrives</div></div></div>';
   }
-  <?php endif; ?>
-  <?php if($settings->allow_whatsapp && $settings->whatsapp_number): ?>
-  html += '<div class="mp-pay-divider">Or send your order to the store</div>';
-  html += '<div class="mp-payment-option<?= ((!$settings->allow_paystack||!$paystack_enabled)&&empty($paypal_enabled))?' active':''; ?>" onclick="selPay(this,\'whatsapp\')"><input type="radio" name="paymethod" aria-label="Order via WhatsApp" value="whatsapp"<?= ((!$settings->allow_paystack||!$paystack_enabled)&&empty($paypal_enabled))?' checked':''; ?>><div><div class="mp-pay-label">Order via WhatsApp</div><div class="mp-pay-desc">Submit your order on WhatsApp — the store confirms payment &amp; delivery with you</div></div></div>';
   <?php endif; ?>
   html += '</div>';
   html += '</div>'; // end payment card
@@ -489,6 +485,9 @@ function renderCart(){
     html += '<div class="mp-cart-review-actions"><a class="mp-cart-next" href="<?= base_url('store/' . ($settings->store_slug ?? '') . '/checkout'); ?>">Continue to Checkout <span aria-hidden="true">↗</span></a><a class="mp-continue-shopping" href="<?= base_url('store/' . ($settings->store_slug ?? '') . '/products'); ?>">← Continue Shopping</a></div>';
   } else {
   html += '<button class="mp-cart-checkout" id="checkout-btn" onclick="placeOrder()">Place Order</button>';
+  <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
+  html += '<button type="button" class="mp-cart-checkout" id="whatsapp-checkout-btn" onclick="placeOrder(\'whatsapp\')" style="margin-top:10px;background:#25d366;color:#fff">Order via WhatsApp</button>';
+  <?php endif; ?>
   html += '<a class="mp-continue-shopping" href="<?= base_url('store/' . ($settings->store_slug ?? '') . '/products'); ?>">&larr; Continue shopping</a>';
   }
   html += '</div>';
@@ -805,8 +804,8 @@ function updateShipSummary(subtotal){
 function updateCheckoutBtn(){
   const btn=document.getElementById('checkout-btn');
   if(!btn || btn.disabled) return;
-  if(selectedPayment==='paystack') btn.textContent='Continue to Paystack';
-  else if(selectedPayment==='whatsapp') btn.textContent='Send order via WhatsApp';
+  if(selectedPayment==='paystack') btn.textContent='Pay Now';
+  else if(selectedPayment==='whatsapp') btn.textContent='Pay Now';
   else if(selectedPayment==='pay_on_delivery') btn.textContent='Place order — pay on delivery';
   else btn.textContent='Place Order';
 }
@@ -891,7 +890,9 @@ async function refreshCommerceCart(redraw){
   return changed;
 }
 let commerceSubmitting=false;
-async function placeOrder(){
+async function placeOrder(methodOverride){
+  const orderMethod=methodOverride||selectedPayment;
+  const actionBtn=document.getElementById(methodOverride==='whatsapp'?'whatsapp-checkout-btn':'checkout-btn');
   if(commerceSubmitting) return;
   commerceSubmitting=true;
   try {
@@ -931,9 +932,9 @@ async function placeOrder(){
     return;
   }
   if(cartData.length===0){ showToast('Cart is empty'); return; }
-  const btn=document.getElementById('checkout-btn'); btn.disabled=true; btn.innerHTML='<span class="mp-btn-spinner"></span>'+(selectedPayment==='whatsapp'?'Sending order...':selectedPayment==='paystack'?'Opening payment...':'Placing order...');
+  const btn=actionBtn; if(btn){btn.disabled=true;btn.innerHTML='<span class="mp-btn-spinner"></span>'+(orderMethod==='whatsapp'?'Sending order...':orderMethod==='paystack'?'Opening payment...':'Placing order...');}
   const payload=cartData.map(i=>({id:i.id,type:i.type==='physical'?'product':i.type,name:i.name,price:i.price,pricing_version:i.pricing_version,session_id:i.session_id,spice_level:i.spice_level,qty:i.qty,image:i.image,note:i.service_note||'',addons:(i.addons||[]).map(addon=>({id:addon.id,qty:addon.qty})),requires_appointment:i.requires_appointment||false,requires_note:i.requires_note||false}));
-  if(selectedPayment==='whatsapp'){
+  if(orderMethod==='whatsapp'){
     let msg='Hello, I would like to place an order from <?= htmlspecialchars(addslashes($store->store_name ?? 'your store')); ?>';
     msg+='\n\nItems:\n'; let total=0;
     cartData.forEach(i=>{ msg+=i.qty+' x '+i.name+' — '+formatMoney(sfCartLineTotal(i))+'\n'; (i.addons||[]).forEach(addon=>{msg+='   + '+addon.qty+' x '+addon.name+'\n';}); total+=sfCartLineTotal(i); });
@@ -946,7 +947,7 @@ async function placeOrder(){
     if(wnum) window.open('https://wa.me/'+wnum+'?text='+encodeURIComponent(msg),'_blank');
     submitOrder('whatsapp',name,phone,email,address,sDate,sTime,sNote,payload,btn); return;
   }
-  submitOrder(selectedPayment,name,phone,email,address,sDate,sTime,sNote,payload,btn);
+  submitOrder(orderMethod,name,phone,email,address,sDate,sTime,sNote,payload,btn);
 }
 
 function submitOrder(pm,name,phone,email,address,sDate,sTime,sNote,payload,btn){
@@ -995,9 +996,9 @@ function submitOrder(pm,name,phone,email,address,sDate,sTime,sNote,payload,btn){
     } else {
       if(res.price_changed)refreshCommerceCart(true).catch(()=>{});
       if(res.restart_checkout){ localStorage.removeItem(checkoutKeyStorage); checkoutIdempotencyKey=''; }
-      window.mpCheckoutInProgress = false; showToast(res.message||'Failed to place order'); btn.disabled=false; updateCheckoutBtn();
+      window.mpCheckoutInProgress = false; showToast(res.message||'Failed to place order'); btn.disabled=false; if(btn.id==='whatsapp-checkout-btn')btn.textContent='Order via WhatsApp';else updateCheckoutBtn();
     }
-  }).catch(err=>{ window.mpCheckoutInProgress = false; showToast(err.message || 'Network error. Please try again.'); btn.disabled=false; updateCheckoutBtn(); });
+  }).catch(err=>{ window.mpCheckoutInProgress = false; showToast(err.message || 'Network error. Please try again.'); btn.disabled=false; if(btn.id==='whatsapp-checkout-btn')btn.textContent='Order via WhatsApp';else updateCheckoutBtn(); });
 }
 
 function payWithPaystack(key,email,amount,reference,orderId,currency,split){

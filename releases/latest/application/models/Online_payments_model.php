@@ -136,6 +136,9 @@ class Online_payments_model extends CI_Model {
 		if($this->db->field_exists('transaction_currency','db_online_order_payments')) $row['transaction_currency']=strtoupper((string)($data['transaction_currency']??$data['currency']??''));
 		if($this->db->field_exists('provider_reference','db_online_order_payments')) $row['provider_reference']=trim((string)($data['provider_reference']??$reference)) ?: null;
 		if($this->db->field_exists('provider_status','db_online_order_payments')) $row['provider_status']=isset($data['provider_status'])?mb_substr((string)$data['provider_status'],0,24):null;
+		// A caller that owns the paid transition itself (the card verifiers) asks
+		// for the row only, so the order is not claimed out from under them.
+		$settle = !array_key_exists('settle', $data) || !empty($data['settle']);
 		$this->db->query('INSERT IGNORE INTO db_online_order_payments ('
 			 . implode(',', array_keys($row)) . ') VALUES ('
 			 . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
@@ -143,15 +146,29 @@ class Online_payments_model extends CI_Model {
 		if($this->db->affected_rows() === 0){
 			$existing = $this->db->where('store_id', $storeId)->where('dedupe_key', $dedupe)
 				->get('db_online_order_payments')->row();
+			if($existing && $status === self::VERIFIED && (string)$existing->status === self::PENDING){
+				$now = date('Y-m-d H:i:s');
+				$this->db->where('id', (int)$existing->id)->where('store_id', $storeId)->where('status', self::PENDING)
+					->update('db_online_order_payments', [
+						'status' => self::VERIFIED,
+						'verified_by' => !empty($data['verified_by']) ? (int)$data['verified_by'] : null,
+						'verified_at' => $now,
+						'updated_at' => $now,
+					]);
+				$existing = $this->db->where('id', (int)$existing->id)->where('store_id', $storeId)
+					->get('db_online_order_payments')->row();
+			}
+			if($existing && $settle && (string)$existing->status === self::VERIFIED){
+				$this->settleOrder($storeId, $orderId, $data['verified_by'] ?? $data['recorded_by'] ?? null);
+			}
 			return ['ok' => true, 'id' => $existing ? (int)$existing->id : 0, 'order' => $order,
 				'status' => $existing ? $existing->status : '', 'duplicate' => true,
-				'message' => 'That payment is already recorded for this order.'];
+				'message' => $existing && (string)$existing->status === self::VERIFIED
+					? 'That payment is already recorded and confirmed for this order.'
+					: 'That payment is already recorded for this order.'];
 		}
 		$lineId = (int)$this->db->insert_id();
 
-		// A caller that owns the paid transition itself (the card verifiers) asks
-		// for the row only, so the order is not claimed out from under them.
-		$settle = !array_key_exists('settle', $data) || !empty($data['settle']);
 		if($status === self::VERIFIED && $settle) $this->settleOrder($storeId, $orderId, $row['verified_by']);
 		return ['ok' => true, 'id' => $lineId, 'status' => $status, 'duplicate' => false, 'order' => $order,
 			'message' => $status === self::VERIFIED
@@ -325,7 +342,12 @@ class Online_payments_model extends CI_Model {
 			} else {
 				$claimed = $this->storefront_model->claimPaidOrder($orderId, []);
 				if($claimed){
-					$this->storefront_model->adjustStock($orderId);
+					// Staff-entered WhatsApp orders may already have moved stock
+					// before payment arrived. Only untouched/reserved orders need a
+					// stock commit here; never decrement committed or released stock.
+					if(!in_array((string)($order->stock_state ?? ''), ['committed', 'released'], true)){
+						$this->storefront_model->adjustStock($orderId);
+					}
 					$salesId = (int)$this->storefront_model->ensureSalesLedger($orderId);
 					$out['posted'] = $this->postVerifiedLines($storeId, $orderId, $salesId);
 					$this->storefront_model->recordPurchaseEvent($orderId, 'payment_reconciled');

@@ -657,6 +657,17 @@ class Online_store extends MY_Controller {
 			show_404();
 			return;
 		}
+		$this->load->model('online_payments_model', 'onlinepay');
+		$moneyBox = $this->onlinepay->summaryFor($order);
+		if((string)$order->order_status !== 'cancelled'
+			&& (float)($moneyBox['verified'] ?? 0) > 0
+			&& !in_array((string)$order->payment_status, ['paid', 'partially_paid'], true)){
+			// Repair an older payment entry whose ledger row was saved but whose
+			// order status did not settle. Reconciliation is idempotent.
+			$this->onlinepay->settleOrder((int)$order->store_id, (int)$order->id,
+				(int)$this->session->userdata('inv_userid'));
+			$order = $this->storefront_model->getOrder($orderId) ?: $order;
+		}
 		if(!empty($order->warehouse_id) && $this->db->table_exists('db_warehouse')){
 			$branch = $this->db->select('warehouse_name')->where('id', (int)$order->warehouse_id)->where('store_id', (int)$order->store_id)->get('db_warehouse')->row();
 			$order->fulfilment_branch = $branch ? $branch->warehouse_name : '';
@@ -686,7 +697,6 @@ class Online_store extends MY_Controller {
 			'has_order_batch_picks' => $hasOrderBatchPicks,
 		]);
 		$rx = $this->storefront_model->rxItemNames($orderId, (int)$order->store_id);
-		$this->load->model('online_payments_model', 'onlinepay');
 		$data['money_box'] = $this->onlinepay->summaryFor($order);
 		$data['payment_lines'] = $this->onlinepay->paymentsFor((int)$order->store_id,(int)$order->id);
 		$data['refund_lines'] = $this->db->table_exists('db_online_order_refunds')
@@ -1450,18 +1460,13 @@ class Online_store extends MY_Controller {
 		if(!$this->_can_edit_orders()){ $this->show_access_denied_page(); return; }
 		$storeId = get_current_store_id();
 		$mobile = $this->input->get('screen') === 'mobile' || is_mobile();
-		$settings = $this->storefront_model->getSettings($storeId);
-		if(empty($settings->allow_whatsapp) || empty($settings->whatsapp_number)){
-			$this->session->set_flashdata('error', 'WhatsApp orders are not enabled. Turn on "Allow WhatsApp Orders" and set a WhatsApp number in Online Store > Settings.');
-			redirect($mobile ? 'mobile/online_store/settings' : 'online_store/settings');
-			return;
-		}
+		// This is a staff entry form for an existing chat, so it does not depend
+		// on the storefront's public WhatsApp checkout settings.
 		$products = $this->storefront_model->getOnlineProducts($storeId, null, '', 500, 0);
 		foreach($products as $product){ $product->quick_order_price = $this->storefront_model->getProductEffectivePrice($product); }
 		$data = array_merge($this->data, [
 			'page_title' => 'Quick WhatsApp Order',
 			'products' => $products,
-			'settings' => $settings,
 			'store_name' => get_store_name(),
 		]);
 		if($mobile){
@@ -1483,46 +1488,57 @@ class Online_store extends MY_Controller {
 		$storeId = get_current_store_id();
 		$mobile = $this->input->post('screen') === 'mobile';
 		$formUrl = $mobile ? 'online_store/quick_wa?screen=mobile' : 'online_store/quick_wa';
-		$settings = $this->storefront_model->getSettings($storeId);
-		if(empty($settings->allow_whatsapp) || empty($settings->whatsapp_number)){
-			$this->session->set_flashdata('error', 'WhatsApp orders are not enabled. Turn on "Allow WhatsApp Orders" and set a WhatsApp number in Online Store > Settings.');
-			redirect($mobile ? 'mobile/online_store/settings' : 'online_store/settings');
-			return;
-		}
 
-		$productId = (int)$this->input->post('product_id');
-		$qty = max(1, (int)$this->input->post('qty'));
+		$postedProductIds = $this->input->post('product_id');
+		$postedQuantities = $this->input->post('qty');
+		$productIds = is_array($postedProductIds) ? $postedProductIds : [$postedProductIds];
+		$quantities = is_array($postedQuantities) ? $postedQuantities : [$postedQuantities];
 		$customerName = trim($this->input->post('customer_name', TRUE));
 		$customerPhone = trim($this->input->post('customer_phone', TRUE));
 		$customerAddress = trim($this->input->post('customer_address', TRUE));
 
-		if(!$productId){
+		$requestedItems = [];
+		foreach($productIds as $index => $rawProductId){
+			$productId = (int)$rawProductId;
+			if(!$productId) continue;
+			$qty = (int)($quantities[$index] ?? 0);
+			if($qty < 1){
+				$this->session->set_flashdata('error', 'Enter a quantity of at least 1 for every selected product.');
+				redirect($formUrl);
+				return;
+			}
+			$requestedItems[$productId] = ($requestedItems[$productId] ?? 0) + $qty;
+		}
+		if(!$requestedItems){
 			$this->session->set_flashdata('error', 'Please select a product.');
 			redirect($formUrl);
 			return;
 		}
 
-		$product = $this->storefront_model->getOnlineProduct($productId, $storeId);
-		if(!$product){
-			$this->session->set_flashdata('error', 'Product not found.');
-			redirect($formUrl);
-			return;
-		}
-
 		$settings = $this->storefront_model->getSettings($storeId);
-		if((int)$product->stock < $qty && empty($settings->allow_backorder)){
-			// `stock` here is what the shelf can actually hand over, so this
-			// refuses for the same reason the counter would.
+		$orderItems = [];
+		$subtotal = 0.0;
+		foreach($requestedItems as $productId => $qty){
+			$product = $this->storefront_model->getOnlineProduct((int)$productId, $storeId);
+			if(!$product){
+				$this->session->set_flashdata('error', 'One of the selected products is no longer available.');
+				redirect($formUrl);
+				return;
+			}
 			$left = (float)($product->sellable_qty ?? $product->stock);
-			$this->session->set_flashdata('error', $left <= 0
-				? ($product->item_name . ' is out of stock')
-				: ($product->item_name . ' has only ' . format_qty($left) . ' on the shelf — reduce the quantity or restock it first'));
-			redirect($formUrl);
-			return;
+			if($left < $qty && empty($settings->allow_backorder)){
+				$this->session->set_flashdata('error', $left <= 0
+					? ($product->item_name . ' is out of stock')
+					: ($product->item_name . ' has only ' . format_qty($left) . ' on the shelf — reduce the quantity or restock it first'));
+				redirect($formUrl);
+				return;
+			}
+			$price = (float)$this->storefront_model->getProductEffectivePrice($product);
+			$lineTotal = round($price * $qty, 2);
+			$subtotal += $lineTotal;
+			$orderItems[] = ['product' => $product, 'qty' => $qty, 'price' => $price, 'total' => $lineTotal];
 		}
-
-		$price = (float)$this->storefront_model->getProductEffectivePrice($product);
-		$subtotal = round($price * $qty, 2);
+		$subtotal = round($subtotal, 2);
 		$token = bin2hex(random_bytes(16));
 
 		$orderData = [
@@ -1546,33 +1562,53 @@ class Online_store extends MY_Controller {
 			'stock_adjusted'     => 0,
 		];
 
+		$this->db->trans_begin();
 		$orderId = $this->storefront_model->createOrder($orderData);
 		if(!$orderId){
+			$this->db->trans_rollback();
 			$this->session->set_flashdata('error', 'Could not create order.');
 			redirect($formUrl);
 			return;
 		}
 
-		$this->storefront_model->addOrderItem([
-			'order_id'     => $orderId,
-			'item_type'    => 'product',
-			'item_id'      => $productId,
-			'item_name'    => $product->item_name,
-			'item_image'   => $product->item_image,
-			'qty'          => $qty,
-			'unit_price'   => $price,
-			'total_price'  => $subtotal,
-			'service_note' => ''
-		]);
+		foreach($orderItems as $line){
+			$product = $line['product'];
+			$inserted = $this->storefront_model->addOrderItem([
+				'order_id'     => $orderId,
+				'item_type'    => 'product',
+				'item_id'      => (int)$product->id,
+				'item_name'    => $product->item_name,
+				'item_image'   => $product->item_image,
+				'qty'          => $line['qty'],
+				'unit_price'   => $line['price'],
+				'total_price'  => $line['total'],
+				'service_note' => ''
+			]);
+			if(!$inserted){
+				$this->db->trans_rollback();
+				$this->session->set_flashdata('error', 'Could not add every product to the order. Please try again.');
+				redirect($formUrl);
+				return;
+			}
+		}
+		if($this->db->trans_status() === false){
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error', 'Could not save the complete order. Please try again.');
+			redirect($formUrl);
+			return;
+		}
+		$this->db->trans_commit();
 
-		// Reserve stock immediately; cancelling the order releases it.
-		$this->storefront_model->adjustStock($orderId);
-		// And hold the batches the order will be served from, so the counter
-		// cannot sell the same units before this order is rung up.
-		if(!$this->storefront_model->hold_order_batches($orderId)){
-			$this->storefront_model->restoreStock($orderId);
+		// Hold stock while the order waits for a real-world payment. Recording
+		// money later commits this reservation through the regular paid flow.
+		$reservationItems = [];
+		foreach($orderItems as $line){
+			$reservationItems[] = ['item_type' => 'product', 'item_id' => (int)$line['product']->id, 'qty' => (int)$line['qty']];
+		}
+		if(!$this->storefront_model->reserveOrderItems($orderId, $reservationItems, !empty($settings->allow_backorder))){
+			$this->storefront_model->claimFailedOrder($orderId);
 			$this->session->set_flashdata('error', $this->storefront_model->last_reservation_error
-				?: ('Not enough stock on the shelf for ' . $product->item_name . '. The order was not placed.'));
+				?: 'Not enough stock on the shelf for one or more products. The order was not placed.');
 			redirect($formUrl);
 			return;
 		}

@@ -784,4 +784,6 @@ return [
 	'4.0.9.336v' => '4.0.9.336_martpoint_pay_statement_filters.sql',
 	// Limit MartPoint Pay statements to an explicitly selected final payment outcome.
 	'4.0.9.337v' => '4.0.9.337_martpoint_pay_statement_final_outcomes.sql',
+	// Refine storefront shipping selection, payment reconciliation, and checkout/order flows.
+	'4.0.9.338v' => '4.0.9.338_storefront_checkout_shipping_reconciliation.sql',
 ];

@@ -1336,9 +1336,10 @@ class Storefront_model extends CI_Model {
 		unset($data['order_status']);
 		$data['updated_at'] = date('Y-m-d H:i:s');
 		$this->db->where('id', $orderId)
-			->where_in('payment_status', ['unpaid', 'partially_paid']);
+			->where_in('payment_status', ['unpaid', 'partially_paid'])
+			->where('order_status !=', 'cancelled');
 		if($this->db->field_exists('stock_state', 'db_online_orders')){
-			$this->db->where_in('stock_state', ['none', 'reserved']);
+			$this->db->where_in('stock_state', ['none', 'reserved', 'committed', 'released']);
 		}
 		$this->db
 			->update('db_online_orders', $data);
