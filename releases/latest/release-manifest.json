@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.340",
-    "previous_version": "4.0.9.339",
+    "version": "4.0.9.341",
+    "previous_version": "4.0.9.340",
     "release_date": "2026-12-05",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -7231,8 +7231,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "65214f0da1b2e12b5895c5d5d00e2b06543d35f5f3886846d2da9866108eb2e5",
-            "size": 53616
+            "hash": "ed24ba77df084a9808abe5d0cb59d1067147c5dd910e6e73a099151746603325",
+            "size": 53757
         },
         {
             "path": "application/config/routes.php",
@@ -8006,8 +8006,8 @@
         },
         {
             "path": "application/models/Paystack_model.php",
-            "hash": "64f8b06e106bf4036b085c71a3658bb7969a543f2918973912c4522f50a09725",
-            "size": 48881
+            "hash": "bcbf7420994216ea282c39321f43c8b01e69d67bd2dee826d068b458647d0f5b",
+            "size": 54695
         },
         {
             "path": "application/models/Subscription_license_model.php",
@@ -13766,7 +13766,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "4d66417f34cb4159d57d8aab14da4d319a10fa97d3e4b9d9e33986e6bea453df",
+            "hash": "e858521baecbf10d37895e9f531f019d56f2eef2436f2e204b330c19de0c8f2e",
             "size": 138085
         },
         {
@@ -20937,7 +20937,8 @@
         "4.0.9.337_martpoint_pay_statement_final_outcomes.sql",
         "4.0.9.338_storefront_checkout_shipping_reconciliation.sql",
         "4.0.9.339_mobile_martpoint_pay_settlements.sql",
-        "4.0.9.340_desktop_martpoint_pay_settlements.sql"
+        "4.0.9.340_desktop_martpoint_pay_settlements.sql",
+        "4.0.9.341_paystack_settlements_method.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20946,6 +20947,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "9a63c03d09c3b0a1cf6df80d23c3acd52d6f546adf51d058fd756fe7c2878156d66cc38bed9518f527286afb507b512659bc57e7329ca09d7ed59f3dbb588b09",
-    "changelog": "Release 4.0.9.340"
+    "signature": "d2957becaf8ebcf43b3298f2166033814eab3a192692285d66240bb2d6beff8341de33c72287a2169817131d8bd8b3aa1dd83c51d80cc7769064189de82cb60f",
+    "changelog": "Release 4.0.9.341"
 }

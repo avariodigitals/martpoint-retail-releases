@@ -790,4 +790,6 @@ return [
 	'4.0.9.339v' => '4.0.9.339_mobile_martpoint_pay_settlements.sql',
 	// Add the desktop MartPoint Pay settlements screen and show it in desktop Finance navigation.
 	'4.0.9.340v' => '4.0.9.340_desktop_martpoint_pay_settlements.sql',
+	// Restore provider-backed MartPoint Pay settlements in fleet model packages.
+	'4.0.9.341v' => '4.0.9.341_paystack_settlements_method.sql',
 ];

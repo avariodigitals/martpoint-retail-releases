@@ -525,6 +525,91 @@ class Paystack_model extends CI_Model {
 	}
 
 
+	/** Provider-backed successful payments with only the fleet subaccount's actual net share. */
+	public function martpoint_pay_settlements($store_id, $page = 1, array $filters = array())
+	{
+		$store_id = (int)$store_id;
+		$page = max(1, (int)$page);
+		$dateFilters = array();
+		foreach(array('from'=>'from', 'to'=>'to') as $inputKey=>$queryKey){
+			$value = trim((string)($filters[$inputKey] ?? ''));
+			if($value === '') continue;
+			$date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('Africa/Lagos'));
+			$errors = DateTimeImmutable::getLastErrors();
+			if(!$date || ($errors && ($errors['warning_count'] || $errors['error_count'])) || $date->format('Y-m-d') !== $value)
+				return array('status'=>false, 'message'=>'Enter valid settlement dates.');
+			if($queryKey === 'to') $date = $date->setTime(23, 59, 59);
+			$dateFilters[$queryKey] = $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\\TH:i:s\\Z');
+		}
+		if(isset($dateFilters['from'], $dateFilters['to']) && $dateFilters['from'] > $dateFilters['to'])
+			return array('status'=>false, 'message'=>'The start date must be on or before the end date.');
+		$account = $this->get_payout_account($store_id);
+		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1)
+			return array('status'=>false, 'message'=>'MartPoint Pay is not active for this store.');
+
+		if(function_exists('mp_is_central') && !mp_is_central()){
+			$this->load->library('messaging_client');
+			$route = $this->messaging_client->registerPaystackPayoutRoute($store_id, (string)$account->provider_subaccount_code, true);
+			if(empty($route['success'])) return array('status'=>false, 'message'=>$route['message'] ?? 'MartPoint Pay is unavailable.');
+			$result = $this->messaging_client->paystackSettlements($store_id, $page, array_merge($filters, $dateFilters));
+			if(empty($result['success'])) return array('status'=>false, 'message'=>$result['message'] ?? 'Settlement information is unavailable.');
+			return array('status'=>true, 'rows'=>(array)($result['rows'] ?? array()), 'page'=>$page,
+				'page_count'=>max(1, (int)($result['meta']['pageCount'] ?? 1)), 'total'=>(int)($result['meta']['total'] ?? 0));
+		}
+
+		$transactionQuery = array_merge(array('subaccount_code'=>(string)$account->provider_subaccount_code,
+			'status'=>'success', 'perPage'=>50, 'page'=>$page), $dateFilters);
+		$txResult = $this->api_request('GET', '/transaction?'.http_build_query($transactionQuery, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+		if(empty($txResult['status'])) return array('status'=>false, 'message'=>$txResult['message'] ?? 'Paystack transactions could not be loaded.');
+		$transactions = (array)($txResult['data'] ?? array());
+
+		// The payout route belongs to this subaccount. Its settlement list supplies
+		// Paystack's actual payout date/status; provider transaction splits supply
+		// the exact value credited to the subaccount, without exposing fee details.
+		$subaccount = $this->api_request('GET', '/subaccount/'.rawurlencode((string)$account->provider_subaccount_code), null, $store_id);
+		$subaccountId = (int)($subaccount['data']['id'] ?? 0);
+		if(empty($subaccount['status']) || $subaccountId < 1)
+			return array('status'=>false, 'message'=>'Paystack could not confirm this store payout account.');
+		$settlementIds = array();
+		foreach($transactions as $transaction){ $sid=(int)($transaction['settlement'] ?? 0); if($sid > 0) $settlementIds[$sid]=true; }
+		$settlements = array();
+		if($settlementIds){
+			for($settlementPage=1; $settlementPage<=20; $settlementPage++){
+				$settlementQuery = array('subaccount'=>$subaccountId, 'perPage'=>100, 'page'=>$settlementPage);
+				$settlementResult = $this->api_request('GET', '/settlement?'.http_build_query($settlementQuery, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+				if(empty($settlementResult['status'])) return array('status'=>false, 'message'=>'Paystack settlement records could not be loaded.');
+				$items = (array)($settlementResult['data'] ?? array());
+				foreach($items as $item) if(isset($item['id'])) $settlements[(int)$item['id']]=$item;
+				$meta = (array)($settlementResult['raw']['meta'] ?? array());
+				if($settlementPage >= max(1, (int)($meta['pageCount'] ?? 1))) break;
+				if(count(array_intersect(array_keys($settlementIds), array_keys($settlements))) === count($settlementIds)) break;
+			}
+		}
+		$rows = array();
+		foreach($transactions as $transaction){
+			if(!is_array($transaction) || strtolower((string)($transaction['status'] ?? '')) !== 'success') continue;
+			$reference = trim((string)($transaction['reference'] ?? ''));
+			if($reference === '') continue;
+			$share = $transaction['fees_split']['subaccount'] ?? null;
+			if(!is_numeric($share)){
+				$verified = $this->api_request('GET', '/transaction/verify/'.rawurlencode($reference), null, $store_id);
+				$share = $verified['data']['fees_split']['subaccount'] ?? null;
+				if(empty($verified['status']) || strtolower((string)($verified['data']['status'] ?? '')) !== 'success') $share = null;
+			}
+			$sid = (int)($transaction['settlement'] ?? 0);
+			$settlement = $settlements[$sid] ?? null;
+			$rows[] = array('reference'=>$reference,
+				'amount'=>is_numeric($share) ? ((float)$share / 100) : null,
+				'currency'=>strtoupper((string)($transaction['currency'] ?? '')),
+				'date'=>(string)(($transaction['paid_at'] ?? '') ?: ($transaction['created_at'] ?? '')),
+				'payout_date'=>(string)($settlement['settlement_date'] ?? ''),
+				'payout_status'=>$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending');
+		}
+		$meta = (array)($txResult['raw']['meta'] ?? array());
+		return array('status'=>true, 'rows'=>$rows, 'page'=>$page,
+			'page_count'=>max(1, (int)($meta['pageCount'] ?? 1)), 'total'=>(int)($meta['total'] ?? count($rows)));
+	}
+
 	/** Refresh the locally displayed verification state from Paystack's current record. */
 	public function refresh_payout_account_status($store_id = null)
 	{
