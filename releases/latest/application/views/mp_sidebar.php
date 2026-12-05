@@ -268,6 +268,7 @@ $mp_icons = [
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#18A66A;"><?= $mp_icons['finance']; ?></span> Finance <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
         <?php if($CI->permissions('sales_view')): ?><a href="<?= base_url('sales'); ?>" class="mp-nav-item sales-list-active-li"><span class="mp-nav-icon"><?= $mp_icons['sales']; ?></span> Invoices &amp; Collections</a><?php endif; ?>
+        <?php if($CI->permissions('accounts_view')): ?><a href="<?= base_url('accounts/settlements'); ?>" class="mp-nav-item accounts-settlements-active-li"><span class="mp-nav-icon"><i class="fa fa-bank"></i></span> Settlements</a><?php endif; ?>
         <?php if($CI->permissions('profit_report')): ?><a href="<?= base_url('reports/profit_loss'); ?>" class="mp-nav-item report-profit-loss-active-li"><span class="mp-nav-icon"><i class="fa fa-pie-chart"></i></span> Project Costing</a><?php endif; ?>
         <?php if($CI->permissions('sales_report')): ?><a href="<?= base_url('reports/sales_and_payments'); ?>" class="mp-nav-item report-sales-and-payments-active-li"><span class="mp-nav-icon"><?= $mp_icons['reports']; ?></span> Financial Reports</a><?php endif; ?>
       </div>
@@ -675,7 +676,7 @@ $mp_icons = [
           // this reads as (!$is_creator && accounts_add) || expense_view || ...
           // — every permission after the first escapes the guard, and the group
           // shows for anyone holding it. ?>
-    <?php if((!$is_creator) && ((($CI->permissions('accounts_add') || $CI->permissions('accounts_view') || $CI->permissions('journal_add') || $CI->permissions('journal_view') || $CI->permissions('money_transfer_view') || $CI->permissions('money_deposit_view') || $CI->permissions('cash_transactions')) && accounts_module()) || $CI->permissions('expense_view') || $CI->permissions('expense_category_view') || $CI->permissions('tills_view'))): ?>
+    <?php if((!$is_creator) && (((($CI->permissions('accounts_add') || $CI->permissions('accounts_view') || $CI->permissions('journal_add') || $CI->permissions('journal_view') || $CI->permissions('money_transfer_view') || $CI->permissions('money_deposit_view') || $CI->permissions('cash_transactions')) && accounts_module()) || $CI->permissions('accounts_view')) || $CI->permissions('expense_view') || $CI->permissions('expense_category_view') || $CI->permissions('tills_view'))): ?>
     <div class="mp-nav-section"><div class="mp-nav-group" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#E11D48;"><?= $mp_icons['finance']; ?></span> Finance <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
@@ -686,6 +687,7 @@ $mp_icons = [
           <?php if($CI->permissions('money_deposit_view')): ?><a href="<?= base_url('money_deposit'); ?>" class="mp-nav-item money_deposit_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Deposits</a><?php endif; ?>
           <?php if($CI->permissions('cash_transactions')): ?><a href="<?= base_url('accounts/cash_transactions'); ?>" class="mp-nav-item cash_transactions-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Cash Transactions</a><?php endif; ?>
         <?php endif; ?>
+        <?php if($CI->permissions('accounts_view')): ?><a href="<?= base_url('accounts/settlements'); ?>" class="mp-nav-item accounts-settlements-active-li"><span class="mp-nav-icon"><i class="fa fa-bank"></i></span> Settlements</a><?php endif; ?>
         <?php if($CI->permissions('tills_view')): ?><a href="<?= base_url('tills'); ?>" class="mp-nav-item tills-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Tills</a><?php endif; ?>
         <?php if($CI->permissions('expense_view')): ?><a href="<?= base_url('expense'); ?>" class="mp-nav-item expense-list-active-li"><span class="mp-nav-icon"><i class="fa fa-credit-card"></i></span> Expense List</a><?php endif; ?>
         <?php if($CI->permissions('expense_category_view')): ?><a href="<?= base_url('expense/category'); ?>" class="mp-nav-item expense-category-list-active-li"><span class="mp-nav-icon"><i class="fa fa-tags"></i></span> Expense Categories</a><?php endif; ?>

@@ -40,6 +40,26 @@ class Accounts extends MY_Controller {
 		$this->load->view('mp_layout',$data);
 	}
 
+	/** Paystack payouts for this store's online invoice and storefront payments. */
+	public function settlements()
+	{
+		if(is_mobile()){ redirect('mobile/finance/settlements'); }
+		$this->permission_check('accounts_view');
+		$data = $this->data;
+		$data['page_title'] = 'Settlements';
+		$page = max(1, (int)$this->input->get('page', TRUE));
+		$filters = array('from'=>trim((string)$this->input->get('from', TRUE)), 'to'=>trim((string)$this->input->get('to', TRUE)));
+		$this->load->model('paystack_model', 'paystack');
+		$result = $this->paystack->martpoint_pay_settlements((int)get_current_store_id(), $page, $filters);
+		$data['settlement_rows'] = $result['rows'] ?? array();
+		$data['settlement_page'] = (int)($result['page'] ?? $page);
+		$data['settlement_page_count'] = (int)($result['page_count'] ?? 1);
+		$data['settlement_filters'] = $filters;
+		$data['settlement_error'] = empty($result['status']) ? ($result['message'] ?? 'Settlement information is unavailable.') : '';
+		$data['content'] = $this->load->view('finance/desktop/settlements', $data, TRUE);
+		$this->load->view('mp_layout', $data);
+	}
+
 	public function cash_ledger()
 	{
 		$this->permission_check('accounts_view');

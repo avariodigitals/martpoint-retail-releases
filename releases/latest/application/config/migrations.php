@@ -788,4 +788,6 @@ return [
 	'4.0.9.338v' => '4.0.9.338_storefront_checkout_shipping_reconciliation.sql',
 	// Add the mobile MartPoint Pay settlements screen and its Finance menu entry.
 	'4.0.9.339v' => '4.0.9.339_mobile_martpoint_pay_settlements.sql',
+	// Add the desktop MartPoint Pay settlements screen and show it in desktop Finance navigation.
+	'4.0.9.340v' => '4.0.9.340_desktop_martpoint_pay_settlements.sql',
 ];
