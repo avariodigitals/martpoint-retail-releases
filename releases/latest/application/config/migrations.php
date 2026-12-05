@@ -792,4 +792,6 @@ return [
 	'4.0.9.340v' => '4.0.9.340_desktop_martpoint_pay_settlements.sql',
 	// Restore provider-backed MartPoint Pay settlements in fleet model packages.
 	'4.0.9.341v' => '4.0.9.341_paystack_settlements_method.sql',
+	// Complete the signed fleet-to-Central MartPoint Pay settlement relay.
+	'4.0.9.342v' => '4.0.9.342_paystack_settlement_relay.sql',
 ];

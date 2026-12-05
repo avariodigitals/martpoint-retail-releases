@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.341",
-    "previous_version": "4.0.9.340",
+    "version": "4.0.9.342",
+    "previous_version": "4.0.9.341",
     "release_date": "2026-12-05",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -7231,8 +7231,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "ed24ba77df084a9808abe5d0cb59d1067147c5dd910e6e73a099151746603325",
-            "size": 53757
+            "hash": "94ef85a82a02770f9103bdabe4244ffc9ca9a546810cbb098d31bc38462e92a6",
+            "size": 53890
         },
         {
             "path": "application/config/routes.php",
@@ -9066,8 +9066,8 @@
         },
         {
             "path": "application/controllers/Paystack_route_api.php",
-            "hash": "587135bc14f56245b2d82a03b4eb7aff617a64bf90b8cd456c725b063960ad9d",
-            "size": 15942
+            "hash": "6cdeac6694d950d6521ca0ea8dd0c4e7eacffed914f993c36c551d91dfd87d5d",
+            "size": 21886
         },
         {
             "path": "application/controllers/Tax.php",
@@ -11061,8 +11061,8 @@
         },
         {
             "path": "application/libraries/Messaging_client.php",
-            "hash": "5aa022c84c3ade1c7f0823a3a6ec7a9565819c06b42cb82cd3eed465b27582f4",
-            "size": 14547
+            "hash": "09234e786a9e6c41fed2dc34b619b9d3bb28fa9193c5a0ffecf731d8bf1ece3d",
+            "size": 15942
         },
         {
             "path": "application/libraries/Communication_designs.php",
@@ -13766,7 +13766,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "e858521baecbf10d37895e9f531f019d56f2eef2436f2e204b330c19de0c8f2e",
+            "hash": "6cf9771554591f753fcb22eccf99296e25afe34fd25cda6abfb6f8310c83f18b",
             "size": 138085
         },
         {
@@ -20938,7 +20938,8 @@
         "4.0.9.338_storefront_checkout_shipping_reconciliation.sql",
         "4.0.9.339_mobile_martpoint_pay_settlements.sql",
         "4.0.9.340_desktop_martpoint_pay_settlements.sql",
-        "4.0.9.341_paystack_settlements_method.sql"
+        "4.0.9.341_paystack_settlements_method.sql",
+        "4.0.9.342_paystack_settlement_relay.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20947,6 +20948,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "d2957becaf8ebcf43b3298f2166033814eab3a192692285d66240bb2d6beff8341de33c72287a2169817131d8bd8b3aa1dd83c51d80cc7769064189de82cb60f",
-    "changelog": "Release 4.0.9.341"
+    "signature": "e9d2a0da8c527e62e5aa672240f31c0aab509fb9f43e7c9b2cc60529aeabfbd694c4e646371a3acf033cd7ab8764db58f4bd0c558f662ba82f51c93abc6f1607",
+    "changelog": "Release 4.0.9.342"
 }

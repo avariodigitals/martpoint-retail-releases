@@ -173,6 +173,77 @@ class Paystack_route_api extends MY_Controller {
         }
     }
 
+    /** Return successful payments and provider-reported payout facts for one registered fleet store. */
+    public function settlements() {
+        try {
+            $payload = $this->verifiedFleetRequest('settlements', 2000);
+            $storeId = (int)($payload['store_id'] ?? 0);
+            $page = (int)($payload['page'] ?? 1);
+            $queryFilters = array('status'=>'success');
+            foreach(array('from', 'to') as $key){
+                $value = trim((string)($payload[$key] ?? ''));
+                if($value !== ''){
+                    $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $value, new DateTimeZone('UTC'));
+                    if(!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $value) throw new RuntimeException('Invalid settlement date filter.');
+                    $queryFilters[$key] = $value;
+                }
+            }
+            if(isset($queryFilters['from'], $queryFilters['to']) && $queryFilters['from'] > $queryFilters['to']) throw new RuntimeException('Invalid settlement date range.');
+            if($storeId < 1 || $page < 1 || $page > 100000 || !$this->db->table_exists('db_fleet_paystack_routes')) throw new RuntimeException('Invalid settlement request.');
+            $installUrl = (string)$this->input->post('install_url');
+            $fleet = $this->db->select('id')->where('install_url', $installUrl)->get('db_fleet_installs')->row();
+            if(!$fleet) throw new RuntimeException('Fleet authentication failed.');
+            $route = $this->db->where('fleet_install_id', (int)$fleet->id)->where('store_id', $storeId)->where('enabled', 1)->get('db_fleet_paystack_routes')->row();
+            if(!$route || !preg_match('/^ACCT_[A-Za-z0-9]+$/D', (string)$route->subaccount_code)) throw new RuntimeException('MartPoint Pay is not active for this store.');
+
+            $this->load->model('paystack_model', 'paystack');
+            $txQuery = array_merge(array('subaccount_code'=>$route->subaccount_code, 'perPage'=>50, 'page'=>$page), $queryFilters);
+            $tx = $this->paystack->central_api_request('GET', '/transaction?'.http_build_query($txQuery, '', '&', PHP_QUERY_RFC3986), null, $storeId);
+            if(empty($tx['status'])) throw new RuntimeException('Paystack transactions could not be loaded.');
+            $transactions = (array)($tx['data'] ?? array());
+            $subaccount = $this->paystack->central_api_request('GET', '/subaccount/'.rawurlencode($route->subaccount_code), null, $storeId);
+            $subaccountId = (int)($subaccount['data']['id'] ?? 0);
+            if(empty($subaccount['status']) || $subaccountId < 1) throw new RuntimeException('Paystack could not confirm the store payout account.');
+            $settlementIds = array();
+            foreach($transactions as $item){ $sid=(int)($item['settlement'] ?? 0); if($sid > 0) $settlementIds[$sid]=true; }
+            $settlements = array();
+            if($settlementIds){
+                for($settlementPage=1; $settlementPage<=20; $settlementPage++){
+                    $settle = $this->paystack->central_api_request('GET', '/settlement?'.http_build_query(array('subaccount'=>$subaccountId, 'perPage'=>100, 'page'=>$settlementPage), '', '&', PHP_QUERY_RFC3986), null, $storeId);
+                    if(empty($settle['status'])) throw new RuntimeException('Paystack settlement records could not be loaded.');
+                    foreach((array)($settle['data'] ?? array()) as $item) if(isset($item['id'])) $settlements[(int)$item['id']]=$item;
+                    $meta = (array)($settle['raw']['meta'] ?? array());
+                    if($settlementPage >= max(1, (int)($meta['pageCount'] ?? 1)) || count(array_intersect(array_keys($settlementIds), array_keys($settlements))) === count($settlementIds)) break;
+                }
+            }
+            $rows = array();
+            foreach($transactions as $item){
+                if(!is_array($item) || strtolower((string)($item['status'] ?? '')) !== 'success') continue;
+                $reference = trim((string)($item['reference'] ?? ''));
+                if($reference === '') continue;
+                $share = $item['fees_split']['subaccount'] ?? null;
+                if(!is_numeric($share)){
+                    $verified = $this->paystack->central_api_request('GET', '/transaction/verify/'.rawurlencode($reference), null, $storeId);
+                    $share = $verified['data']['fees_split']['subaccount'] ?? null;
+                    if(empty($verified['status']) || strtolower((string)($verified['data']['status'] ?? '')) !== 'success') $share = null;
+                }
+                $sid = (int)($item['settlement'] ?? 0);
+                $settlement = $settlements[$sid] ?? null;
+                $rows[] = array('reference'=>$reference, 'amount'=>is_numeric($share) ? ((float)$share / 100) : null,
+                    'currency'=>(string)($item['currency'] ?? ''), 'date'=>(string)(($item['paid_at'] ?? '') ?: ($item['created_at'] ?? '')),
+                    'payout_date'=>(string)($settlement['settlement_date'] ?? ''),
+                    'payout_status'=>$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending');
+            }
+            $meta = (array)($tx['raw']['meta'] ?? array());
+            return $this->respond(array('success'=>true, 'rows'=>$rows, 'meta'=>array(
+                'page'=>(int)($meta['page'] ?? $page), 'pageCount'=>(int)($meta['pageCount'] ?? 1), 'total'=>(int)($meta['total'] ?? count($rows)))));
+        } catch (Throwable $e) {
+            log_message('error', 'Paystack fleet settlements relay failed: '.mb_substr(strip_tags($e->getMessage()), 0, 300));
+            return $this->output->set_status_header(503)->set_content_type('application/json')->set_header('Cache-Control', 'no-store')
+                ->set_output(json_encode(array('success'=>false, 'message'=>'Paystack settlement information is unavailable.')));
+        }
+    }
+
     private function rememberFleetPaystackRoute($fleetId, $storeId, $subaccountCode, $enabled) {
         if (!$this->db->table_exists('db_fleet_paystack_routes')) return;
         $this->db->query('INSERT INTO db_fleet_paystack_routes (fleet_install_id,store_id,subaccount_code,enabled,created_at,updated_at)
