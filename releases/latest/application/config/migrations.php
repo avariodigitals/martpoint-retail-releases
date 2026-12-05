@@ -786,4 +786,6 @@ return [
 	'4.0.9.337v' => '4.0.9.337_martpoint_pay_statement_final_outcomes.sql',
 	// Refine storefront shipping selection, payment reconciliation, and checkout/order flows.
 	'4.0.9.338v' => '4.0.9.338_storefront_checkout_shipping_reconciliation.sql',
+	// Add the mobile MartPoint Pay settlements screen and its Finance menu entry.
+	'4.0.9.339v' => '4.0.9.339_mobile_martpoint_pay_settlements.sql',
 ];

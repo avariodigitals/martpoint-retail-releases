@@ -5337,6 +5337,7 @@ class Mobile extends MY_Controller {
 				['title' => 'Money Transfers', 'desc' => 'Transfer between accounts', 'icon' => 'fa-exchange', 'url' => 'mobile/finance/money_transfers', 'perm' => 'money_transfer_view', 'color' => 'purple'],
 				['title' => 'Deposits', 'desc' => 'Record cash deposits', 'icon' => 'fa-download', 'url' => 'mobile/finance/money_deposits', 'perm' => 'money_deposit_view', 'color' => 'orange'],
 				['title' => 'Cash Transactions', 'desc' => 'Sales, purchase & expense payments', 'icon' => 'fa-money', 'url' => 'mobile/finance/cash_transactions', 'perm' => 'accounts_view', 'color' => 'teal'],
+				['title' => 'Settlements', 'desc' => 'MartPoint Pay settlements for invoices and online sales', 'icon' => 'fa-bank', 'url' => 'mobile/finance/settlements', 'perm' => 'accounts_view', 'color' => 'green'],
 				['title' => 'Tills / Cash-in-Hand', 'desc' => 'Tills and cash balances', 'icon' => 'fa-inbox', 'url' => 'mobile/finance/tills', 'perm' => 'tills_view', 'color' => 'yellow'],
 				['title' => 'Expense List', 'desc' => 'Track business expenses', 'icon' => 'fa-credit-card', 'url' => 'mobile/finance/expenses', 'perm' => 'expense_view', 'color' => 'red'],
 				['title' => 'Expense Categories', 'desc' => 'Organise expense heads', 'icon' => 'fa-tags', 'url' => 'mobile/finance/expense_categories', 'perm' => 'expense_category_view', 'color' => 'purple'],
@@ -7080,6 +7081,10 @@ class Mobile extends MY_Controller {
 
 	public function online_store($page = null, $id = null)
 	{
+		if($page === 'settlements'){
+			redirect('mobile/finance/settlements');
+			return;
+		}
 		$is_store_admin = is_admin() || is_store_admin() || $this->session->userdata('role_id') == 1;
 		$can_view_store = $this->permissions('online_store_view') || $this->permissions('online_store_edit') || $is_store_admin;
 		$can_view_orders = $this->permissions('online_store_orders') && in_array($page, ['orders', 'order', 'payment_statement'], true);
@@ -7693,7 +7698,7 @@ class Mobile extends MY_Controller {
 
 	public function finance($type = 'accounts', $action = 'list', $id = 0)
 	{
-		$valid = ['accounts','money_transfers','money_deposits','cash_transactions','tills','expenses'];
+		$valid = ['accounts','money_transfers','money_deposits','cash_transactions','tills','expenses','settlements'];
 		if(!in_array($type, $valid)){
 			show_404(); exit;
 		}
@@ -7786,6 +7791,21 @@ class Mobile extends MY_Controller {
 				$data['records'] = $this->cash->get_datatables();
 				break;
 
+			case 'settlements':
+				$this->permission_check('accounts_view');
+				$data['page_title'] = 'Settlements';
+				$pageNumber = max(1, (int)$this->input->get('page', TRUE));
+				$filters = array('from'=>trim((string)$this->input->get('from', TRUE)), 'to'=>trim((string)$this->input->get('to', TRUE)));
+				$this->load->model('paystack_model', 'paystack');
+				$settlementData = $this->paystack->martpoint_pay_settlements((int)$store_id, $pageNumber, $filters);
+				$data['settlement_rows'] = $settlementData['rows'] ?? [];
+				$data['settlement_total'] = (int)($settlementData['total'] ?? 0);
+				$data['settlement_page'] = (int)($settlementData['page'] ?? $pageNumber);
+				$data['settlement_page_count'] = (int)($settlementData['page_count'] ?? 1);
+				$data['settlement_filters'] = $filters;
+				$data['settlement_error'] = empty($settlementData['status']) ? ($settlementData['message'] ?? 'Settlement information is unavailable.') : '';
+				break;
+
 			case 'tills':
 				$data['page_title'] = ($action == 'form') ? (($id > 0) ? 'Edit Till' : 'New Till') : 'Tills / Cash-in-Hand';
 				if($action == 'list'){
@@ -7844,7 +7864,7 @@ class Mobile extends MY_Controller {
 				break;
 		}
 
-		$view = ($action == 'list') ? 'mobile/finance_list' : 'mobile/finance_form';
+		$view = $type === 'settlements' ? 'mobile/finance_settlements' : (($action == 'list') ? 'mobile/finance_list' : 'mobile/finance_form');
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
 		header('Pragma: no-cache');
 		header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');

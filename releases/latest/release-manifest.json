@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.338",
-    "previous_version": "4.0.9.337",
-    "release_date": "2026-12-04",
+    "version": "4.0.9.339",
+    "previous_version": "4.0.9.338",
+    "release_date": "2026-12-05",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -3188,6 +3188,11 @@
             "path": "application/views/mobile/sales_payments.php",
             "hash": "25e5eaaf4e5845d6645e2a6f8f05a1de6943083c3cbb2fde4cec918914606256",
             "size": 4401
+        },
+        {
+            "path": "application/views/mobile/finance_settlements.php",
+            "hash": "a526eadf6fda1d17bd99f093021373f96f4bfa13286077d6f223ee77341d5a78",
+            "size": 6711
         },
         {
             "path": "application/views/mobile/laundry.php",
@@ -7221,8 +7226,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "a671fbe8fd2f82ddeaaccc706a7313a5013c9f7aa9eb33c630ef86f8ac9433d0",
-            "size": 53305
+            "hash": "457c11e761dc9a2934f29845d502a6ab54cfc77a9d9c79a258c7f0dd71e4c0cf",
+            "size": 53452
         },
         {
             "path": "application/config/routes.php",
@@ -9106,8 +9111,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "8938c842838fe90d4dd52a5fd659494cb46670c1dcc6bc2be5710a850590fc65",
-            "size": 454073
+            "hash": "54dfc26d30d97bc05c76b7f161a2ce67065380dd520d3ebb056b2339fc07096e",
+            "size": 455396
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13756,7 +13761,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "eb44d67a639c715c6f8d01fce17174c238afa00d851fbc6e70fe8dd8d689d0b3",
+            "hash": "1e83660420e4303105e71575fd202123937fd0bd0a53182b4e742a93803fe55b",
             "size": 138085
         },
         {
@@ -20925,7 +20930,8 @@
         "4.0.9.335_online_order_account_posting.sql",
         "4.0.9.336_martpoint_pay_statement_filters.sql",
         "4.0.9.337_martpoint_pay_statement_final_outcomes.sql",
-        "4.0.9.338_storefront_checkout_shipping_reconciliation.sql"
+        "4.0.9.338_storefront_checkout_shipping_reconciliation.sql",
+        "4.0.9.339_mobile_martpoint_pay_settlements.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -20934,6 +20940,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "26d02152d617ab407d04819bbdf9a00a4d16af03c4a12a3aede088b9fb7c3c5799c3d22bbcb48a8602430f1daa3e0650c9c4c663ba83e05c9b332d8601d3f60c",
-    "changelog": "Release 4.0.9.338"
+    "signature": "ad2f5cca27a977e3c7d00b295e6bdcdb3af49f17f5f6f565b253a75a38c258aa402524bd17da0681f18324cdb4f6a53b7f0278718c1da3a61a749bd051b55e06",
+    "changelog": "Release 4.0.9.339"
 }
