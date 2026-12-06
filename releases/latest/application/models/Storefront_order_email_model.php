@@ -61,10 +61,23 @@ class Storefront_order_email_model extends CI_Model {
 				$this->db->where('id',(int)$log->id)->update('db_email_logs',array('status'=>'failed','error_message'=>'Skipped: no customer email address was provided for this order.'));
 				return array('success'=>true,'message'=>'No customer email was provided; no email was sent.');
 			}
+			$notificationState='new';
+			$notificationReference='';
+			if($log->email_type==='online_order_owner'){
+				if(strpos((string)$log->subject,'Successful order')===0) $notificationState='paid';
+				elseif(strpos((string)$log->subject,'Failed payment attempt')===0){
+					$notificationState='failed_attempt';
+					if($this->db->table_exists('db_online_order_paystack_attempts')){
+						$attempt=$this->db->where('store_id',(int)$storeId)->where('online_order_id',(int)$order->id)
+							->where('status','failed')->order_by('id','DESC')->get('db_online_order_paystack_attempts')->row();
+						$notificationReference=(string)($attempt->reference??'');
+					}
+				}
+			}
 			$this->load->model('email_settings_model');
 			if (!$this->email_settings_model->isReady((int)$storeId)) throw new RuntimeException('The email provider is not configured for this store.');
 			$items=$this->storefront_model->getOrderItems((int)$order->id);
-			$result=$this->sendOrderNotification($order,$items,$log->email_type);
+			$result=$this->sendOrderNotification($order,$items,$log->email_type,$notificationState,$notificationReference);
 			if (empty($result['success']) || stripos((string)($result['message']??''),'skipped')!==false) throw new RuntimeException($result['message']??'Order email could not be sent.');
 			$this->db->where('id',(int)$log->id)->update('db_email_logs',array('status'=>'sent','error_message'=>'Resent from the saved order after the original send failed.'));
 		return array('success'=>true,'message'=>'Order email resent to the current saved recipient.');
@@ -74,7 +87,7 @@ class Storefront_order_email_model extends CI_Model {
 		}
 	}
 
-	private function sendOrderNotification($order, $items, $templateKey) {
+	private function sendOrderNotification($order, $items, $templateKey, $notificationState='new', $notificationReference='') {
 		$storeId=(int)$order->store_id;
 		$this->load->model('email_service');
 		$this->load->model('email_template_model');
@@ -113,6 +126,11 @@ class Storefront_order_email_model extends CI_Model {
 		$brand=$this->brandData($store,$settings);
 		$tplData=array_merge($brand,array(
 			'order_code'=>$order->order_code,'customer_name'=>htmlspecialchars((string)$order->customer_name),
+			'order_status'=>ucfirst(str_replace('_',' ',strtolower((string)($order->order_status??'pending')))),
+			'payment_status'=>ucfirst(str_replace('_',' ',strtolower((string)($order->payment_status??'unpaid')))),
+			'owner_notification_state'=>$notificationState,
+			'payment_attempt_status_html'=>$notificationState==='failed_attempt'?'<p class="kv"><b>Payment attempt:</b> Failed. The order remains unpaid and can be retried.</p>':'',
+			'payment_attempt_status_text'=>$notificationState==='failed_attempt'?'Payment attempt: Failed. The order remains unpaid and can be retried.':'',
 			'customer_phone'=>htmlspecialchars((string)$order->customer_phone),'customer_email'=>$this->isDeliverableCustomerEmail($order->customer_email??'')?$order->customer_email:'N/A',
 			'customer_address'=>$order->customer_address?:'N/A','payment_method'=>ucfirst(str_replace('_',' ',$order->payment_method)),
 			'shipping_method'=>$order->shipping_method?:'N/A','order_items'=>$this->itemsHtml($emailItems,$currency),
@@ -123,8 +141,13 @@ class Storefront_order_email_model extends CI_Model {
 			'dashboard_link'=>base_url('online_store/order_detail/'.(int)$order->id),'fulfilment_branch'=>'Store team',
 			'prescription_link'=>!empty($order->prescription_file)?base_url($order->prescription_file):'Not attached'
 		));
+		$messagingKey='order-mail:'.$storeId.':'.(int)$order->id.':'.($templateKey==='online_order_owner'?'owner':'customer');
+		if($templateKey==='online_order_owner'&&$notificationState!=='new'){
+			$messagingKey.=':'.$notificationState;
+			if($notificationReference!=='')$messagingKey.=':'.substr(hash('sha256',$notificationReference),0,16);
+		}
 		$options=array('related_module'=>'storefront','related_record_id'=>$order->id,'message_category'=>'order_notification',
-			'messaging_key'=>'order-mail:'.$storeId.':'.(int)$order->id.':'.($templateKey==='online_order_owner'?'owner':'customer'),
+			'messaging_key'=>$messagingKey,
 			'retry_failed'=>true);
 
 		if($templateKey==='online_order_customer'){

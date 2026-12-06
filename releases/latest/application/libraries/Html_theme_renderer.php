@@ -307,9 +307,11 @@ HTML;
         $currency = (array)($data['store_currency'] ?? []);
         $feeSymbol = trim(html_entity_decode((string)($currency['symbol'] ?? $currency['currency_symbol'] ?? $currency['code'] ?? ''), ENT_QUOTES, 'UTF-8'));
         $out['checkout']['currency_symbol'] = $feeSymbol;
-        foreach(['pay_on_delivery'=>'Pay on delivery','whatsapp'=>'Confirm on WhatsApp','paystack'=>'MartPoint Pay','paypal'=>'PayPal'] as $key=>$label){
+        foreach(['pay_on_delivery'=>'Pay on delivery','whatsapp'=>'Confirm on WhatsApp','paystack'=>'MartPoint Pay (Paystack)','monnify'=>'MartPoint Pay (Monnify)','nomba'=>'Pay with Nomba','paypal'=>'PayPal'] as $key=>$label){
             $enabled = $key === 'paypal' ? !empty($data['paypal_enabled']) : !empty($settings['allow_'.$key]);
             if($key === 'paystack') $enabled = $enabled && !empty($data['paystack_enabled']) && (($currency['code'] ?? '') === 'NGN');
+            if($key === 'monnify') $enabled = !empty($data['monnify_enabled']) && (($currency['code'] ?? '') === 'NGN');
+            if($key === 'nomba') $enabled = !empty($data['nomba_enabled']) && (($currency['code'] ?? '') === 'NGN');
             if($enabled && !empty($data['cart_enabled'])) $out['checkout']['payment_methods'][] = ['value'=>$key, 'label'=>$label];
         }
         foreach(['shipping_methods_json'=>'shipping_methods','city_shipping_json'=>'city_shipping'] as $key=>$target){

@@ -148,6 +148,7 @@ class Paystack_route_api extends MY_Controller {
             // Return the fields needed for reconciliation only. Fee, split and
             // settlement details stay out of the fleet statement response.
             $items = array();
+            $summary = array('count'=>0, 'amount'=>0.0, 'currency'=>'NGN');
             foreach ((array)($result['data'] ?? array()) as $row) {
                 if (!is_array($row)) continue;
                 $items[] = array(
@@ -160,7 +161,23 @@ class Paystack_route_api extends MY_Controller {
                 );
             }
             $meta = $result['raw']['meta'] ?? array();
-            return $this->respond(array('success'=>true, 'data'=>$items, 'meta'=>array(
+            $pageCount = max(1, (int)($meta['pageCount'] ?? 1));
+            for($summaryPage=1; $summaryPage<=$pageCount; $summaryPage++){
+                $summaryItems = $summaryPage === $page ? (array)($result['data'] ?? array()) : null;
+                if($summaryItems === null){
+                    $summaryQuery = array_merge(array('subaccount_code'=>$route->subaccount_code, 'perPage'=>50, 'page'=>$summaryPage), $queryFilters);
+                    $summaryResult = $this->paystack->central_api_request('GET', '/transaction?'.http_build_query($summaryQuery, '', '&', PHP_QUERY_RFC3986), null, $storeId);
+                    if(empty($summaryResult['status'])) throw new RuntimeException('Filtered statement totals could not be confirmed.');
+                    $summaryItems = (array)($summaryResult['data'] ?? array());
+                }
+                foreach($summaryItems as $summaryItem){
+                    if(!is_array($summaryItem)) continue;
+                    $summary['count']++;
+                    $summary['amount'] += ((float)($summaryItem['amount'] ?? 0)) / 100;
+                    if(!empty($summaryItem['currency'])) $summary['currency'] = strtoupper((string)$summaryItem['currency']);
+                }
+            }
+            return $this->respond(array('success'=>true, 'data'=>$items, 'summary'=>$summary, 'meta'=>array(
                 'page'=>(int)($meta['page'] ?? $page),
                 'pageCount'=>(int)($meta['pageCount'] ?? 1),
                 'total'=>(int)($meta['total'] ?? count($items)),
@@ -235,7 +252,10 @@ class Paystack_route_api extends MY_Controller {
                     'payout_status'=>$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending');
             }
             $meta = (array)($tx['raw']['meta'] ?? array());
-            return $this->respond(array('success'=>true, 'rows'=>$rows, 'meta'=>array(
+            $summary = $this->paystack->paystack_settlement_summary($storeId, (string)$route->subaccount_code,
+                max(1, (int)($meta['pageCount'] ?? 1)), $page, $transactions, $queryFilters);
+            if(empty($summary['status'])) throw new RuntimeException($summary['message'] ?? 'Filtered payout totals could not be confirmed.');
+            return $this->respond(array('success'=>true, 'rows'=>$rows, 'summary'=>$summary, 'meta'=>array(
                 'page'=>(int)($meta['page'] ?? $page), 'pageCount'=>(int)($meta['pageCount'] ?? 1), 'total'=>(int)($meta['total'] ?? count($rows)))));
         } catch (Throwable $e) {
             log_message('error', 'Paystack fleet settlements relay failed: '.mb_substr(strip_tags($e->getMessage()), 0, 300));

@@ -284,6 +284,18 @@
                                               </label></div>
                                           </td>
                                         </tr>
+                                        <!-- NOMBA SETTINGS -->
+                                       <tr>
+                                          <td><?= $i++;?></td><td>Nomba Settings</td>
+                                          <td><div class="checkbox icheck"><label><input type="checkbox" class="change_me" id="nomba"> <?= $this->lang->line('select_all'); ?></label></div></td>
+                                          <td><input type="hidden" name="module[nomba]" value="on"><div class="checkbox icheck"><label><input type="checkbox" class="nomba_all" id="nomba_settings" name="permission[nomba_settings]"> <?= $this->lang->line('view'); ?> / <?= $this->lang->line('edit'); ?></label></div></td>
+                                        </tr>
+                                        <!-- PAYAZA SETTINGS -->
+                                       <tr>
+                                          <td><?= $i++;?></td><td>Payaza Settings</td>
+                                          <td><div class="checkbox icheck"><label><input type="checkbox" class="change_me" id="payaza"> <?= $this->lang->line('select_all'); ?></label></div></td>
+                                          <td><input type="hidden" name="module[payaza]" value="on"><div class="checkbox icheck"><label><input type="checkbox" class="payaza_all" id="payaza_settings" name="permission[payaza_settings]"> <?= $this->lang->line('view'); ?> / <?= $this->lang->line('edit'); ?></label></div></td>
+                                        </tr>
                                         <!-- EXPIRY SETTINGS -->
                                        <tr>
                                           <td><?= $i++;?></td>

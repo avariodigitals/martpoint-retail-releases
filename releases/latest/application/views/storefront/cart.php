@@ -219,6 +219,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     html += '<input type="tel" class="sf-input" id="cust-phone" placeholder="08012345678">';
     html += '<label class="sf-label">Email (optional)</label>';
     html += '<input type="email" class="sf-input" id="cust-email" placeholder="john@example.com">';
+    html += '<small style="display:block;color:#64748b;margin-top:4px;">No email? You can still pay online. Payment confirmations will use the phone number on your order; email receipts will not reach you.</small>';
     html += '<label class="sf-label">Delivery / Service Address</label>';
     html += '<textarea class="sf-input sf-textarea" id="cust-address" placeholder="Enter your address..."></textarea>';
 
@@ -306,20 +307,36 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Pay securely with card, bank or USSD · checkout provided by Paystack</div></div>';
     html += '</div>';
     <?php endif; ?>
+    <?php if($settings->allow_paystack && !empty($monnify_enabled)): ?>
+    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'monnify\')">';
+    html += '<input type="radio" name="paymethod" value="monnify"<?= empty($paystack_enabled) ? ' checked' : ''; ?>>';
+    html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Pay securely by card, bank transfer or USSD · checkout provided by Monnify</div></div>';
+    html += '</div>';
+    <?php endif; ?>
+    <?php if(!empty($nomba_enabled)): ?>
+    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) && empty($monnify_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'nomba\')">';
+    html += '<input type="radio" name="paymethod" value="nomba"<?= empty($paystack_enabled) && empty($monnify_enabled) ? ' checked' : ''; ?>>';
+    html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Secure hosted checkout provided by Nomba</div></div></div>';
+    <?php endif; ?>
+    <?php if(!empty($payaza_enabled)): ?>
+    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'payaza\')">';
+    html += '<input type="radio" name="paymethod" value="payaza"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' checked' : ''; ?>>';
+    html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Secure card and bank checkout provided by Payaza</div></div></div>';
+    <?php endif; ?>
     <?php if(!empty($paypal_enabled)): ?>
-    html += '<div class="sf-pay-opt<?= !$paystack_enabled ? ' active' : ''; ?>" onclick="selectPayment(this,\'paypal\')">';
-    html += '<input type="radio" name="paymethod" value="paypal"<?= !$paystack_enabled ? ' checked' : ''; ?>>';
+    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'paypal\')">';
+    html += '<input type="radio" name="paymethod" value="paypal"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay securely with PayPal</div><div class="sf-pay-desc">Complete payment in <?= htmlspecialchars($store_currency['code']??'foreign currency',ENT_QUOTES); ?> through PayPal</div></div></div>';
     <?php endif; ?>
     <?php if($settings->allow_pay_on_delivery): ?>
     html += '<div class="sf-pay-opt" onclick="selectPayment(this,\'pay_on_delivery\')">';
-    html += '<input type="radio" name="paymethod" value="pay_on_delivery">';
+    html += '<input type="radio" name="paymethod" value="pay_on_delivery"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) && empty($payaza_enabled) && empty($paypal_enabled) ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay on Delivery</div><div class="sf-pay-desc">Pay when your order arrives</div></div>';
     html += '</div>';
     <?php endif; ?>
     html += '</div>';
 
-    html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()"><?= ($settings->allow_paystack && $paystack_enabled) ? 'Pay Now' : 'Place Order'; ?></button>';
+    html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()"><?= (($settings->allow_paystack && $paystack_enabled) || !empty($monnify_enabled) || !empty($payaza_enabled)) ? 'Pay Now' : 'Place Order'; ?></button>';
     <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
     html += '<button type="button" class="sf-btn" id="whatsapp-checkout-btn" onclick="placeOrder(\'whatsapp\')" style="margin-top:10px;background:#25d366;color:#fff">Order via WhatsApp</button>';
     <?php endif; ?>
@@ -585,7 +602,8 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     .then(res => {
       if(res.csrf_hash) CSRF_HASH = res.csrf_hash;
       if(res.status){
-        if(res.payment_required && res.gateway === 'paypal' && res.approval_url){ window.location.href = res.approval_url; return; }
+        if(res.payment_required && res.gateway==='payaza'){ openPayazaCheckout(res); return; }
+        if(res.payment_required && (res.gateway === 'paypal' || res.gateway === 'monnify' || res.gateway === 'nomba') && (res.approval_url || res.redirect_url)){ window.location.href = res.approval_url || res.redirect_url; return; }
         if(res.payment_required && res.public_key){
 		  payWithPaystack(res.public_key, res.email, res.amount_kobo, res.reference, res.order_id, res.paystack_split || {});
         } else {
@@ -609,6 +627,15 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       btn.disabled = false;
       btn.textContent = paymentMethod === 'whatsapp' ? 'Order via WhatsApp' : (paymentMethod === 'paystack' ? 'Pay Now' : 'Place Order');
     });
+  }
+
+  function openPayazaCheckout(res){
+    if(Number(res.platform_fee||0)>0&&!window.confirm('MartPoint platform fee: NGN '+Number(res.platform_fee).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Payaza checkout total: NGN '+Number(res.amount).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Continue?')){const cancelBtn=document.getElementById('checkout-btn');if(cancelBtn){cancelBtn.disabled=false;cancelBtn.textContent='Place Order';}return;}
+    const launch=function(){
+      if(!window.PayazaCheckout)throw new Error('Payaza checkout could not load.');let verified=false;
+      const checkout=PayazaCheckout.setup({merchant_key:res.merchant_key,connection_mode:res.connection_mode,checkout_amount:Number(res.amount),currency_code:'NGN',email_address:res.email,first_name:res.first_name||'Customer',last_name:res.last_name||'Customer',phone_number:res.phone||'0000000000',transaction_reference:res.reference,split_accounts:[{code:res.split_account_code}],additional_details:{order_id:String(res.order_id),order_code:String(res.order_code)},callback:function(){fetch('<?=base_url('payaza/verify_checkout');?>?reference='+encodeURIComponent(res.reference)).then(r=>r.json()).then(v=>{if(v.status){verified=true;cart=[];localStorage.removeItem('sf_cart_'+STORE_ID);localStorage.removeItem('sf_checkout_key_'+STORE_ID);window.location.href='<?=base_url('store/' . ($settings->store_slug ?? '') . '/order_received/');?>'+(v.order&&v.order.order_code||res.order_code);}else{showToast(v.message||'Payment is not confirmed yet. Your order is saved.');const b=document.getElementById('checkout-btn');if(b){b.disabled=false;b.textContent='Place Order';}}}).catch(()=>{window.location.href='<?=base_url('storefront/payaza_callback');?>?reference='+encodeURIComponent(res.reference);});},onClose:function(){if(!verified){showToast('Checkout closed. Your order is still awaiting payment.');const b=document.getElementById('checkout-btn');if(b){b.disabled=false;b.textContent='Place Order';}}}});checkout.showPopup();
+    };
+    if(window.PayazaCheckout){launch();return;}const s=document.createElement('script');s.src='https://checkout-v2.payaza.africa/js/v1/bundle.js';s.onload=launch;s.onerror=function(){showToast('Payaza checkout could not load. Your order is saved; please retry.');};document.head.appendChild(s);
   }
 
   function payWithPaystack(key, email, amount, reference, orderId, split){

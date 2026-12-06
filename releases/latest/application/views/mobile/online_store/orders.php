@@ -40,6 +40,17 @@
     .payment-partially_paid { background: #DBEAFE; color: #1E40AF; }
     .payment-failed { background: #FEF2F2; color: #991B1B; }
     .payment-refunded { background: #F1F5F9; color: #475569; }
+    .filters { padding: 14px; margin: 0 0 12px; border: 1px solid var(--mp-border); border-radius: 14px; background: #fff; }
+    .filters label { display:block; font-size:12px; font-weight:650; margin:0 0 5px; }
+    .filters input[type=date] { width:100%; min-height:44px; border:1px solid var(--mp-border); border-radius:10px; background:#fff; padding:10px 12px; font-size:14px; margin-bottom:12px; }
+    .filter-actions { display:flex; gap:8px; }
+    .filter-actions button,.filter-actions a { flex:1; text-align:center; padding:11px; border-radius:10px; font-weight:650; text-decoration:none; }
+    .filter-actions button { border:0; background:var(--mp-primary); color:#fff; }
+    .filter-actions a { border:1px solid var(--mp-border); color:var(--mp-ink); }
+    .summary { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 14px; }
+    .summary-card { padding:12px; border:1px solid var(--mp-border); border-radius:12px; background:#fff; }
+    .summary-card span { display:block; color:var(--mp-muted); font-size:12px; }
+    .summary-card strong { display:block; margin-top:4px; font-size:16px; overflow-wrap:anywhere; }
     .empty { text-align: center; padding: 50px 24px; color: var(--mp-muted); font-size: 14px; }
     @media (min-width: 600px) { #app { max-width: 100%; margin: 0; } .screen { padding: 16px 16px 120px; } }
   </style>
@@ -59,7 +70,7 @@
       <div class="status-pills">
         <?php $statuses = ['' => 'All', 'pending' => 'Pending', 'paid' => 'Paid', 'processing' => 'Processing', 'ready' => 'Ready', 'completed' => 'Completed', 'cancelled' => 'Cancelled']; ?>
         <?php foreach($statuses as $key => $label): ?>
-          <?php $query = []; if($key) $query['status'] = $key; if(!empty($current_payment_status)) $query['payment_status'] = $current_payment_status; ?>
+          <?php $query = array_filter($order_filters ?? [], 'strlen'); if($key) $query['status'] = $key; if(!empty($current_payment_status)) $query['payment_status'] = $current_payment_status; ?>
           <a href="<?= base_url('mobile/online_store/orders' . ($query ? '?' . http_build_query($query) : '')); ?>" class="pill <?= ($current_status === $key || ($key === '' && !$current_status)) ? 'active' : ''; ?>"><?= $label; ?></a>
         <?php endforeach; ?>
         <a href="<?= base_url('mobile/online_store/payment_statement'); ?>" class="pill">MartPoint Pay Statement</a>
@@ -69,10 +80,26 @@
       <div class="status-pills">
         <?php $paymentStatuses = ['' => 'All payments', 'unpaid' => 'Unpaid', 'partially_paid' => 'Partially paid', 'paid' => 'Paid', 'failed' => 'Failed', 'refunded' => 'Refunded']; ?>
         <?php foreach($paymentStatuses as $key => $label): ?>
-          <?php $query = []; if(!empty($current_status)) $query['status'] = $current_status; if($key) $query['payment_status'] = $key; ?>
+          <?php $query = array_filter($order_filters ?? [], 'strlen'); if(!empty($current_status)) $query['status'] = $current_status; if($key) $query['payment_status'] = $key; ?>
           <a href="<?= base_url('mobile/online_store/orders' . ($query ? '?' . http_build_query($query) : '')); ?>" class="pill <?= (($current_payment_status ?? '') === $key) ? 'active' : ''; ?>"><?= $label; ?></a>
         <?php endforeach; ?>
       </div>
+
+      <?php $order_filters = $order_filters ?? ['from'=>'','to'=>'']; $order_summary = $order_summary ?? []; ?>
+      <form class="filters" method="get" action="<?= base_url('mobile/online_store/orders'); ?>">
+        <?php if(!empty($current_status)): ?><input type="hidden" name="status" value="<?= htmlspecialchars($current_status, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
+        <?php if(!empty($current_payment_status)): ?><input type="hidden" name="payment_status" value="<?= htmlspecialchars($current_payment_status, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
+        <label for="orders-from">Order date from</label><input id="orders-from" type="date" name="from" value="<?= htmlspecialchars($order_filters['from'], ENT_QUOTES, 'UTF-8'); ?>">
+        <label for="orders-to">Order date to</label><input id="orders-to" type="date" name="to" value="<?= htmlspecialchars($order_filters['to'], ENT_QUOTES, 'UTF-8'); ?>">
+        <div class="filter-actions"><button type="submit"><i class="fa fa-filter"></i> Filter dates</button><a href="<?= base_url('mobile/online_store/orders'); ?>">Clear all</a></div>
+      </form>
+      <div class="summary">
+        <div class="summary-card"><span>Filtered orders</span><strong><?= number_format((int)($orders_total ?? $order_summary['order_count'] ?? 0)); ?></strong></div>
+        <div class="summary-card"><span>Order value (base currency)</span><strong><?= htmlspecialchars($order_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($order_summary['order_total'] ?? 0), 2); ?></strong></div>
+        <div class="summary-card"><span>Paid order value</span><strong><?= htmlspecialchars($order_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($order_summary['paid_total'] ?? 0), 2); ?></strong></div>
+        <div class="summary-card"><span>Unpaid / failed value</span><strong><?= htmlspecialchars($order_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($order_summary['unpaid_total'] ?? 0), 2); ?></strong></div>
+      </div>
+      <?php if(count($orders ?? array()) < (int)($orders_total ?? 0)): ?><p class="empty" style="padding:8px 0;">Showing the latest <?= number_format(count($orders)); ?> matching orders. Narrow the date or status filters to review a smaller set.</p><?php endif; ?>
 
       <?php if(!empty($orders)): ?>
         <?php

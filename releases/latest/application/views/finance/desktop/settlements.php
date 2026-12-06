@@ -16,6 +16,16 @@
   </form>
 
   <?php if(!empty($settlement_error)): ?><div class="alert alert-warning"><?= htmlspecialchars($settlement_error, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
+  <?php if(empty($settlement_error)): $settlement_summary = $settlement_summary ?? array(); ?>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 18px;">
+    <div style="padding:14px;border:1px solid var(--mp-border);border-radius:10px;background:var(--mp-surface);"><small>Filtered successful payments</small><div style="font-size:20px;font-weight:700;"><?= number_format((int)($settlement_summary['count'] ?? $settlement_total ?? 0)); ?></div></div>
+    <div style="padding:14px;border:1px solid var(--mp-border);border-radius:10px;background:var(--mp-surface);"><small>Fleet net share</small><div style="font-size:20px;font-weight:700;">₦<?= number_format((float)($settlement_summary['net_share'] ?? 0), 2); ?></div></div>
+    <div style="padding:14px;border:1px solid var(--mp-border);border-radius:10px;background:var(--mp-surface);"><small>Paid out</small><div style="font-size:20px;font-weight:700;">₦<?= number_format((float)($settlement_summary['paid_out'] ?? 0), 2); ?></div></div>
+    <div style="padding:14px;border:1px solid var(--mp-border);border-radius:10px;background:var(--mp-surface);"><small>Awaiting payout</small><div style="font-size:20px;font-weight:700;">₦<?= number_format((float)($settlement_summary['awaiting_payout'] ?? 0), 2); ?></div></div>
+    <div style="padding:14px;border:1px solid var(--mp-border);border-radius:10px;background:var(--mp-surface);"><small>Payout failed</small><div style="font-size:20px;font-weight:700;">₦<?= number_format((float)($settlement_summary['payout_failed'] ?? 0), 2); ?></div></div>
+  </div>
+  <?php if(!empty($settlement_summary['amount_unconfirmed'])): ?><p class="text-muted">Net share could not be confirmed for <?= (int)$settlement_summary['amount_unconfirmed']; ?> payment(s); those amounts are excluded from the payout totals.</p><?php endif; ?>
+  <?php endif; ?>
   <div class="mp-dt-scroll">
     <table class="table mp-dt-table" width="100%">
       <thead><tr><th>Transaction date</th><th>Received</th><th>Payout date</th><th>Payout status</th></tr></thead>

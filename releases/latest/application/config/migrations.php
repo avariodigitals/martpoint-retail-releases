@@ -794,4 +794,16 @@ return [
 	'4.0.9.341v' => '4.0.9.341_paystack_settlements_method.sql',
 	// Complete the signed fleet-to-Central MartPoint Pay settlement relay.
 	'4.0.9.342v' => '4.0.9.342_paystack_settlement_relay.sql',
+	// Allow the signed fleet settlements relay through Central's CSRF guard.
+	'4.0.9.343v' => '4.0.9.343_paystack_settlement_csrf.sql',
+	// Include payment outcome in fleet owner online-order email notifications.
+	'4.0.9.344v' => '4.0.9.344_storefront_order_payment_status_emails.sql',
+	// Add date filtering and complete filtered totals to online orders, statements, and settlements.
+	'4.0.9.345v' => '4.0.9.345_online_order_and_payment_filtered_totals.sql',
+	// Store-scoped provider choice and provider-neutral online checkout attempts.
+	'4.0.9.346v' => '4.0.9.346_payment_provider_selection.sql',
+	// Add Nomba store sub-account routing and checkout provider support.
+	'4.0.9.347v' => '4.0.9.347_nomba_payment_provider.sql',
+	// Add Payaza split settlement routing and storefront checkout support.
+	'4.0.9.348v' => '4.0.9.348_payaza_payment_provider.sql',
 ];

@@ -64,6 +64,8 @@ class Pos extends MY_Controller {
 		}
 
 		$data=$this->data;
+		$this->load->model('payment_provider_model','payment_providers');
+		$data['payment_provider']=$this->payment_providers->preferred((int)get_current_store_id());
 		$data['weight_scale_mode'] = function_exists('mp_get_store_pos_setting')
 			? mp_get_store_pos_setting(get_current_store_id(), 'weight_scale_mode', 'analog')
 			: 'analog';

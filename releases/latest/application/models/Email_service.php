@@ -104,6 +104,40 @@ class Email_service extends CI_Model {
 		$subject = $parser->parse($template->subject, $data);
 		$html    = $parser->parse($template->html_body, $data);
 		$text    = !empty($template->text_body) ? $parser->parse($template->text_body, $data) : '';
+		if($templateKey === 'online_order_owner'){
+			$state = (string)($data['owner_notification_state'] ?? 'new');
+			$orderCode = trim((string)($data['order_code'] ?? ''));
+			$storeName = trim(strip_tags((string)($data['store_name'] ?? '')));
+			$prefix = $state === 'paid' ? 'Successful order'
+				: ($state === 'failed_attempt' ? 'Failed payment attempt'
+				: ((strtolower((string)($data['payment_status'] ?? '')) === 'failed') ? 'Failed order' : 'New order — awaiting payment'));
+			$subject = $prefix . ($orderCode !== '' ? ' — #' . $orderCode : '') . ($storeName !== '' ? ' — ' . $storeName : '');
+		}
+
+		// Keep owner notifications useful even when a fleet has a custom legacy
+		// template that predates order and payment status placeholders.
+		if($templateKey === 'online_order_owner'){
+			$statusLabels = ['order_status' => 'Order status', 'payment_status' => 'Payment status'];
+			$appendHtml = [];
+			$appendText = [];
+			foreach($statusLabels as $key => $label){
+				if(strpos((string)$template->html_body, '{'.$key.'}') === false){
+					$value = htmlspecialchars((string)($data[$key] ?? 'Unknown'), ENT_QUOTES, 'UTF-8');
+					$appendHtml[] = '<p><strong>'.$label.':</strong> '.$value.'</p>';
+				}
+				if(strpos((string)$template->text_body, '{'.$key.'}') === false){
+					$appendText[] = $label.': '.(string)($data[$key] ?? 'Unknown');
+				}
+			}
+			if($appendHtml) $html .= '<div style="margin-top:16px;padding:12px;border:1px solid #d7dde5;border-radius:8px">'.implode('', $appendHtml).'</div>';
+			if($appendText) $text .= ($text !== '' ? "\n\n" : '').implode("\n", $appendText);
+			if(!empty($data['payment_attempt_status_html']) && strpos((string)$template->html_body, '{payment_attempt_status_html}') === false){
+				$html .= '<div style="margin-top:16px;padding:12px;border:1px solid #d7dde5;border-radius:8px">'.$data['payment_attempt_status_html'].'</div>';
+			}
+			if(!empty($data['payment_attempt_status_text']) && strpos((string)$template->text_body, '{payment_attempt_status_text}') === false){
+				$text .= ($text !== '' ? "\n\n" : '').(string)$data['payment_attempt_status_text'];
+			}
+		}
 
 		// Detect missing placeholders
 		$missing = $parser->getMissing();

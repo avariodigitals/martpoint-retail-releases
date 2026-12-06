@@ -72,6 +72,7 @@ class Online_payments_model extends CI_Model {
 		if($p === 'paystack' || $p === 'card') return 'Card payment';
 		if($p === 'cash') return 'Cash';
 		if($p === 'monnify') return 'Card payment';
+		if($p === 'nomba') return 'Card payment';
 		if($p === 'pay_on_delivery') return 'Cash on delivery';
 		if($p === 'appointment') return 'Pay at collection';
 		return $p === '' ? 'Payment' : ucfirst(str_replace('_', ' ', $p));
@@ -139,9 +140,15 @@ class Online_payments_model extends CI_Model {
 		// A caller that owns the paid transition itself (the card verifiers) asks
 		// for the row only, so the order is not claimed out from under them.
 		$settle = !array_key_exists('settle', $data) || !empty($data['settle']);
-		$this->db->query('INSERT IGNORE INTO db_online_order_payments ('
+		$inserted = $this->db->query('INSERT IGNORE INTO db_online_order_payments ('
 			 . implode(',', array_keys($row)) . ') VALUES ('
 			 . implode(',', array_fill(0, count($row), '?')) . ')', array_values($row));
+		if($inserted === false){
+			$error = $this->db->error();
+			log_message('error', 'Online order payment insert failed for order '.$orderId.': '.($error['message'] ?? 'database rejected the payment row'));
+			return ['ok' => false, 'id' => 0, 'status' => '', 'duplicate' => false,
+				'message' => 'The payment could not be saved. Nothing was marked as paid; please try again or contact your administrator.'];
+		}
 
 		if($this->db->affected_rows() === 0){
 			$existing = $this->db->where('store_id', $storeId)->where('dedupe_key', $dedupe)
@@ -159,7 +166,12 @@ class Online_payments_model extends CI_Model {
 					->get('db_online_order_payments')->row();
 			}
 			if($existing && $settle && (string)$existing->status === self::VERIFIED){
-				$this->settleOrder($storeId, $orderId, $data['verified_by'] ?? $data['recorded_by'] ?? null);
+				$settled = $this->settleOrder($storeId, $orderId, $data['verified_by'] ?? $data['recorded_by'] ?? null);
+				if(empty($settled['ok'])){
+					log_message('error', 'Verified online payment '.$existing->id.' was saved but order '.$orderId.' could not be settled.');
+					return ['ok' => false, 'id' => (int)$existing->id, 'status' => $existing->status,
+						'duplicate' => true, 'message' => 'The payment is saved, but the order status could not be refreshed. Reload the order and reconcile it before retrying.'];
+				}
 			}
 			return ['ok' => true, 'id' => $existing ? (int)$existing->id : 0, 'order' => $order,
 				'status' => $existing ? $existing->status : '', 'duplicate' => true,
@@ -169,7 +181,14 @@ class Online_payments_model extends CI_Model {
 		}
 		$lineId = (int)$this->db->insert_id();
 
-		if($status === self::VERIFIED && $settle) $this->settleOrder($storeId, $orderId, $row['verified_by']);
+		if($status === self::VERIFIED && $settle){
+			$settled = $this->settleOrder($storeId, $orderId, $row['verified_by']);
+			if(empty($settled['ok'])){
+				log_message('error', 'Verified online payment '.$lineId.' was saved but order '.$orderId.' could not be settled.');
+				return ['ok' => false, 'id' => $lineId, 'status' => $status, 'duplicate' => false,
+					'message' => 'The payment is saved, but the order status could not be refreshed. Reload the order and reconcile it before retrying.'];
+			}
+		}
 		return ['ok' => true, 'id' => $lineId, 'status' => $status, 'duplicate' => false, 'order' => $order,
 			'message' => $status === self::VERIFIED
 				? $this->channelLabel($provider) . ' of ' . $this->_money($amount, $order->store_id) . ' recorded.'

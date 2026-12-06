@@ -210,11 +210,15 @@ class Monnify_model extends CI_Model {
 			return array('status' => false, 'message' => 'Monnify not configured — missing contract code');
 		}
 
-		$reference = 'MPM_' . uniqid() . '_' . time();
+		$reference = 'MPM_' . bin2hex(random_bytes(16));
+		$fee_policy = strtolower((string)($metadata['checkout_fee_policy'] ?? 'buyer_pays_all'));
+		if(!in_array($fee_policy, array('buyer_pays_all','shared','store_pays'), true)) $fee_policy = 'buyer_pays_all';
+		$callback_url = !empty($metadata['callback_url']) ? (string)$metadata['callback_url'] : base_url('monnify/callback');
+		unset($metadata['checkout_fee_policy'], $metadata['callback_url']);
 
 		// Monnify metaData values must be strings
 		$meta = array();
-		foreach($metadata as $k => $v) { $meta[$k] = (string)$v; }
+		foreach($metadata as $k => $v) { $meta[$k] = is_scalar($v) ? (string)$v : json_encode($v); }
 
 		$post_data = array(
 			'amount' => round(floatval($amount), 2),
@@ -224,13 +228,14 @@ class Monnify_model extends CI_Model {
 			'paymentDescription' => !empty($metadata['description']) ? $metadata['description'] : 'MartPoint Payment ' . $reference,
 			'currencyCode' => 'NGN',
 			'contractCode' => $contract_code,
-			'redirectUrl' => base_url('monnify/callback'),
+			'redirectUrl' => $callback_url,
 			'paymentMethods' => array('CARD', 'ACCOUNT_TRANSFER', 'USSD'),
 			'metaData' => $meta
 		);
-		$split = $this->get_split_config($amount, $store_id);
+		$split = $this->get_split_config($amount, $store_id, $fee_policy);
 		if(!$split['status']){ return $split; }
 		if(!empty($split['config'])){ $post_data['incomeSplitConfig'] = $split['config']; }
+		$post_data['amount'] = round((float)$split['checkout_amount'], 2);
 		if(!empty($customer['phone'])) {
 			$post_data['customerPhoneNumber'] = $customer['phone'];
 		}
@@ -244,7 +249,7 @@ class Monnify_model extends CI_Model {
 			'customer_name' => $post_data['customerName'],
 			'customer_email' => $post_data['customerEmail'],
 			'customer_phone' => $customer['phone'] ?? null,
-			'amount' => $amount,
+			'amount' => $split['checkout_amount'],
 			'platform_fee' => $split['platform_fee'],
 			'payment_reference' => $reference,
 			'transaction_reference' => $body['transactionReference'] ?? null,
@@ -258,36 +263,52 @@ class Monnify_model extends CI_Model {
 			'payment_reference' => $reference,
 			'transaction_reference' => $body['transactionReference'] ?? '',
 			'checkout_url' => $body['checkoutUrl'] ?? '',
-			'platform_fee' => $split['platform_fee']
+			'platform_fee' => $split['platform_fee'],
+			'checkout_amount' => $split['checkout_amount'],
+			'fee_policy' => $split['fee_policy']
 		);
 	}
 
 	/** Build Monnify's incomeSplitConfig from the central fee policy. */
-	public function get_split_config($amount, $store_id = null)
+	public function get_split_config($amount, $store_id = null, $fee_policy = null)
 	{
 		$account = $this->get_payout_account($store_id);
 		$settings = $this->get_settings($store_id);
+		if(!$settings || (int)($settings->enabled ?? 0) !== 1){
+			return array('status'=>false, 'message'=>'Monnify is not enabled for this installation.');
+		}
+		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1
+			|| empty($account->provider_verified)){
+			return array('status'=>false, 'message'=>'This store has no verified active Monnify payout account. Configure it before accepting online payments.');
+		}
+		$amount = max(0, (float)$amount);
 		$fee_type = strtolower((string)($settings->platform_fee_type ?? 'none'));
-		$fee_value = max(0, (float)($settings->platform_fee_value ?? 0));
-		$platform_fee = $fee_type === 'percentage' ? round($amount * $fee_value / 100, 2) : ($fee_type === 'flat' ? $fee_value : 0);
+		$fee_percent = max(0, min(100, (float)($settings->platform_fee_percent ?? 0)));
+		if($fee_percent <= 0 && $fee_type === 'percentage'){
+			$fee_percent = max(0, min(100, (float)($settings->platform_fee_value ?? 0)));
+		}
+		$fee_fixed = max(0, (float)($settings->platform_fee_fixed ?? 0));
+		if($fee_fixed <= 0 && $fee_type === 'flat'){
+			$fee_fixed = max(0, (float)($settings->platform_fee_value ?? 0));
+		}
+		$fee_cap = max(0, (float)($settings->platform_fee_cap ?? 9999999999999999));
+		$platform_fee = min($fee_cap, round(($amount * $fee_percent / 100) + $fee_fixed, 2));
 		if($platform_fee > $amount){
 			return array('status'=>false, 'message'=>'The configured platform fee cannot exceed the payment amount');
 		}
-		$config = array();
-		if($account && !empty($account->provider_subaccount_code) && (int)$account->enabled === 1){
-			$entry = array(
-				'subAccountCode' => $account->provider_subaccount_code,
-				'feePercentage' => (($settings->fee_bearer ?? 'platform') === 'merchant') ? 100 : 0,
-				'feeBearer' => (($settings->fee_bearer ?? 'platform') === 'merchant')
-			);
-			if($fee_type === 'flat' && $platform_fee > 0){
-				$entry['splitAmount'] = round($amount - $platform_fee, 2);
-			} else {
-				$entry['splitPercentage'] = round(100 - ($fee_type === 'percentage' ? $fee_value : 0), 4);
-			}
-			$config[] = $entry;
-		}
-		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee, 'payout_account'=>$account);
+		if($fee_policy === null) $fee_policy = $account->checkout_fee_policy ?? 'buyer_pays_all';
+		$fee_policy = in_array($fee_policy, array('buyer_pays_all','shared','store_pays'), true) ? $fee_policy : 'buyer_pays_all';
+		$checkout_amount = round($amount + ($fee_policy === 'buyer_pays_all' ? $platform_fee : 0), 2);
+		$merchant_share = round($amount - ($fee_policy === 'buyer_pays_all' ? 0 : $platform_fee), 2);
+		$config = array(array(
+			'subAccountCode' => $account->provider_subaccount_code,
+			'feePercentage' => (($settings->fee_bearer ?? 'platform') === 'merchant') ? 100 : 0,
+			'feeBearer' => (($settings->fee_bearer ?? 'platform') === 'merchant'),
+			'splitAmount' => $merchant_share
+		));
+		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee,
+			'fee_policy'=>$fee_policy, 'base_amount'=>$amount, 'checkout_amount'=>$checkout_amount,
+			'payout_account'=>$account);
 	}
 
 	public function get_payout_account($store_id = null)

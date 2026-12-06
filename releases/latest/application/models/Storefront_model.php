@@ -1300,7 +1300,16 @@ class Storefront_model extends CI_Model {
 	}
 
 	/** Find an order from a unique Paystack attempt reference, with legacy fallback. */
-	public function getOrderByPaymentReference($ref){
+	public function getOrderByPaymentReference($ref, $provider = null){
+		if($this->db->table_exists('db_online_order_payment_attempts')){
+			$query = $this->db->select('o.*, a.transaction_amount AS provider_checkout_amount, a.base_amount AS provider_base_amount, a.platform_fee AS provider_platform_fee, a.fee_policy AS provider_fee_policy')
+				->from('db_online_order_payment_attempts a')
+				->join('db_online_orders o', 'o.id = a.online_order_id AND o.store_id = a.store_id', 'inner')
+				->where('a.provider_order_id', (string)$ref);
+			if($provider !== null) $query->where('a.provider', (string)$provider);
+			$genericAttempt = $query->limit(1)->get()->row();
+			if($genericAttempt) return $genericAttempt;
+		}
 		if($this->db->table_exists('db_online_order_paystack_attempts')){
 			$attemptOrder = $this->db->select('o.*, a.checkout_amount AS attempt_checkout_amount, a.platform_fee AS attempt_platform_fee, a.fee_policy AS attempt_fee_policy')
 				->from('db_online_order_paystack_attempts a')
@@ -1313,11 +1322,12 @@ class Storefront_model extends CI_Model {
 				return $attemptOrder;
 			}
 		}
-		return $this->db->group_start()
+		$query = $this->db->group_start()
 			->where('paystack_reference', $ref)
 			->or_where('order_code', $ref)
-			->group_end()
-			->get('db_online_orders')->row();
+			->group_end();
+		if($provider !== null && $this->db->field_exists('payment_provider', 'db_online_orders')) $query->where('payment_provider', (string)$provider);
+		return $query->get('db_online_orders')->row();
 	}
 
 	/**
@@ -2261,7 +2271,7 @@ class Storefront_model extends CI_Model {
 		return $released;
 	}
 
-	public function getOrders($storeId = null, $status = null, $limit = 50, $offset = 0, $paymentStatus = null){
+	public function getOrders($storeId = null, $status = null, $limit = 50, $offset = 0, $paymentStatus = null, array $filters = array()){
 		$storeId = $storeId ?: get_current_store_id();
 		$this->db->where('store_id', $storeId);
 		if($status){
@@ -2270,13 +2280,14 @@ class Storefront_model extends CI_Model {
 		if($paymentStatus){
 			$this->db->where('payment_status', $paymentStatus);
 		}
+		$this->applyOrderDateFilters($filters);
 		if($this->db->field_exists('created_at', 'db_online_orders')) $this->db->order_by('created_at', 'desc');
 		$this->db->order_by('id', 'desc');
 		$this->db->limit($limit, $offset);
 		return $this->db->get('db_online_orders')->result();
 	}
 
-	public function countOrders($storeId = null, $status = null, $paymentStatus = null){
+	public function countOrders($storeId = null, $status = null, $paymentStatus = null, array $filters = array()){
 		$storeId = $storeId ?: get_current_store_id();
 		$this->db->where('store_id', $storeId);
 		if($status){
@@ -2285,7 +2296,39 @@ class Storefront_model extends CI_Model {
 		if($paymentStatus){
 			$this->db->where('payment_status', $paymentStatus);
 		}
+		$this->applyOrderDateFilters($filters);
 		return $this->db->count_all_results('db_online_orders');
+	}
+
+	/** Filter-aware order totals; amounts are the order totals, not payment-provider fees. */
+	public function getOrderSummary($storeId = null, $status = null, $paymentStatus = null, array $filters = array()){
+		$storeId = $storeId ?: get_current_store_id();
+		$amountColumn = $this->db->field_exists('base_grand_total', 'db_online_orders')
+			? 'COALESCE(base_grand_total, grand_total)' : 'grand_total';
+		$currencySelect = $this->db->field_exists('base_currency', 'db_online_orders')
+			? ', MAX(base_currency) AS currency' : ", 'NGN' AS currency";
+		$this->db->select("COUNT(*) AS order_count, COALESCE(SUM($amountColumn),0) AS order_total,
+			COALESCE(SUM(CASE WHEN payment_status='paid' THEN $amountColumn ELSE 0 END),0) AS paid_total,
+			COALESCE(SUM(CASE WHEN payment_status='partially_paid' THEN $amountColumn ELSE 0 END),0) AS partially_paid_total,
+			COALESCE(SUM(CASE WHEN payment_status IN ('unpaid','failed') THEN $amountColumn ELSE 0 END),0) AS unpaid_total,
+			COALESCE(SUM(CASE WHEN payment_status='refunded' THEN $amountColumn ELSE 0 END),0) AS refunded_total $currencySelect", false);
+		$this->db->from('db_online_orders')->where('store_id', $storeId);
+		if($status) $this->db->where('order_status', $status);
+		if($paymentStatus) $this->db->where('payment_status', $paymentStatus);
+		$this->applyOrderDateFilters($filters);
+		$row = $this->db->get()->row_array();
+		$summary = (array)$row;
+		foreach(array('order_count','order_total','paid_total','partially_paid_total','unpaid_total','refunded_total') as $key){
+			$summary[$key] = (float)($summary[$key] ?? 0);
+		}
+		$summary['currency'] = strtoupper((string)($summary['currency'] ?? 'NGN'));
+		return $summary;
+	}
+
+	private function applyOrderDateFilters(array $filters){
+		if(!$this->db->field_exists('created_at', 'db_online_orders')) return;
+		if(!empty($filters['from'])) $this->db->where('created_at >=', $filters['from'].' 00:00:00');
+		if(!empty($filters['to'])) $this->db->where('created_at <', date('Y-m-d', strtotime($filters['to'].' +1 day')).' 00:00:00');
 	}
 
 	public function getTodaysOrderStats($storeId = null){

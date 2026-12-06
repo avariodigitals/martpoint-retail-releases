@@ -45,6 +45,10 @@
         </div>
       </div>
 
+<?php if(!empty($central_managed)): ?>
+      <?php $this->load->view('payment_provider_choice', array('central_managed'=>$central_managed, 'provider_options'=>$provider_options ?? array(), 'preferred_provider'=>$preferred_provider ?? '')); ?>
+<?php endif; ?>
+
 <?php if(empty($central_managed)): ?>
       <section class="mp-settings-section">
       <h4 class="mp-settings-section-title"><i class="fa fa-random"></i> Payment fee policy</h4>

@@ -9,6 +9,7 @@
   <style>
     :root{--mp-primary:#0057FF;--mp-bg:#F1F5F9;--mp-surface:#FFF;--mp-text:#0F172A;--mp-ink:#1E293B;--mp-muted:#64748B;--mp-border:#E2E8F0}
     *{box-sizing:border-box}html,body{margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--mp-bg);color:var(--mp-text);min-height:100%;-webkit-tap-highlight-color:transparent}#app{max-width:430px;margin:0 auto;background:var(--mp-surface);min-height:100vh;position:relative}.screen{padding:12px 12px 100px}.topbar{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-top:8px}.back{color:var(--mp-primary);font-size:20px;text-decoration:none;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--mp-bg)}.topbar-titles{flex:1;min-width:0}.store-name{font-size:11px;color:var(--mp-muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}.topbar h1{font-size:21px;font-weight:700;margin:0}.intro{font-size:13px;color:var(--mp-muted);line-height:1.45;margin:0 0 14px}.filters,.transaction{padding:14px;margin-bottom:12px;border:1px solid var(--mp-border);border-radius:14px;background:#fff}.filters label{display:block;font-size:12px;font-weight:650;margin:0 0 5px}.filters input[type=date]{width:100%;min-height:44px;border:1px solid var(--mp-border);border-radius:10px;background:#fff;padding:10px 12px;font-size:14px;color:var(--mp-text);margin-bottom:12px}.actions{display:flex;gap:8px}.actions button,.actions a{flex:1;text-align:center;padding:11px;border-radius:10px;font-weight:650;text-decoration:none}.actions button{border:0;background:var(--mp-primary);color:#fff}.actions a{border:1px solid var(--mp-border);color:var(--mp-ink)}.row{display:flex;justify-content:space-between;gap:14px;font-size:13px;margin-bottom:8px}.row:last-child{margin-bottom:0}.label{color:var(--mp-muted)}.value{text-align:right;font-weight:600;color:var(--mp-ink);overflow-wrap:anywhere}.status{text-transform:capitalize}.pending{color:#92400E}.notice{padding:12px;border:1px solid #FCD34D;border-radius:12px;background:#FFFBEB;color:#92400E;font-size:13px;margin-bottom:12px}.empty{text-align:center;padding:36px 18px;color:var(--mp-muted);font-size:14px}.pager{display:flex;justify-content:space-between;gap:12px;margin:12px 0}.pager a{padding:10px 14px;border:1px solid var(--mp-border);border-radius:10px;color:var(--mp-primary);text-decoration:none;font-weight:600}@media(min-width:600px){#app{max-width:100%;margin:0}.screen{padding:16px 16px 120px}.transaction,.filters{max-width:760px}}
+    .summary{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}.summary-card{padding:12px;border:1px solid var(--mp-border);border-radius:12px;background:#fff}.summary-card span{display:block;color:var(--mp-muted);font-size:12px}.summary-card strong{display:block;margin-top:4px;font-size:16px;overflow-wrap:anywhere}
   </style>
 </head>
 <body>
@@ -23,6 +24,16 @@
         <div class="actions"><button type="submit"><i class="fa fa-filter"></i> Filter</button><a href="<?= base_url('mobile/finance/settlements'); ?>">Clear</a></div>
       </form>
       <?php if(!empty($settlement_error)): ?><div class="notice"><?= htmlspecialchars($settlement_error, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
+      <?php if(empty($settlement_error)): $settlement_summary = $settlement_summary ?? array(); ?>
+        <div class="summary">
+          <div class="summary-card"><span>Filtered successful payments</span><strong><?= number_format((int)($settlement_summary['count'] ?? $settlement_total ?? 0)); ?></strong></div>
+          <div class="summary-card"><span>Fleet net share</span><strong>₦<?= number_format((float)($settlement_summary['net_share'] ?? 0), 2); ?></strong></div>
+          <div class="summary-card"><span>Paid out</span><strong>₦<?= number_format((float)($settlement_summary['paid_out'] ?? 0), 2); ?></strong></div>
+          <div class="summary-card"><span>Awaiting payout</span><strong>₦<?= number_format((float)($settlement_summary['awaiting_payout'] ?? 0), 2); ?></strong></div>
+          <div class="summary-card"><span>Payout failed</span><strong>₦<?= number_format((float)($settlement_summary['payout_failed'] ?? 0), 2); ?></strong></div>
+        </div>
+        <?php if(!empty($settlement_summary['amount_unconfirmed'])): ?><p class="intro">Net share could not be confirmed for <?= (int)$settlement_summary['amount_unconfirmed']; ?> payment(s); those amounts are excluded from the payout totals.</p><?php endif; ?>
+      <?php endif; ?>
       <?php if(!empty($settlement_rows)): foreach($settlement_rows as $row): ?>
         <article class="transaction">
           <div class="row"><span class="label">Transaction date</span><span class="value"><?= !empty($row['date']) ? htmlspecialchars(show_date($row['date']) . ' ' . date('H:i', strtotime($row['date'])), ENT_QUOTES, 'UTF-8') : '—'; ?></span></div>

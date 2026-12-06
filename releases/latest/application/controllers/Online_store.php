@@ -559,19 +559,35 @@ class Online_store extends MY_Controller {
 
 	public function orders(){
 		if(!$this->_can_view_orders()){ $this->show_access_denied_page(); return; }
-		$status = $this->input->get('status');
-		$paymentStatus = $this->input->get('payment_status');
+		$status = $this->input->get('status', TRUE);
+		if(!in_array($status, ['pending','paid','processing','ready','completed','cancelled'], true)) $status = null;
+		$paymentStatus = $this->input->get('payment_status', TRUE);
 		$allowedPaymentStatuses = ['paid','unpaid','partially_paid','failed','refunded'];
 		if(!in_array($paymentStatus, $allowedPaymentStatuses, true)) $paymentStatus = null;
+		$filters = $this->_online_order_date_filters();
 		$data = array_merge($this->data, [
 			'page_title' => 'Online Orders',
-			'orders' => $this->storefront_model->getOrders(null, $status ?: null, 50, 0, $paymentStatus),
-			'total' => $this->storefront_model->countOrders(null, $status ?: null, $paymentStatus),
+			'orders' => $this->storefront_model->getOrders(null, $status ?: null, 500, 0, $paymentStatus, $filters),
+			'total' => $this->storefront_model->countOrders(null, $status ?: null, $paymentStatus, $filters),
+			'order_summary' => $this->storefront_model->getOrderSummary(null, $status ?: null, $paymentStatus, $filters),
+			'order_filters' => $filters,
 			'current_status' => $status ?: 'all',
 			'current_payment_status' => $paymentStatus ?: 'all',
 		]);
 		$data['content'] = $this->load->view('online_store/orders', $data, TRUE);
 		$this->load->view('mp_layout', $data);
+	}
+
+	private function _online_order_date_filters(){
+		$filters = array('from'=>trim((string)$this->input->get('from', TRUE)), 'to'=>trim((string)$this->input->get('to', TRUE)));
+		foreach($filters as $key=>$value){
+			if($value === '') continue;
+			$date = DateTimeImmutable::createFromFormat('!Y-m-d', $value, new DateTimeZone('Africa/Lagos'));
+			$errors = DateTimeImmutable::getLastErrors();
+			if(!$date || ($errors && ($errors['warning_count'] || $errors['error_count'])) || $date->format('Y-m-d') !== $value) $filters[$key] = '';
+		}
+		if($filters['from'] !== '' && $filters['to'] !== '' && $filters['from'] > $filters['to']) $filters = array('from'=>'','to'=>'');
+		return $filters;
 	}
 
 	/** Store-scoped Paystack activity for straightforward payment reconciliation. */
@@ -590,6 +606,7 @@ class Online_store extends MY_Controller {
 			'page_title' => 'MartPoint Pay Statement',
 			'statement_rows' => $statement['rows'] ?? [],
 			'statement_total' => (int)($statement['total'] ?? 0),
+			'statement_summary' => (array)($statement['summary'] ?? []),
 			'statement_page' => (int)($statement['page'] ?? $page),
 			'statement_page_count' => (int)($statement['page_count'] ?? 1),
 			'statement_filters' => $filters,
@@ -799,6 +816,46 @@ class Online_store extends MY_Controller {
 		$this->db->trans_commit();
 		$notified = $this->notifyOrderProgress($order, ucfirst(str_replace('_', ' ', $status)), $status);
 		echo json_encode(['status' => 'success', 'message' => 'Order status updated', 'notified' => $notified]);
+	}
+
+	/**
+	 * Regular form-post fallback for the mobile order status controls. These
+	 * controls must still work when a mobile browser blocks or fails the page's
+	 * JavaScript/XHR path. The existing JSON actions remain the single source of
+	 * truth for authorization, validation, stock, payment and notifications.
+	 */
+	public function mobile_order_action(){
+		$orderId = (int)$this->input->post('order_id');
+		$action = (string)$this->input->post('mobile_action', TRUE);
+		if(!$orderId || !in_array($action, ['order_status', 'payment_status', 'record_payment'], TRUE)){
+			$this->session->set_flashdata('mobile_order_action_notice', [
+				'success' => FALSE,
+				'message' => 'That order action could not be processed. Reload the order and try again.',
+			]);
+			redirect('mobile/online_store/orders');
+			return;
+		}
+
+		ob_start();
+		if($action === 'order_status'){
+			$this->update_order_status();
+		} elseif($action === 'payment_status') {
+			$this->update_payment_status();
+		} else {
+			$this->record_order_payment();
+		}
+		$response = ob_get_clean();
+		$result = json_decode((string)$response, TRUE);
+		$success = is_array($result) && isset($result['status']) && $result['status'] === 'success';
+		$message = is_array($result) && !empty($result['message'])
+			? (string)$result['message']
+			: 'The order could not be updated. Please try again.';
+
+		$this->session->set_flashdata('mobile_order_action_notice', [
+			'success' => $success,
+			'message' => $message,
+		]);
+		redirect('mobile/online_store/order/' . $orderId);
 	}
 
 	/**
@@ -1403,7 +1460,7 @@ class Online_store extends MY_Controller {
 			return;
 		}
 		$channel = trim((string)$this->input->post('channel', TRUE));
-		$allowedChannels = ['transfer', 'cash', 'card', 'pay_at_collection', 'pay_on_delivery'];
+		$allowedChannels = ['transfer', 'cash', 'card'];
 		if(!in_array($channel, $allowedChannels, true)){
 			echo json_encode(['status' => 'error', 'message' => 'Choose how the money came in.']);
 			return;
@@ -1415,7 +1472,7 @@ class Online_store extends MY_Controller {
 		}
 		// Cash handed over the counter needs no second look; a transfer does unless
 		// the person recording it states they have seen it in the account.
-		$inHand = in_array($channel, ['cash', 'pay_at_collection', 'pay_on_delivery'], true);
+		$inHand = $channel === 'cash';
 		$seen = $this->input->post('seen') ? true : false;
 		$res = $this->onlinepay->recordPayment((int)$order->store_id, (int)$orderId, [
 			'provider'    => $channel,
@@ -1478,6 +1535,134 @@ class Online_store extends MY_Controller {
 		$this->load->view('mp_layout', $data);
 	}
 
+	private function _quickWaCustomerFields(){
+		$fields = ['id', 'store_id', 'customer_name', 'customer_code'];
+		foreach(['mobile', 'phone', 'address', 'ship_address', 'city', 'state', 'postcode', 'ship_city', 'ship_state', 'ship_postcode', 'shippingaddress_id'] as $field){
+			if($this->db->field_exists($field, 'db_customers')) $fields[] = $field;
+		}
+		return array_values(array_unique(array_filter($fields, function($field){
+			return $this->db->field_exists($field, 'db_customers');
+		})));
+	}
+
+	private function _quickWaCustomerAddress($customer){
+		$shipping = null;
+		$shippingId = (int)($customer->shippingaddress_id ?? 0);
+		if($shippingId > 0 && $this->db->table_exists('db_shippingaddress')){
+			$shippingFields = array_values(array_filter(['address', 'city', 'postcode'], function($field){
+				return $this->db->field_exists($field, 'db_shippingaddress');
+			}));
+			if($shippingFields){
+				$this->db->select(implode(',', $shippingFields))->from('db_shippingaddress')->where('id', $shippingId);
+				if($this->db->field_exists('customer_id', 'db_shippingaddress')) $this->db->where('customer_id', (int)($customer->id ?? 0));
+				if($this->db->field_exists('store_id', 'db_shippingaddress')) $this->db->where('store_id', (int)($customer->store_id ?? get_current_store_id()));
+				if($this->db->field_exists('status', 'db_shippingaddress')) $this->db->where('status', 1);
+				$shipping = $this->db->get()->row();
+			}
+		}
+		$address = trim((string)($shipping->address ?? ''));
+		if($address === '') $address = trim((string)($customer->ship_address ?? ''));
+		if($address === '') $address = trim((string)($customer->address ?? ''));
+		$city = trim((string)($shipping->city ?? $customer->ship_city ?? $customer->city ?? ''));
+		$state = trim((string)($customer->ship_state ?? $customer->state ?? ''));
+		$postcode = trim((string)($shipping->postcode ?? $customer->ship_postcode ?? $customer->postcode ?? ''));
+		$locality = implode(', ', array_filter([$city, $state, $postcode]));
+		if($locality !== '' && stripos($address, $locality) === false) $address = trim($address . ($address !== '' ? ', ' : '') . $locality);
+		return $address;
+	}
+
+	private function _quickWaPhoneKey($phone){
+		$digits = preg_replace('/[^0-9]/', '', (string)$phone);
+		return strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+	}
+
+	private function _quickWaCustomerById($storeId, $customerId){
+		if((int)$customerId <= 0 || !$this->db->table_exists('db_customers')) return null;
+		$fields = $this->_quickWaCustomerFields();
+		$this->db->select(implode(',', $fields))->from('db_customers')->where('store_id', (int)$storeId)->where('id', (int)$customerId);
+		if($this->db->field_exists('status', 'db_customers')) $this->db->where('status', 1);
+		if($this->db->field_exists('delete_bit', 'db_customers')) $this->db->where('delete_bit', 0);
+		return $this->db->get()->row();
+	}
+
+	private function _quickWaCustomerByPhone($storeId, $phone){
+		$key = $this->_quickWaPhoneKey($phone);
+		if(strlen($key) < 7 || !$this->db->table_exists('db_customers')) return null;
+		$fields = $this->_quickWaCustomerFields();
+		$phoneFields = array_values(array_filter(['mobile', 'phone'], function($field){
+			return $this->db->field_exists($field, 'db_customers');
+		}));
+		if(!$phoneFields) return null;
+		$this->db->select(implode(',', $fields))->from('db_customers')->where('store_id', (int)$storeId);
+		if($this->db->field_exists('status', 'db_customers')) $this->db->where('status', 1);
+		if($this->db->field_exists('delete_bit', 'db_customers')) $this->db->where('delete_bit', 0);
+		$this->db->group_start();
+		foreach($phoneFields as $index => $field){
+			if($index === 0) $this->db->like($field, substr($key, -7), 'both');
+			else $this->db->or_like($field, substr($key, -7), 'both');
+		}
+		$this->db->group_end()->order_by('id', 'DESC')->limit(40);
+		foreach($this->db->get()->result() as $customer){
+			foreach($phoneFields as $field){
+				if($this->_quickWaPhoneKey($customer->$field ?? '') === $key) return $customer;
+			}
+		}
+		return null;
+	}
+
+	/** Search this store's saved customers for the WhatsApp order form. */
+	public function quick_wa_customer_search(){
+		if(!$this->_can_edit_orders()){
+			$this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(['status'=>'error','message'=>'Access denied']));
+			return;
+		}
+		$term = trim((string)$this->input->get('q', TRUE));
+		if(strlen($term) < 2 || !$this->db->table_exists('db_customers')){
+			$this->output->set_content_type('application/json')->set_output(json_encode(['status'=>'success','customers'=>[]]));
+			return;
+		}
+		$fields = $this->_quickWaCustomerFields();
+		$nameFields = array_values(array_filter(['customer_name', 'customer_code'], function($field){
+			return $this->db->field_exists($field, 'db_customers');
+		}));
+		$phoneFields = array_values(array_filter(['mobile', 'phone'], function($field){
+			return $this->db->field_exists($field, 'db_customers');
+		}));
+		$searchFields = array_merge($nameFields, $phoneFields);
+		if(!$fields || !$searchFields){
+			$this->output->set_content_type('application/json')->set_output(json_encode(['status'=>'success','customers'=>[]]));
+			return;
+		}
+		$this->db->select(implode(',', $fields))->from('db_customers')->where('store_id', (int)get_current_store_id());
+		if($this->db->field_exists('status', 'db_customers')) $this->db->where('status', 1);
+		if($this->db->field_exists('delete_bit', 'db_customers')) $this->db->where('delete_bit', 0);
+		$digits = preg_replace('/[^0-9]/', '', $term);
+		$phoneNeedle = strlen($digits) >= 7 ? substr($digits, -7) : $term;
+		$this->db->group_start();
+		$first = true;
+		foreach($nameFields as $field){
+			if($first){ $this->db->like($field, $term); $first = false; }
+			else $this->db->or_like($field, $term);
+		}
+		foreach($phoneFields as $field){
+			if($first){ $this->db->like($field, $phoneNeedle); $first = false; }
+			else $this->db->or_like($field, $phoneNeedle);
+		}
+		$this->db->group_end()->order_by('customer_name', 'ASC')->limit(15);
+		$customers = [];
+		foreach($this->db->get()->result() as $customer){
+			$phone = trim((string)($customer->mobile ?? '')) ?: trim((string)($customer->phone ?? ''));
+			$customers[] = [
+				'id' => (int)$customer->id,
+				'name' => (string)($customer->customer_name ?? ''),
+				'code' => (string)($customer->customer_code ?? ''),
+				'phone' => $phone,
+				'address' => $this->_quickWaCustomerAddress($customer),
+			];
+		}
+		$this->output->set_content_type('application/json')->set_output(json_encode(['status'=>'success','customers'=>$customers]));
+	}
+
 	public function quick_wa_save(){
 		if(!$this->_can_edit_orders()){
 			$this->session->set_flashdata('error', 'Access denied');
@@ -1496,6 +1681,18 @@ class Online_store extends MY_Controller {
 		$customerName = trim($this->input->post('customer_name', TRUE));
 		$customerPhone = trim($this->input->post('customer_phone', TRUE));
 		$customerAddress = trim($this->input->post('customer_address', TRUE));
+		$customerId = (int)$this->input->post('customer_id');
+		$savedCustomer = $customerId > 0 ? $this->_quickWaCustomerById($storeId, $customerId) : null;
+		if($savedCustomer){
+			$savedPhone = trim((string)($savedCustomer->mobile ?? '')) ?: trim((string)($savedCustomer->phone ?? ''));
+			if($customerPhone !== '' && $this->_quickWaPhoneKey($customerPhone) !== $this->_quickWaPhoneKey($savedPhone)) $savedCustomer = null;
+		}
+		if(!$savedCustomer && $customerPhone !== '') $savedCustomer = $this->_quickWaCustomerByPhone($storeId, $customerPhone);
+		if($savedCustomer){
+			if($customerName === '') $customerName = trim((string)($savedCustomer->customer_name ?? ''));
+			if($customerPhone === '') $customerPhone = trim((string)($savedCustomer->mobile ?? '')) ?: trim((string)($savedCustomer->phone ?? ''));
+			if($customerAddress === '') $customerAddress = $this->_quickWaCustomerAddress($savedCustomer);
+		}
 
 		$requestedItems = [];
 		foreach($productIds as $index => $rawProductId){

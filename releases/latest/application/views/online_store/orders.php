@@ -27,7 +27,7 @@
   <div style="font-size:12px;font-weight:700;color:var(--mp-muted);margin:0 0 6px;">Order status</div>
   <div class="os-filter-tabs">
     <?php foreach($statuses as $key => $label): ?>
-    <?php $query = []; if($key !== 'all') $query['status'] = $key; if(($current_payment_status ?? 'all') !== 'all') $query['payment_status'] = $current_payment_status; ?>
+    <?php $query = array_filter($order_filters ?? [], 'strlen'); if($key !== 'all') $query['status'] = $key; if(($current_payment_status ?? 'all') !== 'all') $query['payment_status'] = $current_payment_status; ?>
     <a href="<?= base_url('online_store/orders'.($query ? '?' . http_build_query($query) : '')); ?>" class="<?= $current_status==$key ? 'active' : ''; ?>"><?= $label; ?></a>
     <?php endforeach; ?>
     <a href="<?= base_url('online_store/payment_statement'); ?>">MartPoint Pay Statement</a>
@@ -40,11 +40,28 @@
   <div class="os-filter-tabs">
     <?php $paymentStatuses = ['all'=>'All payments','unpaid'=>'Unpaid','partially_paid'=>'Partially paid','paid'=>'Paid','failed'=>'Failed','refunded'=>'Refunded']; ?>
     <?php foreach($paymentStatuses as $key => $label): ?>
-      <?php $query = []; if(($current_status ?? 'all') !== 'all') $query['status'] = $current_status; if($key !== 'all') $query['payment_status'] = $key; ?>
+      <?php $query = array_filter($order_filters ?? [], 'strlen'); if(($current_status ?? 'all') !== 'all') $query['status'] = $current_status; if($key !== 'all') $query['payment_status'] = $key; ?>
       <a href="<?= base_url('online_store/orders'.($query ? '?' . http_build_query($query) : '')); ?>" class="<?= ($current_payment_status ?? 'all') === $key ? 'active' : ''; ?>"><?= $label; ?></a>
     <?php endforeach; ?>
   </div>
 </div>
+
+<?php $order_filters = $order_filters ?? array('from'=>'','to'=>''); $order_summary = $order_summary ?? array(); ?>
+<form method="get" action="<?= base_url('online_store/orders'); ?>" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0 0 14px;padding:14px;background:var(--mp-surface);border:1px solid var(--mp-border);border-radius:10px;">
+  <?php if(($current_status ?? 'all') !== 'all'): ?><input type="hidden" name="status" value="<?= htmlspecialchars($current_status, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
+  <?php if(($current_payment_status ?? 'all') !== 'all'): ?><input type="hidden" name="payment_status" value="<?= htmlspecialchars($current_payment_status, ENT_QUOTES, 'UTF-8'); ?>"><?php endif; ?>
+  <div><label for="orders-from">Order date from</label><input id="orders-from" type="date" name="from" value="<?= htmlspecialchars($order_filters['from'], ENT_QUOTES, 'UTF-8'); ?>"></div>
+  <div><label for="orders-to">Order date to</label><input id="orders-to" type="date" name="to" value="<?= htmlspecialchars($order_filters['to'], ENT_QUOTES, 'UTF-8'); ?>"></div>
+  <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-filter"></i> Filter dates</button>
+  <a class="btn btn-default btn-sm" href="<?= base_url('online_store/orders'); ?>">Clear all filters</a>
+</form>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0 0 14px;">
+  <div class="mp-table-wrap" style="padding:14px;"><small>Filtered orders</small><div style="font-size:20px;font-weight:700;"><?= number_format((int)($order_summary['order_count'] ?? $total)); ?></div></div>
+  <div class="mp-table-wrap" style="padding:14px;"><small>Order value (base currency)</small><div style="font-size:20px;font-weight:700;"><?= htmlspecialchars($order_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($order_summary['order_total'] ?? 0), 2); ?></div></div>
+  <div class="mp-table-wrap" style="padding:14px;"><small>Paid order value</small><div style="font-size:20px;font-weight:700;"><?= htmlspecialchars($order_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($order_summary['paid_total'] ?? 0), 2); ?></div></div>
+  <div class="mp-table-wrap" style="padding:14px;"><small>Unpaid / failed value</small><div style="font-size:20px;font-weight:700;"><?= htmlspecialchars($order_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($order_summary['unpaid_total'] ?? 0), 2); ?></div></div>
+</div>
+<?php if(count($orders ?? array()) < (int)$total): ?><p class="text-muted">Showing the latest <?= number_format(count($orders)); ?> matching orders. Use the filters to narrow the results.</p><?php endif; ?>
 
 <div class="mp-table-wrap">
   <div class="mp-card-head"><h3>Online Orders</h3></div>

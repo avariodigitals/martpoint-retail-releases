@@ -43,6 +43,7 @@
 <?php endif; ?>
 
 <?php if(!empty($central_managed)): ?>
+      <?php $this->load->view('payment_provider_choice', array('central_managed'=>$central_managed, 'provider_options'=>$provider_options ?? array(), 'preferred_provider'=>$preferred_provider ?? '')); ?>
       <div class="alert <?= !empty($enabled) ? 'alert-success' : 'alert-warning'; ?> mp-settings-status">
         <i class="fa <?= !empty($enabled) ? 'fa-check-circle' : 'fa-clock-o'; ?>" aria-hidden="true"></i>
         <div><strong><?= !empty($enabled) ? 'Central MartPoint Pay is active' : 'Central MartPoint Pay is off'; ?></strong><br><?= !empty($enabled) ? 'This fleet can activate payments by verifying and saving its payout account below.' : 'A Central administrator must configure the provider keys and enable MartPoint Pay before fleets can activate.'; ?></div>

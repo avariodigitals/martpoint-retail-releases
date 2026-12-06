@@ -348,6 +348,9 @@
         ['Monnify Settings', 'monnify', [
           ['monnify_settings','Settings'], ['monnify_transfers','Send Transfers'],
         ]],
+        ['Payaza Settings', 'payaza', [
+          ['payaza_settings','Settings'],
+        ]],
         ['Print Labels', 'print_labels', [
           ['print_labels','Print'],
         ]],

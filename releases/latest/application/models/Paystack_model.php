@@ -40,6 +40,24 @@ class Paystack_model extends CI_Model {
 		return self::DEFAULT_PLATFORM_FEE_CAP;
 	}
 
+	/** Use the customer's real email when present, otherwise a private stable Paystack alias. */
+	public function checkout_email($email, $store_id, $customer_phone = '', $customer_id = 0, $order_id = 0)
+	{
+		$email = trim((string)$email);
+		if(filter_var($email, FILTER_VALIDATE_EMAIL)) return $email;
+		$phone = preg_replace('/\D+/', '', (string)$customer_phone);
+		$identity = $phone !== '' ? 'phone:'.$phone : ((int)$customer_id > 0
+			? 'customer:'.(int)$customer_id : 'order:'.(int)$order_id);
+		$key = (string)$this->config->item('encryption_key');
+		if($key === ''){
+			try { $token = substr(bin2hex(random_bytes(16)), 0, 28); }
+			catch(Throwable $e) { $token = substr(hash('sha256', uniqid((string)$store_id, true)), 0, 28); }
+		} else {
+			$token = substr(hash_hmac('sha256', (int)$store_id.'|'.$identity, $key), 0, 28);
+		}
+		return 'checkout-'.$token.'@martpoint.com.ng';
+	}
+
 	public function get_settings($store_id = null)
 	{
 		// Fleets read safe settings from Central and proxy provider API calls
@@ -222,6 +240,7 @@ class Paystack_model extends CI_Model {
 	public function generate_payment_link($amount, $email, $metadata = array(), $store_id = null)
 	{
 		if(empty($store_id)) { $store_id = get_current_store_id(); }
+		$email = $this->checkout_email($email, (int)$store_id, $metadata['phone'] ?? '', $metadata['customer_id'] ?? 0, $metadata['sales_id'] ?? ($metadata['order_id'] ?? 0));
 		$reference = 'MP_' . uniqid() . '_' . time();
 		$split = $this->get_split_config($amount, $store_id);
 		if(!$split['status']){ return $split; }
@@ -291,9 +310,8 @@ class Paystack_model extends CI_Model {
 	 * Hosted checkout for an online order that is being paid later, from a link
 	 * in an SMS or email. Unlike generate_payment_link (which invents its own
 	 * reference and settles through db_paystack_payments for the counter), this
-	 * keeps the storefront contract: reference = order_code and the callback is
-	 * the online-order verifier, so the existing verify path, the webhook and the
-	 * amount check all recognise the payment without a new code path.
+	 * creates a unique reference for this attempt and stores its link to the order
+	 * so the callback, webhook and amount checks can reconcile retries safely.
 	 */
 	public function initialize_online_order_checkout($order, $callback_url)
 	{
@@ -306,13 +324,12 @@ class Paystack_model extends CI_Model {
 		if($amount <= 0){
 			return array('status'=>false, 'message'=>'There is nothing left to pay on this order.');
 		}
+		$email = $this->checkout_email((string)($order->customer_email ?? ''), $store_id,
+			(string)($order->customer_phone ?? ''), (int)($order->customer_id ?? 0), (int)$order->id);
 		$split = $this->get_split_config($amount, $store_id);
 		if(!$split['status']){ return $split; }
 		$attempt = $this->create_online_order_payment_attempt($order, $split);
 		if(empty($attempt['status'])) return $attempt;
-		$email = filter_var((string)($order->customer_email ?? ''), FILTER_VALIDATE_EMAIL)
-			? $order->customer_email
-			: 'no-email+' . preg_replace('/[^a-z0-9.-]/i', '', (string)($order->order_code ?: ('order-' . (int)$order->id))) . '@payments.martpoint.app';
 		$post_data = array(
 			'email' => $email,
 			'amount' => (int)round($split['checkout_amount'] * 100),
@@ -427,6 +444,16 @@ class Paystack_model extends CI_Model {
 			->update('db_online_order_paystack_attempts', array('status'=>substr((string)$status, 0, 20), 'updated_at'=>date('Y-m-d H:i:s')));
 	}
 
+	/** Claim a confirmed failed attempt once so callback retries do not resend owner email. */
+	public function claim_online_order_payment_failure($reference, $store_id)
+	{
+		if(!$this->db->table_exists('db_online_order_paystack_attempts')) return false;
+		$this->db->where('reference', (string)$reference)->where('store_id', (int)$store_id)
+			->where_not_in('status', array('failed', 'success'))
+			->update('db_online_order_paystack_attempts', array('status'=>'failed', 'updated_at'=>date('Y-m-d H:i:s')));
+		return $this->db->affected_rows() === 1;
+	}
+
 	public function get_payout_account($store_id = null)
 	{
 		if(empty($store_id)) { $store_id = get_current_store_id(); }
@@ -475,11 +502,29 @@ class Paystack_model extends CI_Model {
 			if(empty($result['success'])) return array('status'=>false, 'message'=>$result['message'] ?? 'MartPoint Pay statement is unavailable.');
 			$transactions = (array)($result['data'] ?? array());
 			$meta = (array)($result['meta'] ?? array());
+			$summary = (array)($result['summary'] ?? array());
 		} else {
 			$result = $this->api_request('GET', $endpoint, null, $store_id);
 			if(empty($result['status'])) return array('status'=>false, 'message'=>$result['message'] ?? 'MartPoint Pay statement is unavailable.');
 			$transactions = (array)($result['data'] ?? array());
 			$meta = (array)($result['raw']['meta'] ?? array());
+			$summary = array('count'=>0, 'amount'=>0.0, 'currency'=>'NGN');
+			$pageCount = max(1, (int)($meta['pageCount'] ?? 1));
+			for($summaryPage=1; $summaryPage<=$pageCount; $summaryPage++){
+				$summaryItems = $summaryPage === $page ? $transactions : null;
+				if($summaryItems === null){
+					$summaryQuery = array_merge(array('subaccount_code'=>(string)$account->provider_subaccount_code, 'perPage'=>50, 'page'=>$summaryPage), $queryFilters);
+					$summaryResult = $this->api_request('GET', '/transaction?'.http_build_query($summaryQuery, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+					if(empty($summaryResult['status'])) return array('status'=>false, 'message'=>'Filtered statement totals could not be confirmed.');
+					$summaryItems = (array)($summaryResult['data'] ?? array());
+				}
+				foreach($summaryItems as $item){
+					if(!is_array($item)) continue;
+					$summary['count']++;
+					$summary['amount'] += ((float)($item['amount'] ?? 0)) / 100;
+					if(!empty($item['currency'])) $summary['currency'] = strtoupper((string)$item['currency']);
+				}
+			}
 		}
 
 		$references = array();
@@ -519,11 +564,10 @@ class Paystack_model extends CI_Model {
 				'date'=>(string)(($transaction['paid_at'] ?? '') ?: ($transaction['created_at'] ?? '')),
 			);
 		}
-		return array('status'=>true, 'rows'=>$rows, 'page'=>$page,
+		return array('status'=>true, 'rows'=>$rows, 'page'=>$page, 'summary'=>$summary,
 			'page_count'=>max(1, (int)($meta['pageCount'] ?? $meta['page_count'] ?? 1)),
 			'total'=>(int)($meta['total'] ?? count($rows)));
 	}
-
 
 	/** Provider-backed successful payments with only the fleet subaccount's actual net share. */
 	public function martpoint_pay_settlements($store_id, $page = 1, array $filters = array())
@@ -554,6 +598,7 @@ class Paystack_model extends CI_Model {
 			$result = $this->messaging_client->paystackSettlements($store_id, $page, array_merge($filters, $dateFilters));
 			if(empty($result['success'])) return array('status'=>false, 'message'=>$result['message'] ?? 'Settlement information is unavailable.');
 			return array('status'=>true, 'rows'=>(array)($result['rows'] ?? array()), 'page'=>$page,
+				'summary'=>(array)($result['summary'] ?? array()),
 				'page_count'=>max(1, (int)($result['meta']['pageCount'] ?? 1)), 'total'=>(int)($result['meta']['total'] ?? 0));
 		}
 
@@ -606,9 +651,70 @@ class Paystack_model extends CI_Model {
 				'payout_status'=>$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending');
 		}
 		$meta = (array)($txResult['raw']['meta'] ?? array());
+		$summary = $this->paystack_settlement_summary($store_id, (string)$account->provider_subaccount_code,
+			max(1, (int)($meta['pageCount'] ?? 1)), $page, $transactions, $dateFilters);
+		if(empty($summary['status'])) return array('status'=>false, 'message'=>$summary['message'] ?? 'Filtered settlement totals could not be confirmed.');
 		return array('status'=>true, 'rows'=>$rows, 'page'=>$page,
+			'summary'=>$summary,
 			'page_count'=>max(1, (int)($meta['pageCount'] ?? 1)), 'total'=>(int)($meta['total'] ?? count($rows)));
 	}
+
+	/** Complete filtered settlement totals across all provider pages, without exposing fee data. */
+	public function paystack_settlement_summary($store_id, $subaccountCode, $pageCount, $currentPage, array $currentTransactions, array $dateFilters = array()){
+		$transactions = array();
+		for($page=1; $page<=$pageCount; $page++){
+			$items = $page === $currentPage ? $currentTransactions : null;
+			if($items === null){
+				$query = array('subaccount_code'=>$subaccountCode, 'status'=>'success', 'perPage'=>50, 'page'=>$page);
+				$query = array_merge($query, $dateFilters);
+				$result = $this->api_request('GET', '/transaction?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+				if(empty($result['status'])) return array('status'=>false, 'message'=>'Filtered settlement totals could not be confirmed.');
+				$items = (array)($result['data'] ?? array());
+			}
+			foreach($items as $item) if(is_array($item) && strtolower((string)($item['status'] ?? '')) === 'success') $transactions[] = $item;
+		}
+		$subaccount = $this->api_request('GET', '/subaccount/'.rawurlencode($subaccountCode), null, $store_id);
+		$subaccountId = (int)($subaccount['data']['id'] ?? 0);
+		if(empty($subaccount['status']) || $subaccountId < 1) return array('status'=>false, 'message'=>'Payout totals could not be confirmed by Paystack.');
+		$settlementIds = array();
+		foreach($transactions as $item){ $id=(int)($item['settlement'] ?? 0); if($id > 0) $settlementIds[$id]=true; }
+		$settlements = array();
+		if($settlementIds){
+			$settlementPageCount = 1;
+			for($page=1; $page<=$settlementPageCount; $page++){
+				$result = $this->api_request('GET', '/settlement?'.http_build_query(array('subaccount'=>$subaccountId,'perPage'=>100,'page'=>$page), '', '&', PHP_QUERY_RFC3986), null, $store_id);
+				if(empty($result['status'])) return array('status'=>false, 'message'=>'Payout status totals could not be confirmed.');
+				foreach((array)($result['data'] ?? array()) as $item) if(isset($item['id'])) $settlements[(int)$item['id']]=$item;
+				$meta=(array)($result['raw']['meta'] ?? array());
+				$settlementPageCount = max($settlementPageCount, (int)($meta['pageCount'] ?? 1));
+				if(count(array_intersect(array_keys($settlementIds),array_keys($settlements))) === count($settlementIds)) break;
+			}
+		}
+		$summary = array('count'=>count($transactions), 'net_share'=>0.0, 'paid_out'=>0.0, 'awaiting_payout'=>0.0,
+			'payout_failed'=>0.0, 'amount_unconfirmed'=>0, 'currency'=>'NGN');
+		foreach($transactions as $item){
+			$share=$item['fees_split']['subaccount'] ?? null;
+			if(!is_numeric($share)){
+				$reference=trim((string)($item['reference'] ?? ''));
+				if($reference !== ''){
+					$verified=$this->api_request('GET','/transaction/verify/'.rawurlencode($reference),null,$store_id);
+					$share=$verified['data']['fees_split']['subaccount'] ?? null;
+					if(empty($verified['status']) || strtolower((string)($verified['data']['status'] ?? '')) !== 'success') $share=null;
+				}
+			}
+			if(!is_numeric($share)){ $summary['amount_unconfirmed']++; continue; }
+			$amount=(float)$share/100; $summary['net_share'] += $amount;
+			if(!empty($item['currency'])) $summary['currency']=strtoupper((string)$item['currency']);
+			$settlement=$settlements[(int)($item['settlement'] ?? 0)] ?? null;
+			$status=$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending';
+			if(in_array($status,array('success','paid','settled'),true)) $summary['paid_out'] += $amount;
+			elseif(in_array($status,array('failed','reversed'),true)) $summary['payout_failed'] += $amount;
+			else $summary['awaiting_payout'] += $amount;
+		}
+		$summary['status']=true;
+		return $summary;
+	}
+
 
 	/** Refresh the locally displayed verification state from Paystack's current record. */
 	public function refresh_payout_account_status($store_id = null)

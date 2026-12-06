@@ -33,8 +33,32 @@ class Paystack extends MY_Controller {
 		$invoice = $this->_publicInvoice($token);
 		if(!$invoice){ show_404(); return; }
 		$storeId = (int)$invoice->store_id;
-		if(!$this->paystack->is_enabled($storeId)){
-			$this->session->set_flashdata('invoice_payment_error', 'MartPoint Pay is not available for this store yet.');
+		$this->load->model('payment_provider_model', 'payment_providers');
+		$selectedProvider = $this->payment_providers->preferred($storeId);
+		if($selectedProvider === 'monnify'){
+			// Keep a previously opened Paystack checkout usable after a fleet switch.
+			$pendingPaystack = $this->db->where('store_id',$storeId)->where('sales_id',(int)$invoice->id)
+				->where('payment_status','pending')->get('db_paystack_payments')->result();
+			foreach($pendingPaystack as $pendingPayment){
+				$meta = json_decode((string)($pendingPayment->meta_data ?? ''), true);
+				if(is_array($meta) && hash_equals($token, (string)($meta['invoice_payment_token'] ?? ''))
+					&& !empty($pendingPayment->paystack_authorization_url)){
+					redirect($pendingPayment->paystack_authorization_url); return;
+				}
+			}
+			$this->_startMonnifyInvoiceCheckout($invoice, $token);
+			return;
+		}
+		if($selectedProvider === 'nomba'){
+			$this->_startNombaInvoiceCheckout($invoice,$token);
+			return;
+		}
+		if($selectedProvider === 'payaza'){
+			$this->_startPayazaInvoiceCheckout($invoice,$token);
+			return;
+		}
+		if($selectedProvider !== 'paystack'){
+			$this->session->set_flashdata('invoice_payment_error', 'The selected payment provider is not available for this store yet.');
 			redirect('invoice/pay/'.rawurlencode($token)); return;
 		}
 
@@ -70,15 +94,16 @@ class Paystack extends MY_Controller {
 				throw new RuntimeException('Online invoice payments are not active for this store yet.');
 			}
 			if(empty($locked->customer_id) || (int)$locked->customer_id === 1){
-				throw new RuntimeException('This invoice has no customer email address for online payment. Contact the store.');
+				throw new RuntimeException('This invoice needs a customer record before online payment can start. Contact the store.');
 			}
 			$customer = $this->db->where('id',(int)$locked->customer_id)->get('db_customers')->row();
-			$email = filter_var((string)($customer->email ?? ''), FILTER_VALIDATE_EMAIL);
-			if(!$email) throw new RuntimeException('The customer email on this invoice is missing or invalid. Contact the store.');
+			if(!$customer) throw new RuntimeException('The customer record for this invoice could not be found. Contact the store.');
+			$email = filter_var((string)($customer->email ?? ''), FILTER_VALIDATE_EMAIL) ? $customer->email : '';
 
 			$metadata = array(
 				'purpose'=>'fleet_invoice_payment', 'sales_id'=>(int)$locked->id,
 				'customer_id'=>(int)$locked->customer_id, 'store_id'=>$storeId,
+				'phone'=>(string)($customer->mobile ?? ($customer->phone ?? '')),
 				'invoice_payment_token'=>$token
 			);
 			$result = $this->paystack->generate_payment_link($due, $email, $metadata, $storeId);
@@ -128,6 +153,116 @@ class Paystack extends MY_Controller {
 		}
 	}
 
+	private function _startNombaInvoiceCheckout($invoice,$token){
+		$storeId=(int)$invoice->store_id;$this->load->model('nomba_model','nomba');$this->db->trans_begin();
+		try{
+			$this->db->query('SELECT id FROM db_store WHERE id=? FOR UPDATE',array($storeId));
+			$locked=$this->db->query('SELECT * FROM db_sales WHERE id=? AND store_id=? AND invoice_payment_token=? FOR UPDATE',array((int)$invoice->id,$storeId,$token))->row();
+			if(!$locked||$locked->sales_status!=='Final')throw new RuntimeException('This invoice is not available for payment.');
+			$paid=$this->db->query('SELECT COALESCE(SUM(payment),0) AS paid FROM db_salespayments WHERE sales_id=? AND status=1 AND COALESCE(confirmation_status,1)=1',array((int)$locked->id))->row();
+			$due=round((float)$locked->grand_total-(float)($paid->paid??0),2);if($due<=0){$this->db->trans_commit();redirect('invoice/pay/'.rawurlencode($token));return;}
+			$pending=$this->db->where('store_id',$storeId)->where('sales_id',(int)$locked->id)->where('payment_status','PENDING')->get('db_nomba_payments')->result();
+			foreach($pending as $p){$meta=json_decode((string)$p->meta_data,true);if(is_array($meta)&&hash_equals($token,(string)($meta['invoice_payment_token']??''))&&!empty($p->checkout_url)){$this->db->trans_commit();redirect($p->checkout_url);return;}}
+			if($this->db->where('sales_id',(int)$locked->id)->where('status',0)->where('confirmation_status',0)->count_all_results('db_salespayments')>0)throw new RuntimeException('A payment for this invoice is awaiting confirmation. Contact the store before starting another checkout.');
+			if(empty($locked->customer_id)||(int)$locked->customer_id===1)throw new RuntimeException('This invoice has no customer email address for online payment. Contact the store.');
+			$customer=$this->db->where('id',(int)$locked->customer_id)->get('db_customers')->row();$email=filter_var((string)($customer->email??''),FILTER_VALIDATE_EMAIL);
+			if(!$email)throw new RuntimeException('The customer email on this invoice is missing or invalid. Contact the store.');
+			$init=$this->nomba->init_transaction($due,array('name'=>(string)($customer->customer_name??''),'email'=>$email),array('purpose'=>'fleet_invoice_payment','sales_id'=>(int)$locked->id,'customer_id'=>(int)$locked->customer_id,'store_id'=>$storeId,'invoice_payment_token'=>$token,'callback_url'=>base_url('nomba/callback')),$storeId);
+			if(empty($init['status']))throw new RuntimeException($init['message']??'Nomba could not start checkout.');
+			$ref=(string)$init['payment_reference'];$paymentRow=array('store_id'=>$storeId,'payment_code'=>function_exists('get_init_code')?get_init_code('sales_payment',$storeId):('MP-'.strtoupper(substr($ref,-12))),'count_id'=>function_exists('get_count_id')?get_count_id('db_salespayments',$storeId):0,'sales_id'=>(int)$locked->id,'payment_date'=>date('Y-m-d'),'payment_type'=>'Nomba','payment_mode_id'=>null,'payment'=>$due,'payment_note'=>'Customer invoice payment via Nomba','payment_reference'=>$ref,'confirmation_status'=>0,'created_date'=>date('Y-m-d'),'created_time'=>date('h:i:s a'),'created_by'=>'Nomba','system_ip'=>$this->input->ip_address(),'system_name'=>gethostname()?:'MartPoint','status'=>0,'account_id'=>null,'customer_id'=>(int)$locked->customer_id,'advance_adjusted'=>0,'cheque_number'=>null,'cheque_period'=>null,'cheque_status'=>'Pending');
+			foreach(array_keys($paymentRow) as $column)if(!$this->db->field_exists($column,'db_salespayments'))unset($paymentRow[$column]);
+			if(!$this->db->insert('db_salespayments',$paymentRow))throw new RuntimeException('Nomba started checkout but the invoice payment could not be linked.');
+			if(!$this->nomba->record_sales_payment($ref,$storeId,(int)$locked->id,(int)$locked->customer_id,$due,(float)$init['checkout_amount'],array('purpose'=>'fleet_invoice_payment','invoice_payment_token'=>$token,'checkout_url'=>$init['checkout_url'])))throw new RuntimeException('Nomba payment reference could not be saved.');
+			$this->db->trans_commit();redirect((string)$init['checkout_url']);
+		}catch(Throwable $e){$this->db->trans_rollback();log_message('error','Invoice Nomba checkout failed: '.$e->getMessage());$data=$this->_invoicePageData($invoice,$token);$data['error']=$e->getMessage();$this->load->view('paystack_invoice',$data);}
+	}
+
+	private function _startPayazaInvoiceCheckout($invoice,$token){
+		$storeId=(int)$invoice->store_id;$this->load->model('payaza_model','payaza');
+		$this->db->trans_begin();
+		try{
+			$this->db->query('SELECT id FROM db_store WHERE id=? FOR UPDATE',array($storeId));
+			$locked=$this->db->query('SELECT * FROM db_sales WHERE id=? AND store_id=? AND invoice_payment_token=? FOR UPDATE',array((int)$invoice->id,$storeId,$token))->row();
+			if(!$locked||$locked->sales_status!=='Final')throw new RuntimeException('This invoice is not available for payment.');
+			$paid=$this->db->query('SELECT COALESCE(SUM(payment),0) AS paid FROM db_salespayments WHERE sales_id=? AND status=1 AND COALESCE(confirmation_status,1)=1',array((int)$locked->id))->row();
+			$due=round((float)$locked->grand_total-(float)($paid->paid??0),2);if($due<=0){$this->db->trans_commit();redirect('invoice/pay/'.rawurlencode($token));return;}
+			if(empty($locked->customer_id)||(int)$locked->customer_id===1)throw new RuntimeException('This invoice has no customer email address for online payment. Contact the store.');
+			$customer=$this->db->where('id',(int)$locked->customer_id)->get('db_customers')->row();$email=filter_var((string)($customer->email??''),FILTER_VALIDATE_EMAIL);
+			if(!$email)throw new RuntimeException('The customer email on this invoice is missing or invalid. Contact the store.');
+			$pending=$this->db->where('store_id',$storeId)->where('sales_id',(int)$locked->id)->where('payment_status','PENDING')->get('db_payaza_payments')->result();$existing=null;
+			foreach($pending as $p){$meta=json_decode((string)$p->meta_data,true);if(is_array($meta)&&hash_equals($token,(string)($meta['invoice_payment_token']??''))){$existing=$p;break;}}
+			if(!$existing&&$this->db->where('sales_id',(int)$locked->id)->where('status',0)->where('confirmation_status',0)->count_all_results('db_salespayments')>0)throw new RuntimeException('A payment for this invoice is awaiting confirmation. Contact the store before starting another checkout.');
+			$init=$this->payaza->checkout_for_amount($due,array('name'=>(string)($customer->customer_name??''),'email'=>$email,'phone'=>(string)($customer->mobile??'')),$storeId,$existing?(string)$existing->payment_reference:null);
+			if(empty($init['status']))throw new RuntimeException($init['message']??'Payaza could not start checkout.');
+			if(!$existing){$ref=(string)$init['reference'];$paymentRow=array('store_id'=>$storeId,'payment_code'=>function_exists('get_init_code')?get_init_code('sales_payment',$storeId):('MP-'.strtoupper(substr($ref,-12))),'count_id'=>function_exists('get_count_id')?get_count_id('db_salespayments',$storeId):0,'sales_id'=>(int)$locked->id,'payment_date'=>date('Y-m-d'),'payment_type'=>'Payaza','payment_mode_id'=>null,'payment'=>$due,'payment_note'=>'Customer invoice payment via Payaza','payment_reference'=>$ref,'confirmation_status'=>0,'created_date'=>date('Y-m-d'),'created_time'=>date('h:i:s a'),'created_by'=>'Payaza','system_ip'=>$this->input->ip_address(),'system_name'=>gethostname()?:'MartPoint','status'=>0,'account_id'=>null,'customer_id'=>(int)$locked->customer_id,'advance_adjusted'=>0,'cheque_number'=>null,'cheque_period'=>null,'cheque_status'=>'Pending');
+				foreach(array_keys($paymentRow) as $column)if(!$this->db->field_exists($column,'db_salespayments'))unset($paymentRow[$column]);
+				if(!$this->db->insert('db_salespayments',$paymentRow))throw new RuntimeException('Payaza checkout could not be linked to this invoice.');
+				if(!$this->payaza->record_sales_payment($ref,$storeId,(int)$locked->id,(int)$locked->customer_id,$due,(float)$init['amount'],array('purpose'=>'fleet_invoice_payment','invoice_payment_token'=>$token)))throw new RuntimeException('Payaza payment reference could not be saved.');
+			}
+			$this->db->trans_commit();$data=$this->_invoicePageData($invoice,$token);$data['payaza_checkout']=$init;$this->load->view('payaza_invoice_checkout',$data);
+		}catch(Throwable $e){$this->db->trans_rollback();log_message('error','Invoice Payaza checkout failed: '.$e->getMessage());$data=$this->_invoicePageData($invoice,$token);$data['error']=$e->getMessage();$this->load->view('paystack_invoice',$data);}
+	}
+
+	/** Start an invoice balance checkout through the store's selected Monnify account. */
+	private function _startMonnifyInvoiceCheckout($invoice, $token){
+		$storeId = (int)$invoice->store_id;
+		$this->load->model('monnify_model', 'monnify');
+		$this->db->trans_begin();
+		try{
+			$this->db->query('SELECT id FROM db_store WHERE id=? FOR UPDATE', array($storeId));
+			$locked = $this->db->query('SELECT * FROM db_sales WHERE id=? AND store_id=? AND invoice_payment_token=? FOR UPDATE', array((int)$invoice->id, $storeId, $token))->row();
+			if(!$locked || $locked->sales_status !== 'Final') throw new RuntimeException('This invoice is not available for payment.');
+			$paid = $this->db->query('SELECT COALESCE(SUM(payment),0) AS paid FROM db_salespayments WHERE sales_id=? AND status=1 AND COALESCE(confirmation_status,1)=1', array((int)$locked->id))->row();
+			$due = round((float)$locked->grand_total - (float)($paid->paid ?? 0), 2);
+			if($due <= 0){ $this->db->trans_commit(); redirect('invoice/pay/'.rawurlencode($token)); return; }
+			$pending = $this->monnify->get_pending_payments($storeId);
+			foreach($pending as $payment){
+				$meta = json_decode((string)($payment->meta_data ?? ''), true);
+				if(!is_array($meta) || empty($meta['invoice_payment_token']) || !hash_equals($token,(string)$meta['invoice_payment_token'])) continue;
+				if(abs((float)($meta['invoice_due'] ?? $payment->amount) - $due) < 0.01 && !empty($payment->checkout_url)){
+					$this->db->trans_commit(); redirect($payment->checkout_url); return;
+				}
+				throw new RuntimeException('A Monnify checkout is already open for this invoice. Use the existing checkout or contact the store before retrying.');
+			}
+			$otherPending = $this->db->where('sales_id',(int)$locked->id)->where('status',0)->where('confirmation_status',0)->count_all_results('db_salespayments');
+			if($otherPending > 0) throw new RuntimeException('A payment for this invoice is awaiting confirmation. Contact the store before starting another checkout.');
+			if(empty($locked->customer_id) || (int)$locked->customer_id === 1) throw new RuntimeException('This invoice has no customer email address for online payment. Contact the store.');
+			$customer = $this->db->where('id',(int)$locked->customer_id)->get('db_customers')->row();
+			$email = filter_var((string)($customer->email ?? ''), FILTER_VALIDATE_EMAIL);
+			if(!$email) throw new RuntimeException('The customer email on this invoice is missing or invalid. Contact the store.');
+			$settings = $this->monnify->get_settings($storeId);
+			if(!$settings || (int)($settings->enabled ?? 0) !== 1) throw new RuntimeException('Monnify is not active for this store yet.');
+			$payout = $this->monnify->get_payout_account($storeId);
+			$feePolicy = (string)($payout->checkout_fee_policy ?? 'buyer_pays_all');
+			$metadata = array('purpose'=>'fleet_invoice_payment','sales_id'=>(int)$locked->id,
+				'customer_id'=>(int)$locked->customer_id,'store_id'=>$storeId,'invoice_payment_token'=>$token,'invoice_due'=>$due,
+				'checkout_fee_policy'=>$feePolicy,'callback_url'=>base_url('monnify/callback'));
+			$result = $this->monnify->init_transaction($due, array('name'=>(string)($customer->customer_name ?? ''),'email'=>$email), $metadata, $storeId);
+			if(empty($result['status'])) throw new RuntimeException($result['message'] ?? 'Monnify could not start checkout.');
+			$url = trim((string)($result['checkout_url'] ?? ''));
+			$reference = trim((string)($result['payment_reference'] ?? ''));
+			if($reference === '' || !preg_match('~^https://~i',$url)) throw new RuntimeException('Monnify did not return a secure checkout link. Contact the store before paying again.');
+			$this->db->where('payment_reference',$reference)->where('store_id',$storeId)->update('db_monnify_payments', array('sales_id'=>(int)$locked->id,'customer_id'=>(int)$locked->customer_id));
+			$this->load->helper('date');
+			$paymentRow = array('store_id'=>$storeId,'payment_code'=>function_exists('get_init_code')?get_init_code('sales_payment',$storeId):('MP-'.strtoupper(substr($reference,-12))),
+				'count_id'=>function_exists('get_count_id')?get_count_id('db_salespayments',$storeId):0,'sales_id'=>(int)$locked->id,
+				'payment_date'=>date('Y-m-d'),'payment_type'=>'Moniepoint','payment_mode_id'=>null,'payment'=>$due,
+				'payment_note'=>'Customer invoice payment via Monnify','payment_reference'=>$reference,'confirmation_status'=>0,
+				'created_date'=>date('Y-m-d'),'created_time'=>date('h:i:s a'),'created_by'=>'Monnify','system_ip'=>$this->input->ip_address(),
+				'system_name'=>gethostname() ?: 'MartPoint','status'=>0,'account_id'=>null,'customer_id'=>(int)$locked->customer_id,
+				'advance_adjusted'=>0,'cheque_number'=>null,'cheque_period'=>null,'cheque_status'=>'Pending');
+			foreach(array_keys($paymentRow) as $column){ if(!$this->db->field_exists($column,'db_salespayments')) unset($paymentRow[$column]); }
+			if(!$this->db->insert('db_salespayments',$paymentRow)) throw new RuntimeException('Monnify started checkout but the invoice payment could not be linked. Contact the store before paying again.');
+			$this->db->trans_commit();
+			redirect($url);
+		}catch(Throwable $e){
+			$this->db->trans_rollback();
+			log_message('error','Invoice Monnify checkout failed: '.$e->getMessage());
+			$data = $this->_invoicePageData($invoice, $token); $data['error'] = $e->getMessage();
+			$this->load->view('paystack_invoice', $data);
+		}
+	}
+
 	private function _publicInvoice($token)
 	{
 		$token = strtolower(trim((string)$token));
@@ -143,11 +278,13 @@ class Paystack extends MY_Controller {
 		$items = $this->db->select("COALESCE(NULLIF(TRIM(i.item_name),''),NULLIF(TRIM(si.description),''),'Item') AS item_name, si.sales_qty, si.unit_total_cost, si.total_cost")
 			->from('db_salesitems si')->join('db_items i','i.id=si.item_id','left')->where('si.sales_id',(int)$invoice->id)->get()->result();
 		$store = function_exists('get_store_details') ? get_store_details((int)$invoice->store_id) : null;
+		$this->load->model('payment_provider_model', 'payment_providers');
+		$provider = $this->payment_providers->preferred((int)$invoice->store_id);
 		return array(
 			'invoice'=>$invoice, 'store_name'=>(string)($store->store_name ?? 'MartPoint Store'),
 			'items'=>$items,
 			'paid'=>(float)($paid->paid ?? 0), 'due'=>max(0,round((float)$invoice->grand_total-(float)($paid->paid ?? 0),2)),
-			'paystack_active'=>$this->paystack->is_enabled((int)$invoice->store_id),
+			'paystack_active'=>$provider === 'paystack', 'payment_provider'=>$provider,
 			'payment_result'=>(string)$this->input->get('payment', TRUE),
 			'error'=>$this->session->flashdata('invoice_payment_error'),
 			'csrf_name'=>$this->security->get_csrf_token_name(), 'csrf_hash'=>$this->security->get_csrf_hash(),
@@ -166,6 +303,9 @@ class Paystack extends MY_Controller {
 		$data=$this->data;
 		$data['page_title']='MartPoint Pay';
 		$data['settings']=$this->paystack->get_settings();
+		$this->load->model('payment_provider_model', 'payment_providers');
+		$data['provider_options'] = $this->payment_providers->options((int)get_current_store_id());
+		$data['preferred_provider'] = $this->payment_providers->preferred((int)get_current_store_id());
 		$data['payout_account']=$this->paystack->refresh_payout_account_status((int)get_current_store_id());
 		$data['central_managed'] = !function_exists('mp_is_central') || !mp_is_central();
 		$data['payout_edit_policy_available'] = true;
@@ -307,8 +447,8 @@ class Paystack extends MY_Controller {
 
 	// Generate payment link (AJAX)
 	public function generate_link(){
-		if(!$this->paystack->is_enabled()){
-			echo json_encode(array('status'=>false, 'message'=>'MartPoint Pay is not enabled'));
+		if(!$this->provider_selected_for_store('paystack', (int)get_current_store_id())){
+			echo json_encode(array('status'=>false, 'message'=>'Paystack is not the active payment provider for this store, or its payout account is not ready.'));
 			return;
 		}
 
@@ -321,10 +461,6 @@ class Paystack extends MY_Controller {
 
 		if($amount <= 0){
 			echo json_encode(array('status'=>false, 'message'=>'Invalid amount'));
-			return;
-		}
-		if(empty($email)){
-			echo json_encode(array('status'=>false, 'message'=>'Customer email is required'));
 			return;
 		}
 		if($sales_id <= 0 || $store_id <= 0){
@@ -489,7 +625,7 @@ class Paystack extends MY_Controller {
 		// Resolve the owning store from the payment target — webhooks carry no
 		// session, so get_current_store_id() would pick the wrong keys.
 		$this->load->model('storefront_model');
-		$order = $this->storefront_model->getOrderByPaymentReference($reference);
+		$order = $this->storefront_model->getOrderByPaymentReference($reference, 'paystack');
 
 		if($order){
 			// Online-store order: verify signature with THAT store's keys.
@@ -723,7 +859,12 @@ class Paystack extends MY_Controller {
 
 	// Check if Paystack is enabled for this store (API)
 	public function is_enabled(){
-		echo json_encode(array('enabled' => $this->paystack->is_enabled()));
+		echo json_encode(array('enabled' => $this->provider_selected_for_store('paystack', (int)get_current_store_id())));
+	}
+
+	private function provider_selected_for_store($provider, $store_id){
+		$this->load->model('payment_provider_model', 'payment_providers');
+		return $this->payment_providers->preferred((int)$store_id) === $provider;
 	}
 
 	// Get public key for frontend JS

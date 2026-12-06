@@ -7,7 +7,7 @@ class Monnify extends MY_Controller {
 		// The webhook endpoint receives signed POSTs from Monnify — there is
 		// no merchant session, so it must skip the dashboard auth gate.
 		// Authenticity is enforced by verify_webhook_signature() inside.
-		if(strtolower($this->router->fetch_method()) !== 'webhook'){
+		if(!in_array(strtolower($this->router->fetch_method()), array('webhook','callback'), true)){
 			$this->load_global();
 		}
 		$this->load->model('monnify_model','monnify');
@@ -20,6 +20,9 @@ class Monnify extends MY_Controller {
 		$data['page_title']='Monnify Settings';
 		$data['settings']=$this->monnify->get_settings();
 		$data['payout_account']=$this->monnify->get_payout_account();
+		$this->load->model('payment_provider_model', 'payment_providers');
+		$data['provider_options'] = $this->payment_providers->options((int)get_current_store_id());
+		$data['preferred_provider'] = $this->payment_providers->preferred((int)get_current_store_id());
 		$data['central_managed'] = function_exists('mp_is_central') && !mp_is_central()
 			&& $this->db->table_exists('db_payment_gateway_accounts')
 			&& $this->db->where('provider', 'monnify')->count_all_results('db_payment_gateway_accounts') > 0;
@@ -39,6 +42,10 @@ class Monnify extends MY_Controller {
 		$CUR_DATE = $this->data['CUR_DATE'];
 		$CUR_TIME = $this->data['CUR_TIME'];
 		$CUR_USERNAME = $this->data['CUR_USERNAME'];
+		$currentSettings = $this->monnify->get_settings(get_current_store_id());
+		$feeType = $this->input->post('platform_fee_type', TRUE);
+		if(!in_array($feeType, array('none','percentage','flat'), true)) $feeType = 'none';
+		$feeValue = max(0, (float)$this->input->post('platform_fee_value'));
 
 		$data = array(
 			'api_key' => $this->input->post('api_key', TRUE),
@@ -48,8 +55,11 @@ class Monnify extends MY_Controller {
 			'enabled' => $this->input->post('enabled', TRUE) ?? 0,
 			'disbursements_enabled' => $this->input->post('disbursements_enabled', TRUE) ?? 0,
 			'test_mode' => $this->input->post('test_mode', TRUE) ?? 1,
-			'platform_fee_type' => in_array($this->input->post('platform_fee_type', TRUE), array('none','percentage','flat'), true) ? $this->input->post('platform_fee_type', TRUE) : 'none',
-			'platform_fee_value' => max(0, (float)$this->input->post('platform_fee_value')),
+			'platform_fee_type' => $feeType,
+			'platform_fee_value' => $feeValue,
+			'platform_fee_percent' => $feeType === 'percentage' ? min(100, $feeValue) : 0,
+			'platform_fee_fixed' => $feeType === 'flat' ? $feeValue : 0,
+			'platform_fee_cap' => max(0, (float)($currentSettings->platform_fee_cap ?? 3000)),
 			'fee_bearer' => $this->input->post('fee_bearer', TRUE) === 'merchant' ? 'merchant' : 'platform',
 			'callback_url' => base_url('monnify/callback'),
 			// Invalidate any cached token — keys may have changed
@@ -59,6 +69,12 @@ class Monnify extends MY_Controller {
 			'created_time' => $CUR_TIME,
 			'created_by' => $CUR_USERNAME
 		);
+		$settingsTable = $this->db->table_exists('db_payment_gateway_accounts')
+			&& $this->db->where('provider','monnify')->count_all_results('db_payment_gateway_accounts') > 0
+			? 'db_payment_gateway_accounts' : 'db_monnify_settings';
+		foreach(array_keys($data) as $column){
+			if(!$this->db->field_exists($column, $settingsTable)) unset($data[$column]);
+		}
 
 		if($this->monnify->save_settings($data)){
 			echo "success";
@@ -69,8 +85,8 @@ class Monnify extends MY_Controller {
 
 	// Generate checkout link (AJAX) — hosted page, card/transfer/USSD
 	public function generate_link(){
-		if(!$this->monnify->is_enabled()){
-			echo json_encode(array('status'=>false, 'message'=>'Monnify is not enabled'));
+		if(!$this->provider_selected_for_store('monnify')){
+			echo json_encode(array('status'=>false, 'message'=>'Monnify is not the active payment provider for this store, or its payout account is not ready.'));
 			return;
 		}
 
@@ -107,8 +123,8 @@ class Monnify extends MY_Controller {
 
 	// Pay-with-transfer (AJAX) — dynamic account number for the POS screen
 	public function generate_transfer_account(){
-		if(!$this->monnify->is_enabled()){
-			echo json_encode(array('status'=>false, 'message'=>'Monnify is not enabled'));
+		if(!$this->provider_selected_for_store('monnify')){
+			echo json_encode(array('status'=>false, 'message'=>'Monnify is not the active payment provider for this store, or its payout account is not ready.'));
 			return;
 		}
 
@@ -245,6 +261,11 @@ class Monnify extends MY_Controller {
 		if(!empty($event_data['paymentReference'])){
 			$local = $this->monnify->get_payment_by_reference($event_data['paymentReference']);
 			if($local) { $store_id = $local->store_id; }
+			if($this->db->table_exists('db_online_order_payment_attempts')){
+				$online = $this->db->where('provider','monnify')->where('provider_order_id',(string)$event_data['paymentReference'])
+					->get('db_online_order_payment_attempts')->row();
+				if($online) $store_id = (int)$online->store_id;
+			}
 		} elseif(!empty($event_data['reference'])){
 			$local = $this->monnify->get_transfer_by_reference($event_data['reference']);
 			if($local) { $store_id = $local->store_id; }
@@ -271,6 +292,11 @@ class Monnify extends MY_Controller {
 				$ref = $event_data['paymentReference'] ?? '';
 				if(!empty($ref)){
 					$known = $this->monnify->get_payment_by_reference($ref);
+					$onlineAttempt = null;
+					if($this->db->table_exists('db_online_order_payment_attempts')){
+						$onlineAttempt = $this->db->where('provider','monnify')->where('provider_order_id',(string)$ref)
+							->where('store_id',(int)$store_id)->get('db_online_order_payment_attempts')->row();
+					}
 					$this->monnify->update_payment_status($ref, $event_data['paymentStatus'] ?? 'PAID', array(
 						'payment_method' => $event_data['paymentMethod'] ?? null,
 						'paid_on' => isset($event_data['paidOn']) ? date('Y-m-d H:i:s', strtotime($event_data['paidOn'])) : null,
@@ -279,15 +305,20 @@ class Monnify extends MY_Controller {
 					));
 					$paid_amt = isset($event_data['amountPaid']) ? (float)$event_data['amountPaid'] : null;
 					$ev_currency = $event_data['currencyCode'] ?? ($event_data['currency'] ?? 'NGN');
-					if($known && $paid_amt !== null && $this->monnify->payment_matches($ref, $paid_amt, $ev_currency)){
+					if($known && !$onlineAttempt && $paid_amt !== null && $this->monnify->payment_matches($ref, $paid_amt, $ev_currency)){
 						$this->monnify->confirm_sales_payment($ref);
+					}
+					if($onlineAttempt){
+						$this->load->library('storefront_gateway_payment_processor');
+						$fulfilled = $this->storefront_gateway_payment_processor->verifyAndFulfilMonnify($ref, (int)$onlineAttempt->store_id);
+						if(empty($fulfilled['status'])) log_message('error','Monnify storefront payment '.$ref.' verified by webhook but fulfilment is pending: '.($fulfilled['message'] ?? 'unknown error'));
 					}
 
 					// Reconciliation: no local payment link → unmatched;
 					// settled amount disagrees with initiated amount → discrepancy.
 					$this->load->model('payment_reconcile_model','recon');
 					$paid_amt = isset($event_data['amountPaid']) ? (float)$event_data['amountPaid'] : null;
-					if(!$known){
+					if(!$known && !$onlineAttempt){
 						$this->recon->queue((int)$store_id, array(
 							'exception_type' => 'unmatched',
 							'provider'       => 'monnify',
@@ -297,7 +328,7 @@ class Monnify extends MY_Controller {
 							'detected_by'    => 'webhook',
 							'payload'        => $event_data,
 						));
-					} else {
+					} elseif($known && !$onlineAttempt) {
 						$ev_currency = $event_data['currencyCode'] ?? ($event_data['currency'] ?? null);
 						$currency_mismatch = !empty($ev_currency) && !empty($known->currency)
 							&& strtoupper($ev_currency) !== strtoupper($known->currency);
@@ -424,7 +455,12 @@ class Monnify extends MY_Controller {
 
 	// Check if Monnify is enabled for this store (API)
 	public function is_enabled(){
-		echo json_encode(array('enabled' => $this->monnify->is_enabled()));
+		echo json_encode(array('enabled' => $this->provider_selected_for_store('monnify')));
+	}
+
+	private function provider_selected_for_store($provider){
+		$this->load->model('payment_provider_model', 'payment_providers');
+		return $this->payment_providers->preferred((int)get_current_store_id()) === $provider;
 	}
 
 	// Public config for the frontend checkout SDK

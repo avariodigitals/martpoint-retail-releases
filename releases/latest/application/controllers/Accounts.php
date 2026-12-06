@@ -52,6 +52,7 @@ class Accounts extends MY_Controller {
 		$this->load->model('paystack_model', 'paystack');
 		$result = $this->paystack->martpoint_pay_settlements((int)get_current_store_id(), $page, $filters);
 		$data['settlement_rows'] = $result['rows'] ?? array();
+		$data['settlement_summary'] = (array)($result['summary'] ?? array());
 		$data['settlement_page'] = (int)($result['page'] ?? $page);
 		$data['settlement_page_count'] = (int)($result['page_count'] ?? 1);
 		$data['settlement_filters'] = $filters;

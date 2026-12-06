@@ -35,14 +35,14 @@
 		<div class="alert" style="background:#ecfdf3;color:#067647">This invoice is fully paid. Thank you.</div>
 	<?php elseif($invoice->sales_status !== 'Final'): ?>
 		<div class="alert">This invoice is not yet available for payment. Please contact the store.</div>
-	<?php elseif(!$paystack_active): ?>
+	<?php elseif(!$paystack_active && empty($payment_provider)): ?>
 		<div class="alert">Online payment is temporarily unavailable. Please contact the store for another payment option.</div>
 	<?php else: ?>
 		<form method="post" action="<?= html_escape($checkout_url); ?>" id="invoice-paystack-checkout">
 			<input type="hidden" name="<?= html_escape($csrf_name); ?>" value="<?= html_escape($csrf_hash); ?>">
 			<button type="submit" id="invoice-paystack-submit">Pay ₦<?= number_format((float)$due,2); ?> with MartPoint Pay</button>
 		</form>
-		<p class="muted" style="text-align:center;margin:14px 0 0">You’ll complete payment securely with Paystack.</p>
+		<p class="muted" style="text-align:center;margin:14px 0 0">You’ll complete payment securely with <?=html_escape(ucfirst((string)($payment_provider ?: 'paystack')));?>.</p>
 		<script>
 		(function(){
 			var form=document.getElementById('invoice-paystack-checkout');
@@ -50,12 +50,12 @@
 			if(!form||!button)return;
 			form.addEventListener('submit',function(){
 				button.disabled=true;
-				button.textContent='Connecting securely to Paystack…';
+				button.textContent='Connecting securely…';
 			});
 		})();
 		</script>
 	<?php endif; ?>
-	<footer>Payments are confirmed automatically after Paystack verifies the transaction.</footer>
+	<footer>Payments are confirmed automatically after <?=html_escape(ucfirst((string)($payment_provider ?: 'paystack')));?> verifies the transaction.</footer>
 </main>
 </body>
 </html>

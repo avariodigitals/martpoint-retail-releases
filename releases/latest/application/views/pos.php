@@ -2133,7 +2133,7 @@ function generatePaystackLink(savedSalesId, requestedAmount, requestedCustomerId
 
       $.ajax({
         type: 'POST',
-        url: base_url + 'paystack/generate_link',
+        url: base_url + <?= json_encode(($payment_provider ?? 'paystack') === 'nomba' ? 'nomba/generate_link' : ((($payment_provider ?? '') === 'payaza') ? 'payaza/generate_link' : 'paystack/generate_link')); ?>,
         data: {
           amount: amount,
           email: email,
@@ -2145,12 +2145,14 @@ function generatePaystackLink(savedSalesId, requestedAmount, requestedCustomerId
         success: function(res){
           $('#paystack-link-loading').addClass('hide');
           if(res.status){
-            $('#paystack-link-url').val(res.authorization_url);
-            $('#paystack-whatsapp-share').attr('href', 'https://wa.me/?text=' + encodeURIComponent('Hi ' + customer_name + ', please complete your payment of ₦' + amount.toFixed(2) + ' here: ' + res.authorization_url));
-            $('#paystack-email-share').attr('href', 'mailto:' + email + '?subject=Payment Link&body=Please complete your payment of ₦' + amount.toFixed(2) + ' here: ' + encodeURIComponent(res.authorization_url));
+            if(res.merchant_key&&res.split_account_code){startPayazaPosCheckout(res,email);return;}
+            var checkoutUrl=res.authorization_url||res.checkout_url||res.checkoutLink||'';
+            $('#paystack-link-url').val(checkoutUrl);
+            $('#paystack-whatsapp-share').attr('href', 'https://wa.me/?text=' + encodeURIComponent('Hi ' + customer_name + ', please complete your payment of ₦' + amount.toFixed(2) + ' here: ' + checkoutUrl));
+            $('#paystack-email-share').attr('href', 'mailto:' + email + '?subject=Payment Link&body=Please complete your payment of ₦' + amount.toFixed(2) + ' here: ' + encodeURIComponent(checkoutUrl));
 
             // Generate QR Code
-            var qrApi = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(res.authorization_url);
+            var qrApi = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(checkoutUrl);
             $('#paystack-qr-code').html('<img src="' + qrApi + '" alt="QR Code" style="max-width:100%;">');
 
             $('#paystack-link-result').removeClass('hide');
@@ -2165,6 +2167,12 @@ function generatePaystackLink(savedSalesId, requestedAmount, requestedCustomerId
       });
     }
   });
+}
+
+function startPayazaPosCheckout(res,email){
+  if(Number(res.platform_fee||0)>0&&!window.confirm('MartPoint platform fee: NGN '+Number(res.platform_fee).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Customer checkout total: NGN '+Number(res.amount).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Continue?')){$('#paystack-link-modal').modal('hide');return;}
+  var launch=function(){if(!window.PayazaCheckout){$('#paystack-link-error').text('Payaza checkout could not load.').removeClass('hide');return;}var verified=false;var checkout=PayazaCheckout.setup({merchant_key:res.merchant_key,connection_mode:res.connection_mode,checkout_amount:Number(res.amount),currency_code:'NGN',email_address:res.email||email,first_name:res.first_name||'Customer',last_name:res.last_name||'Customer',phone_number:res.phone||'0000000000',transaction_reference:res.reference,split_accounts:[{code:res.split_account_code}],additional_details:{sales_id:String(res.sales_id||'')},callback:function(){ $.getJSON(base_url+'payaza/verify_checkout',{reference:res.reference}).done(function(v){if(v.status){verified=true;toastr.success(v.message||'Payaza payment confirmed.');$('#paystack-link-modal').modal('hide');setTimeout(function(){window.location.reload();},500);}else{$('#paystack-link-error').text(v.message||'Payment is not confirmed yet.').removeClass('hide');}}).fail(function(){$('#paystack-link-error').text('Could not verify yet. Check the sale before requesting another payment.').removeClass('hide');});},onClose:function(){if(!verified)toastr.info('Checkout closed. Sale payment remains pending verification.');}});checkout.showPopup();};
+  if(window.PayazaCheckout){launch();return;}var script=document.createElement('script');script.src='https://checkout-v2.payaza.africa/js/v1/bundle.js';script.onload=launch;script.onerror=function(){$('#paystack-link-error').text('Payaza checkout could not load.').removeClass('hide');};document.head.appendChild(script);
 }
 
 function copyPaystackLink(){

@@ -146,8 +146,26 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
                 </div>
               </label>
               <?php endif; ?>
+              <?php if(!empty($nomba_enabled)): ?>
+              <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer;">
+                <input type="radio" name="payment_method" value="nomba" checked style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <div style="flex:1;display:flex;align-items:center;gap:12px;"><span aria-hidden="true" style="font-size:20px;">💳</span><span style="display:flex;flex-direction:column;gap:3px;"><span style="font-weight:600;color:var(--fx-ink);">Pay Now</span><small style="color:var(--fx-muted);">Secure hosted checkout provided by Nomba.</small></span></div>
+              </label>
+              <?php endif; ?>
+              <?php if(!empty($monnify_enabled)): ?>
               <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer; transition:border-color .15s;" onmouseover="this.style.borderColor='var(--fx-green)'" onmouseout="this.style.borderColor='var(--fx-border)'">
-                <input type="radio" name="payment_method" value="pay_on_delivery"<?= empty($paystack_enabled) ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <input type="radio" name="payment_method" value="monnify"<?= empty($paystack_enabled) ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <div style="flex:1; display:flex; align-items:center; gap:12px;"><span aria-hidden="true" style="font-size:20px;">💳</span><span style="display:flex; flex-direction:column; gap:3px;"><span style="font-weight:600; color:var(--fx-ink);">Pay Now · Card or bank transfer</span><small style="color:var(--fx-muted);">Secure checkout provided by Monnify.</small></span></div>
+              </label>
+              <?php endif; ?>
+              <?php if(!empty($payaza_enabled)): ?>
+              <label style="display:flex;align-items:center;gap:12px;padding:16px;border:2px solid var(--fx-border);border-radius:var(--fx-radius-sm);cursor:pointer;">
+                <input type="radio" name="payment_method" value="payaza"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <div style="flex:1;display:flex;align-items:center;gap:12px;"><span aria-hidden="true" style="font-size:20px;">💳</span><span style="display:flex;flex-direction:column;gap:3px;"><span style="font-weight:600;color:var(--fx-ink);">Pay Now</span><small style="color:var(--fx-muted);">Secure card and bank checkout provided by Payaza.</small></span></div>
+              </label>
+              <?php endif; ?>
+              <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer; transition:border-color .15s;" onmouseover="this.style.borderColor='var(--fx-green)'" onmouseout="this.style.borderColor='var(--fx-border)'">
+                <input type="radio" name="payment_method" value="pay_on_delivery"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) && empty($payaza_enabled) && empty($paypal_enabled) ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
                 <div style="flex:1;">
                   <div style="font-weight:600; color:var(--fx-ink);">Pay on Delivery</div>
                   <div style="font-size:13px; color:var(--fx-muted);">Cash or card when your order arrives</div>
@@ -164,7 +182,7 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
 
           <button type="submit" class="fx-card-add" style="width:100%; padding:18px; font-size:17px;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12V7H5v5"/><path d="M7 12l5 5 10-10"/></svg>
-            <?= !empty($paystack_enabled) ? 'Pay Now' : 'Place Order'; ?>
+            <?= !empty($paystack_enabled) || !empty($monnify_enabled) || !empty($nomba_enabled) || !empty($payaza_enabled) ? 'Pay Now' : 'Place Order'; ?>
           </button>
           <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
           <button type="button" id="fx-whatsapp-order" class="fx-card-add" style="width:100%; padding:18px; font-size:17px; margin-top:10px; background:#25d366; color:#fff;" onclick="fxStartWhatsappOrder()">
@@ -399,6 +417,8 @@ if(checkoutForm){
         if(!result.status){ throw new Error(result.message || 'We could not place your order.'); }
         if(whatsappUrl){ if(fxWhatsappWindow&&!fxWhatsappWindow.closed) fxWhatsappWindow.location.href=whatsappUrl; else window.open(whatsappUrl,'_blank','noopener'); fxWhatsappWindow=null; }
         if(result.payment_required){
+          if(result.gateway === 'payaza'){ startPayazaCheckout(result,submitButton,email); return; }
+          if((result.gateway === 'monnify'||result.gateway === 'nomba') && result.redirect_url){ window.location.href = result.redirect_url; return; }
           if(!result.public_key || !window.PaystackPop) throw new Error('Payment could not open. Your basket is saved; please try again.');
           const paystackConfig = {
             key: result.public_key,
@@ -437,6 +457,22 @@ if(checkoutForm){
         if(submitButton){ submitButton.disabled = false; submitButton.textContent = document.querySelector('[name="payment_method"]:checked')?.value==='paystack'?'Pay Now':'Place Order'; }
       });
   });
+}
+
+function startPayazaCheckout(result,submitButton,fallbackEmail){
+  if(Number(result.platform_fee||0)>0&&!window.confirm('MartPoint platform fee: NGN '+Number(result.platform_fee).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Payaza checkout total: NGN '+Number(result.amount).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2})+'. Continue?')){if(submitButton){submitButton.disabled=false;submitButton.textContent='Place Order';}return;}
+  const launch=function(){
+    if(!window.PayazaCheckout)throw new Error('Payaza checkout could not load.');
+    let verified=false;
+    const checkout=PayazaCheckout.setup({merchant_key:result.merchant_key,connection_mode:result.connection_mode,checkout_amount:Number(result.amount),currency_code:'NGN',email_address:result.email||fallbackEmail,first_name:result.first_name||'Customer',last_name:result.last_name||'Customer',phone_number:result.phone||'0000000000',transaction_reference:result.reference,split_accounts:[{code:result.split_account_code}],additional_details:{order_id:String(result.order_id),order_code:String(result.order_code)},callback:function(){
+      fetch('<?=base_url('payaza/verify_checkout');?>?reference='+encodeURIComponent(result.reference)).then(r=>r.json()).then(v=>{
+        if(v.status){verified=true;localStorage.removeItem('sf_cart_'+STORE_ID);localStorage.removeItem('sf_checkout_key_'+STORE_ID);window.location.href='<?=base_url('store/' . ($settings->store_slug ?? '') . '/order_received/');?>'+(v.order&&v.order.order_code||result.order_code);}
+        else{showToast(v.message||'Payment is not confirmed yet. Your order is saved.');if(submitButton){submitButton.disabled=false;submitButton.textContent='Place Order';}}
+      }).catch(()=>{window.location.href='<?=base_url('storefront/payaza_callback');?>?reference='+encodeURIComponent(result.reference);});
+    },onClose:function(){if(!verified){showToast('Checkout closed. Your order is still awaiting payment.');if(submitButton){submitButton.disabled=false;submitButton.textContent='Place Order';}}}});
+    checkout.showPopup();
+  };
+  if(window.PayazaCheckout){launch();return;}const script=document.createElement('script');script.src='https://checkout-v2.payaza.africa/js/v1/bundle.js';script.onload=launch;script.onerror=function(){showToast('Payaza checkout could not load. Your order is saved; please retry.');if(submitButton)submitButton.disabled=false;};document.head.appendChild(script);
 }
 
 // Set min date for pickup

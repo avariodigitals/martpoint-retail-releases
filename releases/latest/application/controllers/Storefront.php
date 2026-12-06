@@ -18,6 +18,9 @@ class Storefront extends CI_Controller {
 		$this->load->model('storefront_model');
 		$this->load->model('customers_model');
 		$this->load->model('paystack_model','paystack');
+		$this->load->model('monnify_model','monnify');
+		$this->load->model('nomba_model','nomba');
+		$this->load->model('payment_provider_model','payment_providers');
 		$this->load->library('theme_engine');
 		$this->load->library('storefront_currency');
 		$this->load->library('html_theme_manager');
@@ -101,7 +104,11 @@ class Storefront extends CI_Controller {
 			'featured_services' => $settings->allow_services ? $this->storefront_model->getOnlineServices($storeId, null, '', 8) : [],
 			'best_sellers' => $this->storefront_model->getBestSellers($storeId, 8),
 			'new_arrivals' => $this->storefront_model->getNewArrivals($storeId, 10, !$isLumiere, $isLumiere),
-			'paystack_enabled' => $this->_storefrontPaystackReady($storeId),
+			'paystack_enabled' => $this->_storefrontPaystackReady($storeId) && $this->_storefrontActiveProvider($storeId) === 'paystack',
+			'monnify_enabled' => $this->_storefrontMonnifyReady($storeId) && $this->_storefrontActiveProvider($storeId) === 'monnify',
+			'nomba_enabled' => $this->_storefrontNombaReady($storeId) && $this->_storefrontActiveProvider($storeId) === 'nomba',
+			'payaza_enabled' => $this->_storefrontPayazaReady($storeId) && $this->_storefrontActiveProvider($storeId) === 'payaza',
+			'payment_provider' => $this->_storefrontActiveProvider($storeId),
 			'paystack_public_key' => '',
 			'active_banners' => $this->theme_engine->activeBanners(),
 			'hero_banners' => $this->theme_engine->activeBanners(5, 'hero'),
@@ -875,7 +882,11 @@ class Storefront extends CI_Controller {
 			'settings' => $settings,
 			'store' => $store,
 			'categories' => $this->storefront_model->getCategoriesWithItems($storeId),
-			'paystack_enabled' => $this->_storefrontPaystackReady($storeId) && $storeCurrencyCode==='NGN' && $baseCurrencyCode==='NGN',
+			'paystack_enabled' => $this->_storefrontPaystackReady($storeId) && $this->_storefrontActiveProvider($storeId)==='paystack' && $storeCurrencyCode==='NGN' && $baseCurrencyCode==='NGN',
+			'monnify_enabled' => $this->_storefrontMonnifyReady($storeId) && $this->_storefrontActiveProvider($storeId)==='monnify' && $storeCurrencyCode==='NGN' && $baseCurrencyCode==='NGN',
+			'nomba_enabled' => $this->_storefrontNombaReady($storeId) && $this->_storefrontActiveProvider($storeId)==='nomba' && $storeCurrencyCode==='NGN' && $baseCurrencyCode==='NGN',
+			'payaza_enabled' => $this->_storefrontPayazaReady($storeId) && $this->_storefrontActiveProvider($storeId)==='payaza' && $storeCurrencyCode==='NGN' && $baseCurrencyCode==='NGN',
+			'payment_provider' => $this->_storefrontActiveProvider($storeId),
 			'paypal_enabled' => $paypalEnabled,
 			'logo_url' => $this->theme_engine->logoUrl(),
 			'favicon_url' => $this->theme_engine->faviconUrl(),
@@ -915,6 +926,25 @@ class Storefront extends CI_Controller {
 		return isset($gateway->configured) ? !empty($gateway->configured) : !empty($gateway->secret_key);
 	}
 
+	private function _storefrontMonnifyReady($storeId){
+		$options = $this->payment_providers->options((int)$storeId);
+		return isset($options['monnify']);
+	}
+
+	private function _storefrontNombaReady($storeId){
+		$options = $this->payment_providers->options((int)$storeId);
+		return isset($options['nomba']);
+	}
+
+	private function _storefrontPayazaReady($storeId){
+		$options=$this->payment_providers->options((int)$storeId);
+		return isset($options['payaza']);
+	}
+
+	private function _storefrontActiveProvider($storeId){
+		return $this->payment_providers->preferred((int)$storeId);
+	}
+
 	/** The same saved-order payment contract is used for first checkout and retry. */
 	private function _storefrontPaystackCheckout($order){
 		$csrf = $this->security->get_csrf_hash();
@@ -931,14 +961,13 @@ class Storefront extends CI_Controller {
 		if (!$this->_storefrontPaystackReady((int)$order->store_id)) {
 			return ['status'=>false, 'message'=>'MartPoint Pay is currently unavailable. Your order remains unpaid; please retry later or contact the store.', 'csrf_hash'=>$csrf];
 		}
+		$orderEmail = $this->paystack->checkout_email((string)($order->customer_email ?? ''), (int)$order->store_id,
+			(string)($order->customer_phone ?? ''), (int)($order->customer_id ?? 0), (int)$order->id);
 		$gateway = $this->paystack->get_settings((int)$order->store_id);
 		$split = $this->paystack->get_split_config((float)$order->grand_total, (int)$order->store_id);
 		if (empty($split['status'])) return ['status'=>false, 'message'=>$split['message'] ?? 'MartPoint Pay could not prepare this payment.', 'csrf_hash'=>$csrf];
 		$attempt = $this->paystack->create_online_order_payment_attempt($order, $split);
 		if(empty($attempt['status'])) return ['status'=>false, 'message'=>$attempt['message'] ?? 'Could not prepare this payment.', 'csrf_hash'=>$csrf];
-		$orderEmail = filter_var((string)($order->customer_email ?? ''), FILTER_VALIDATE_EMAIL)
-			? $order->customer_email
-			: 'no-email+' . preg_replace('/[^a-z0-9.-]/i', '', (string)($order->order_code ?: ('order-' . (int)$order->id))) . '@payments.martpoint.app';
 		return [
 			'status'=>true, 'payment_required'=>true, 'gateway'=>'paystack',
 			'order_id'=>(int)$order->id, 'order_code'=>$order->order_code,
@@ -950,6 +979,121 @@ class Storefront extends CI_Controller {
 			'reference'=>$attempt['reference'], 'paystack_split'=>$split['config'],
 			'currency'=>'NGN', 'csrf_hash'=>$csrf,
 		];
+	}
+
+	/** Create or resume one immutable Monnify checkout for a saved storefront order. */
+	private function _storefrontMonnifyCheckout($order){
+		$csrf = $this->security->get_csrf_hash();
+		if(!$order || in_array((string)($order->payment_status ?? ''), array('paid','refunded'), true)
+			|| in_array((string)($order->order_status ?? ''), array('cancelled','completed'), true)
+			|| (float)($order->grand_total ?? 0) <= 0){
+			return array('status'=>false, 'message'=>'This order cannot start another payment. Please check its status or contact the store.', 'csrf_hash'=>$csrf);
+		}
+		if(!$this->_storefrontMonnifyReady((int)$order->store_id)){
+			return array('status'=>false, 'message'=>'Monnify is not ready for this store. Your order remains unpaid; contact the store or choose another available method.', 'csrf_hash'=>$csrf);
+		}
+		if(!$this->db->table_exists('db_online_order_payment_attempts')){
+			return array('status'=>false, 'message'=>'Online payment recovery is not enabled on this installation yet. Please contact the store.', 'csrf_hash'=>$csrf);
+		}
+		$existing = $this->db->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)
+			->where('provider','monnify')->where('status','created')->order_by('id','DESC')
+			->get('db_online_order_payment_attempts')->row();
+		if($existing && !empty($existing->approval_url)){
+			return array('status'=>true, 'payment_required'=>true, 'gateway'=>'monnify',
+				'order_id'=>(int)$order->id, 'order_code'=>$order->order_code,
+				'reference'=>(string)$existing->provider_order_id, 'redirect_url'=>(string)$existing->approval_url,
+				'checkout_amount'=>(float)$existing->transaction_amount, 'csrf_hash'=>$csrf);
+		}
+		$policy = 'buyer_pays_all';
+		$payout = $this->monnify->get_payout_account((int)$order->store_id);
+		if($payout && isset($payout->checkout_fee_policy)) $policy = (string)$payout->checkout_fee_policy;
+		$split = $this->monnify->get_split_config((float)$order->grand_total, (int)$order->store_id, $policy);
+		if(empty($split['status'])) return array('status'=>false, 'message'=>$split['message'] ?? 'Monnify could not prepare this payment.', 'csrf_hash'=>$csrf);
+		$orderEmail = filter_var((string)($order->customer_email ?? ''), FILTER_VALIDATE_EMAIL)
+			? $order->customer_email
+			: 'no-email+' . preg_replace('/[^a-z0-9.-]/i', '', (string)($order->order_code ?: ('order-' . (int)$order->id))) . '@payments.martpoint.app';
+		$now = date('Y-m-d H:i:s');
+		$init = $this->monnify->init_transaction((float)$order->grand_total, array(
+			'name'=>(string)($order->customer_name ?? ''), 'email'=>$orderEmail,
+			'phone'=>(string)($order->customer_phone ?? ''),
+		), array(
+			'purpose'=>'storefront_order', 'online_order_id'=>(int)$order->id,
+			'order_code'=>(string)$order->order_code, 'store_id'=>(int)$order->store_id,
+			'checkout_fee_policy'=>$policy,
+			'callback_url'=>base_url('storefront/monnify_callback'),
+		), (int)$order->store_id);
+		if(empty($init['status'])) return array('status'=>false, 'message'=>$init['message'] ?? 'Monnify could not start checkout.', 'csrf_hash'=>$csrf);
+		$reference = (string)($init['payment_reference'] ?? '');
+		$url = (string)($init['checkout_url'] ?? '');
+		if($reference === '' || !preg_match('~^https://~i', $url)){
+			return array('status'=>false, 'message'=>'Monnify did not return a secure checkout link. Contact the store before trying again.', 'csrf_hash'=>$csrf);
+		}
+		$ok = $this->db->insert('db_online_order_payment_attempts', array(
+			'store_id'=>(int)$order->store_id, 'online_order_id'=>(int)$order->id,
+			'provider'=>'monnify', 'provider_order_id'=>$reference, 'approval_url'=>$url,
+			'transaction_currency'=>'NGN', 'transaction_amount'=>(float)($init['checkout_amount'] ?? $split['checkout_amount']),
+			'platform_fee'=>(float)$split['platform_fee'], 'fee_policy'=>(string)$split['fee_policy'],
+			'base_currency'=>'NGN', 'base_amount'=>(float)$order->grand_total,
+			'exchange_rate'=>1, 'rate_snapshot_at'=>$now, 'status'=>'created',
+			'created_at'=>$now, 'updated_at'=>$now,
+		));
+		if(!$ok) return array('status'=>false, 'message'=>'Monnify started checkout, but MartPoint could not save its payment reference. Contact the store before paying again.', 'csrf_hash'=>$csrf);
+		if($this->db->field_exists('payment_reference','db_online_orders')){
+			$this->db->where('id',(int)$order->id)->where('store_id',(int)$order->store_id)
+				->update('db_online_orders', array('payment_provider'=>'monnify','payment_reference'=>$reference));
+		}
+		return array('status'=>true, 'payment_required'=>true, 'gateway'=>'monnify',
+			'order_id'=>(int)$order->id, 'order_code'=>$order->order_code,
+			'reference'=>$reference, 'redirect_url'=>$url,
+			'checkout_amount'=>(float)($init['checkout_amount'] ?? $split['checkout_amount']),
+			'checkout_fee'=>(float)$split['platform_fee'], 'csrf_hash'=>$csrf);
+	}
+
+	/** Create/resume Nomba hosted checkout and persist its immutable quote. */
+	private function _storefrontNombaCheckout($order){
+		$csrf=$this->security->get_csrf_hash();
+		if(!$order||in_array((string)($order->payment_status??''),array('paid','refunded'),true)||in_array((string)($order->order_status??''),array('cancelled','completed'),true)||(float)($order->grand_total??0)<=0)
+			return array('status'=>false,'message'=>'This order cannot start another payment.','csrf_hash'=>$csrf);
+		if(!$this->_storefrontNombaReady((int)$order->store_id)) return array('status'=>false,'message'=>'Nomba is not ready for this store. Verify and activate its Nomba sub-account first.','csrf_hash'=>$csrf);
+		if(!$this->db->table_exists('db_online_order_payment_attempts')) return array('status'=>false,'message'=>'Online payment recovery is not enabled on this installation.','csrf_hash'=>$csrf);
+		$existing=$this->db->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)->where('provider','nomba')->where('status','created')->order_by('id','DESC')->get('db_online_order_payment_attempts')->row();
+		if($existing&&!empty($existing->approval_url)) return array('status'=>true,'payment_required'=>true,'gateway'=>'nomba','order_id'=>(int)$order->id,'order_code'=>$order->order_code,'reference'=>$existing->provider_order_id,'redirect_url'=>$existing->approval_url,'checkout_amount'=>(float)$existing->transaction_amount,'csrf_hash'=>$csrf);
+		$init=$this->nomba->init_transaction((float)$order->grand_total,array('name'=>(string)($order->customer_name??''),'email'=>filter_var((string)($order->customer_email??''),FILTER_VALIDATE_EMAIL)?$order->customer_email:'no-email+'.(int)$order->id.'@payments.martpoint.app','phone'=>(string)($order->customer_phone??'')),array('purpose'=>'storefront_order','online_order_id'=>(int)$order->id,'order_code'=>(string)$order->order_code,'store_id'=>(int)$order->store_id,'callback_url'=>base_url('storefront/nomba_callback')),(int)$order->store_id);
+		if(empty($init['status'])) return array('status'=>false,'message'=>$init['message']??'Nomba could not start checkout.','csrf_hash'=>$csrf);
+		$ref=(string)$init['payment_reference'];$url=(string)$init['checkout_url'];$now=date('Y-m-d H:i:s');
+		$ok=$this->db->insert('db_online_order_payment_attempts',array('store_id'=>(int)$order->store_id,'online_order_id'=>(int)$order->id,'provider'=>'nomba','provider_order_id'=>$ref,'approval_url'=>$url,'transaction_currency'=>'NGN','transaction_amount'=>(float)$init['checkout_amount'],'platform_fee'=>(float)$init['platform_fee'],'fee_policy'=>(string)$init['fee_policy'],'base_currency'=>'NGN','base_amount'=>(float)$order->grand_total,'exchange_rate'=>1,'rate_snapshot_at'=>$now,'status'=>'created','created_at'=>$now,'updated_at'=>$now));
+		if(!$ok)return array('status'=>false,'message'=>'Nomba started checkout but MartPoint could not save the reference. Contact the store before paying again.','csrf_hash'=>$csrf);
+		if($this->db->field_exists('payment_reference','db_online_orders'))$this->db->where('id',(int)$order->id)->update('db_online_orders',array('payment_provider'=>'nomba','payment_reference'=>$ref));
+		return array('status'=>true,'payment_required'=>true,'gateway'=>'nomba','order_id'=>(int)$order->id,'order_code'=>$order->order_code,'reference'=>$ref,'redirect_url'=>$url,'checkout_amount'=>(float)$init['checkout_amount'],'csrf_hash'=>$csrf);
+	}
+
+	/** Start or resume Payaza Web Checkout with the store's reusable settlement split. */
+	private function _storefrontPayazaCheckout($order){
+		$csrf=$this->security->get_csrf_hash();
+		if(!$order||in_array((string)($order->payment_status??''),array('paid','refunded'),true)||in_array((string)($order->order_status??''),array('cancelled','completed'),true)||(float)($order->grand_total??0)<=0)
+			return array('status'=>false,'message'=>'This order cannot start another payment.','csrf_hash'=>$csrf);
+		if(!$this->_storefrontPayazaReady((int)$order->store_id))
+			return array('status'=>false,'message'=>'Payaza is not ready for this store. Central must configure its settlement account.','csrf_hash'=>$csrf);
+		if(!$this->db->table_exists('db_online_order_payment_attempts')) return array('status'=>false,'message'=>'Online payment recovery is not enabled on this installation.','csrf_hash'=>$csrf);
+		$this->load->model('payaza_model','payaza');
+		$existing=$this->db->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)->where('provider','payaza')->where('status','created')->order_by('id','DESC')->get('db_online_order_payment_attempts')->row();
+		$config=$this->payaza->checkout_config($order,$existing?(string)$existing->provider_order_id:null);
+		if(empty($config['status'])) return array('status'=>false,'message'=>$config['message']??'Payaza could not start checkout.','csrf_hash'=>$csrf);
+		if(empty($config['email'])) return array('status'=>false,'message'=>'A valid customer email is required for Payaza checkout.','csrf_hash'=>$csrf);
+		$ref=(string)$config['reference'];$now=date('Y-m-d H:i:s');
+		if(!$existing){
+			$ok=$this->db->insert('db_online_order_payment_attempts',array('store_id'=>(int)$order->store_id,'online_order_id'=>(int)$order->id,
+				'provider'=>'payaza','provider_order_id'=>$ref,'approval_url'=>'','transaction_currency'=>'NGN','transaction_amount'=>(float)$config['amount'],
+				'platform_fee'=>(float)$config['platform_fee'],'fee_policy'=>'buyer_pays_all','base_currency'=>'NGN','base_amount'=>(float)$config['base_amount'],
+				'exchange_rate'=>1,'rate_snapshot_at'=>$now,'status'=>'created','created_at'=>$now,'updated_at'=>$now));
+			if(!$ok)return array('status'=>false,'message'=>'MartPoint could not save the Payaza reference. Please retry before paying.','csrf_hash'=>$csrf);
+			if($this->db->field_exists('payment_reference','db_online_orders'))$this->db->where('id',(int)$order->id)->update('db_online_orders',array('payment_provider'=>'payaza','payment_reference'=>$ref));
+		}
+		return array('status'=>true,'payment_required'=>true,'gateway'=>'payaza','order_id'=>(int)$order->id,'order_code'=>$order->order_code,
+			'reference'=>$ref,'merchant_key'=>$config['merchant_key'],'connection_mode'=>$config['connection_mode'],'amount'=>(float)$config['amount'],
+			'platform_fee'=>(float)$config['platform_fee'],
+			'currency'=>'NGN','email'=>$config['email'],'first_name'=>$config['first_name'],'last_name'=>$config['last_name'],'phone'=>$config['phone'],
+			'split_account_code'=>$config['split_account_code'],'csrf_hash'=>$csrf);
 	}
 
 	/** Customer flows use the active shell for uploaded and electronics themes. */
@@ -1672,7 +1816,7 @@ class Storefront extends CI_Controller {
 		// Never silently substitute a payment method or create/reserve an order
 		// for a gateway that checkout cannot open.
 		$paymentMethod = $this->input->post('payment_method');
-		if (!in_array($paymentMethod, ['paystack','paypal','whatsapp','pay_on_delivery','appointment'], true)
+		if (!in_array($paymentMethod, ['paystack','monnify','nomba','payaza','paypal','whatsapp','pay_on_delivery','appointment'], true)
 			|| ($paymentMethod === 'paystack' && empty($settings->allow_paystack))
 			|| ($paymentMethod === 'whatsapp' && empty($settings->allow_whatsapp))
 			|| ($paymentMethod === 'pay_on_delivery' && empty($settings->allow_pay_on_delivery))) {
@@ -1681,6 +1825,23 @@ class Storefront extends CI_Controller {
 		}
 		if ($paymentMethod === 'paystack' && !$this->_storefrontPaystackReady($storeId)) {
 			echo json_encode(['status'=>false, 'message'=>'MartPoint Pay is currently unavailable. Please retry later or choose another available payment method.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
+			return;
+		}
+		if ($paymentMethod === 'monnify' && !$this->_storefrontMonnifyReady($storeId)) {
+			echo json_encode(['status'=>false, 'message'=>'Monnify is not ready for this store. Verify and activate its payout account first.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
+			return;
+		}
+		if ($paymentMethod === 'nomba' && !$this->_storefrontNombaReady($storeId)) {
+			echo json_encode(['status'=>false, 'message'=>'Nomba is not ready for this store. Verify and activate its Nomba sub-account first.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
+			return;
+		}
+		if ($paymentMethod === 'payaza' && !$this->_storefrontPayazaReady($storeId)) {
+			echo json_encode(['status'=>false, 'message'=>'Payaza is not ready for this store. Central must configure its settlement account first.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
+			return;
+		}
+		if(in_array($paymentMethod, ['paystack','monnify','nomba','payaza'], true)
+			&& $this->_storefrontActiveProvider($storeId) !== $paymentMethod){
+			echo json_encode(['status'=>false, 'message'=>'The store changed its payment provider. Refresh checkout and choose the current option.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
 			return;
 		}
 
@@ -1698,8 +1859,9 @@ class Storefront extends CI_Controller {
 		try{$exchangeRate=$this->storefront_currency->rate($storeId,$transactionCurrency);}catch(Throwable $e){
 			echo json_encode(['status'=>false,'message'=>$e->getMessage(),'csrf_hash'=>$this->security->get_csrf_hash()]);return;
 		}
-		if($paymentMethod === 'paystack' && ($transactionCurrency !== 'NGN' || $baseCurrency !== 'NGN')){
-			echo json_encode(['status'=>false,'message'=>'Paystack checkout is available only for NGN orders. Choose another payment method or contact the store.','csrf_hash'=>$this->security->get_csrf_hash()]);
+		if(in_array($paymentMethod, ['paystack','monnify','nomba','payaza'], true) && ($transactionCurrency !== 'NGN' || $baseCurrency !== 'NGN')){
+			$providerName = ucfirst($paymentMethod);
+			echo json_encode(['status'=>false,'message'=>$providerName.' checkout is available only for NGN orders. Choose another payment method or contact the store.','csrf_hash'=>$this->security->get_csrf_hash()]);
 			return;
 		}
 		if($paymentMethod === 'paypal'){
@@ -1801,7 +1963,7 @@ class Storefront extends CI_Controller {
 			echo json_encode(['status' => false, 'message' => 'Pickup is not available at the selected location. Choose another branch or delivery.', 'csrf_hash' => $this->security->get_csrf_hash()]);
 			return;
 		}
-		if (!in_array($paymentMethod, ['paystack', 'paypal', 'whatsapp', 'pay_on_delivery', 'appointment'], true)) {
+		if (!in_array($paymentMethod, ['paystack', 'monnify', 'nomba', 'payaza', 'paypal', 'whatsapp', 'pay_on_delivery', 'appointment'], true)) {
 			echo json_encode(['status' => false, 'message' => 'Selected payment method is not available', 'csrf_hash' => $this->security->get_csrf_hash()]);
 			return;
 		}
@@ -2260,6 +2422,9 @@ class Storefront extends CI_Controller {
 			'ip_address' => $this->input->ip_address(),
 			'user_agent' => $this->input->user_agent()
 		];
+		if($this->db->field_exists('payment_provider', 'db_online_orders')){
+			$orderData['payment_provider'] = in_array($paymentMethod, array('paystack','monnify','nomba','payaza','paypal'), true) ? $paymentMethod : null;
+		}
 		if($this->db->field_exists('base_currency','db_online_orders')){
 			$orderData += [
 				'base_currency'=>$baseCurrency,'transaction_currency'=>$transactionCurrency,
@@ -2302,7 +2467,7 @@ class Storefront extends CI_Controller {
 		// Set initial status based on payment method. WhatsApp is an order
 		// CHANNEL — the payment arrangement stays unpaid until the merchant
 		// confirms how the customer will pay (it is never assumed to be COD).
-		if(in_array($paymentMethod,['paystack','paypal'],true)){
+		if(in_array($paymentMethod,['paystack','monnify','nomba','payaza','paypal'],true)){
 			$orderData['order_status'] = 'pending';
 			$orderData['payment_status'] = 'unpaid';
 			$orderData['source_channel'] = 'web';
@@ -2329,6 +2494,12 @@ class Storefront extends CI_Controller {
 				echo json_encode($payment);
 				return;
 			}
+			if($existing && $existing->payment_method==='nomba' && $existing->payment_status!=='paid'){
+				$payment=$this->_storefrontNombaCheckout($existing);$payment['duplicate']=true;echo json_encode($payment);return;
+			}
+			if($existing && $existing->payment_method==='payaza' && $existing->payment_status!=='paid'){
+				$payment=$this->_storefrontPayazaCheckout($existing);$payment['duplicate']=true;echo json_encode($payment);return;
+			}
 			if($existing && $existing->payment_method==='paypal' && $existing->payment_status!=='paid'
 				&& strtoupper((string)($existing->transaction_currency??''))!==$this->storefront_currency->selectedCode($storeId)){
 				echo json_encode(['status'=>false,'message'=>'This order already has a payment quote in '.strtoupper((string)$existing->transaction_currency).'. Continue or cancel that payment before starting checkout in another currency.','csrf_hash'=>$this->security->get_csrf_hash()]);return;
@@ -2344,10 +2515,18 @@ class Storefront extends CI_Controller {
 					}
 				}
 			}
-			echo json_encode(['status'=>true, 'duplicate'=>true, 'payment_required'=>($existing && in_array($existing->payment_method,['paystack','paypal'],true) && $existing->payment_status !== 'paid'),
-				'gateway'=>($existing && $existing->payment_method==='paypal')?'paypal':null,
+			$pendingMonnifyUrl = '';
+			if($existing && $existing->payment_method==='monnify' && $existing->payment_status!=='paid'){
+				$payment = $this->_storefrontMonnifyCheckout($existing);
+				if(!empty($payment['status'])) $pendingMonnifyUrl = (string)($payment['redirect_url'] ?? '');
+			}
+			$pendingNombaUrl='';
+			if($existing && $existing->payment_method==='nomba' && $existing->payment_status!=='paid'){$payment=$this->_storefrontNombaCheckout($existing);if(!empty($payment['status']))$pendingNombaUrl=(string)($payment['redirect_url']??'');}
+			$existingGateway = $existing && in_array($existing->payment_method, array('paystack','monnify','nomba','payaza','paypal'), true) ? $existing->payment_method : null;
+			echo json_encode(['status'=>true, 'duplicate'=>true, 'payment_required'=>($existingGateway !== null && $existing->payment_status !== 'paid'),
+				'gateway'=>$existingGateway,
 				'order_id'=>(int)$orderId, 'order_code'=>$existing->order_code,
-				'approval_url'=>$pendingApproval,'redirect_url'=>$pendingApproval?:$this->_orderReceivedUrl($existing),
+				'approval_url'=>$pendingApproval,'redirect_url'=>$pendingApproval?:($pendingMonnifyUrl ?: ($pendingNombaUrl ?: $this->_orderReceivedUrl($existing))),
 				'message'=>'This order was already received.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
 			return;
 		}
@@ -2503,7 +2682,7 @@ class Storefront extends CI_Controller {
 		}
 		// Pay-on-delivery orders are financially real at acceptance time. Paid
 		// gateway orders are posted after payment verification below.
-		if(!in_array($paymentMethod,['paystack','paypal'],true)){
+		if(!in_array($paymentMethod,['paystack','monnify','nomba','payaza','paypal'],true)){
 			$this->storefront_model->ensureSalesLedger($orderId);
 		}
 
@@ -2526,7 +2705,7 @@ class Storefront extends CI_Controller {
 
 		// Send email notifications (store owner + customer if email provided)
 		$store = get_store_details($storeId);
-		$this->_send_order_emails($order, $itemsToInsert, $store, $settings);
+		$this->_send_order_emails($order, $itemsToInsert, $store, $settings, false, 'new');
 		if ($order && !empty($order->customer_phone)) {
 			$currencyCode = strtoupper((string)($order->transaction_currency??$order->base_currency??$this->_storeCurrencyCode($storeId)??'NGN'));
 			$paymentNotice = $order->payment_status === 'paid' ? 'Payment is confirmed.' : 'Payment is not yet confirmed.';
@@ -2539,6 +2718,18 @@ class Storefront extends CI_Controller {
 		// If Paystack, return payment initialization data
 		if($paymentMethod === 'paystack'){
 			echo json_encode($this->_storefrontPaystackCheckout($order));
+			return;
+		}
+		if($paymentMethod === 'monnify'){
+			echo json_encode($this->_storefrontMonnifyCheckout($order));
+			return;
+		}
+		if($paymentMethod === 'nomba'){
+			echo json_encode($this->_storefrontNombaCheckout($order));
+			return;
+		}
+		if($paymentMethod === 'payaza'){
+			echo json_encode($this->_storefrontPayazaCheckout($order));
 			return;
 		}
 		if($paymentMethod==='paypal'){
@@ -3095,6 +3286,19 @@ class Storefront extends CI_Controller {
 		}
 
 		if(!$verified){
+			// Only a provider-confirmed terminal failure is reported as a failed
+			// payment attempt. Pending/network/amount-mismatch results stay open.
+			if($verify['status']
+				&& (string)($verify['reference'] ?? '') === (string)$reference
+				&& strtolower((string)($verify['payment_status'] ?? '')) === 'failed'
+				&& $this->paystack->claim_online_order_payment_failure($reference, (int)$order->store_id)){
+				$failedOrder = $this->storefront_model->getOrder((int)$order->id);
+				$failedItems = $this->storefront_model->getOrderItems((int)$order->id);
+				$failedSettings = $this->storefront_model->getSettings((int)$order->store_id);
+				$failedStore = get_store_details((int)$order->store_id);
+				$this->_send_order_emails($failedOrder, $failedItems, $failedStore, $failedSettings, true,
+					'failed_attempt', (string)$reference);
+			}
 			// A charge the gateway confirms for this order but whose amount does not
 			// match the invoice is still money. Record it, let the ledger decide what
 			// the order now looks like, and hand the difference to the reconciliation
@@ -3149,6 +3353,8 @@ class Storefront extends CI_Controller {
 			$items = $this->storefront_model->getOrderItems($order->id);
 			$settings = $this->storefront_model->getSettings($order->store_id);
 			$store = get_store_details($order->store_id);
+			$paidOrder = $this->storefront_model->getOrder((int)$order->id);
+			$this->_send_order_emails($paidOrder, $items, $store, $settings, true, 'paid');
 			$this->_send_digital_delivery_email($order, $items, $store, $settings);
 			if (!empty($order->customer_phone)) {
 				$currencyCode = strtoupper((string)($order->transaction_currency??$order->base_currency??$this->_storeCurrencyCode($order->store_id)??'NGN'));
@@ -3368,6 +3574,11 @@ class Storefront extends CI_Controller {
 		$this->db->where('id',(int)$attempt->id)->where('store_id',(int)$attempt->store_id)->update('db_online_order_payment_attempts',[
 			'status'=>'captured','capture_reference'=>$captureId,'updated_at'=>date('Y-m-d H:i:s')]);
 		$latest=$this->storefront_model->getOrder((int)$order->id);
+		if($claimed){
+			$settings=$this->storefront_model->getSettings((int)$order->store_id);
+			$store=get_store_details((int)$order->store_id);
+			$this->_send_order_emails($latest,$this->storefront_model->getOrderItems((int)$order->id),$store,$settings,true,'paid');
+		}
 		$this->storefront_model->fulfilPaidOrder((int)$order->id);
 		return (string)($latest->payment_status??'')==='paid'||$claimed;
 	}
@@ -3386,7 +3597,7 @@ class Storefront extends CI_Controller {
 		}
 
 		// Resolve the order first — the order owns the store, never the session.
-		$order = $this->storefront_model->getOrderByPaymentReference($reference);
+		$order = $this->storefront_model->getOrderByPaymentReference($reference, 'paystack');
 		if(!$order){
 			show_error('Order not found for this payment reference', 404);
 			return;
@@ -3406,6 +3617,54 @@ class Storefront extends CI_Controller {
 		$this->load->view('storefront/paystack_callback', $data);
 	}
 
+	/** Monnify's hosted checkout return is only a signal; payment is verified server-side. */
+	public function monnify_callback(){
+		$reference = trim((string)($this->input->get('paymentReference') ?: $this->input->get('transactionReference') ?: $this->input->post('paymentReference')));
+		if($reference === ''){ show_error('No Monnify payment reference was returned.', 400); return; }
+		if($this->db->table_exists('db_monnify_payments')){
+			$localPayment = $this->db->group_start()->where('payment_reference',$reference)->or_where('transaction_reference',$reference)
+				->group_end()->get('db_monnify_payments')->row();
+			if($localPayment) $reference = (string)$localPayment->payment_reference;
+		}
+		$this->load->library('storefront_gateway_payment_processor');
+		$result = $this->storefront_gateway_payment_processor->verifyAndFulfilMonnify($reference);
+		if(!empty($result['status']) && !empty($result['order'])){
+			redirect($this->_orderReceivedUrl($result['order']));
+			return;
+		}
+		$order = $this->storefront_model->getOrderByPaymentReference($reference, 'monnify');
+		if(!$order){ show_error('No order matches this Monnify payment reference.', 404); return; }
+		$settings = $this->storefront_model->getSettings((int)$order->store_id);
+		$this->load->view('storefront/monnify_return', array(
+			'order'=>$order, 'settings'=>$settings,
+			'message'=>$result['message'] ?? 'Payment is not confirmed yet. If your bank shows a debit, do not pay again; contact the store with this order number.',
+		));
+	}
+
+	/** Nomba returns the order reference; the server rechecks it before fulfilment. */
+	public function nomba_callback(){
+		$reference=trim((string)($this->input->get('orderReference')?:$this->input->get('order_reference')?:$this->input->post('orderReference')));
+		if($reference===''){show_error('No Nomba order reference was returned.',400);return;}
+		$this->load->library('storefront_gateway_payment_processor');
+		$result=$this->storefront_gateway_payment_processor->verifyAndFulfilNomba($reference);
+		if(!empty($result['status'])&&!empty($result['order'])){redirect($this->_orderReceivedUrl($result['order']));return;}
+		$order=$this->storefront_model->getOrderByPaymentReference($reference,'nomba');
+		if(!$order){show_error('No order matches this Nomba payment reference.',404);return;}
+		$settings=$this->storefront_model->getSettings((int)$order->store_id);
+		$this->load->view('storefront/monnify_return',array('order'=>$order,'settings'=>$settings,
+			'message'=>$result['message']??'Payment is not confirmed yet. If your bank shows a debit, do not pay again; contact the store with this order number.'));
+	}
+
+	/** Payaza checkout return is a signal only; verify through the status API. */
+	public function payaza_callback(){
+		$reference=trim((string)($this->input->get('transaction_reference')?:$this->input->get('merchant_reference')?:$this->input->get('reference')));
+		if($reference===''){show_error('No Payaza merchant reference was returned.',400);return;}
+		$this->load->library('storefront_gateway_payment_processor');
+		$result=$this->storefront_gateway_payment_processor->verifyAndFulfilPayaza($reference);
+		if(!empty($result['status'])&&!empty($result['order'])){redirect($this->_orderReceivedUrl($result['order']));return;}
+		$this->load->view('paystack_callback',array('message'=>'Payaza has not confirmed this payment yet. If your bank shows a debit, do not pay again; the order remains available for verification.','reference'=>$reference));
+	}
+
 	/**
 	 * JSON payment verification for the storefront Paystack popup.
 	 * The inline popup callback runs in the browser, so the client asks the
@@ -3417,7 +3676,7 @@ class Storefront extends CI_Controller {
 			echo json_encode(['status' => false, 'message' => 'No reference provided']);
 			return;
 		}
-		$order = $this->storefront_model->getOrderByPaymentReference($reference);
+		$order = $this->storefront_model->getOrderByPaymentReference($reference, 'paystack');
 		if(!$order){
 			echo json_encode(['status' => false, 'message' => 'Order not found']);
 			return;
@@ -4302,7 +4561,7 @@ class Storefront extends CI_Controller {
 		return $html;
 	}
 
-	private function _send_order_emails($order, $items, $store, $settings){
+	private function _send_order_emails($order, $items, $store, $settings, $ownerOnly = false, $ownerNotificationState = 'new', $notificationReference = ''){
 		try {
 			$this->load->model('email_service');
 			$this->load->model('email_settings_model');
@@ -4369,6 +4628,13 @@ class Storefront extends CI_Controller {
 
 			$tplData = array_merge($brand, $appointmentData, [
 				'order_code'        => $order->order_code,
+				'order_status'      => ucfirst(str_replace('_', ' ', strtolower((string)($order->order_status ?? 'pending')))),
+				'payment_status'    => ucfirst(str_replace('_', ' ', strtolower((string)($order->payment_status ?? 'unpaid')))),
+				'owner_notification_state' => $ownerNotificationState,
+				'payment_attempt_status_html' => $ownerNotificationState === 'failed_attempt'
+					? '<p class="kv"><b>Payment attempt:</b> Failed. The order remains unpaid and can be retried.</p>' : '',
+				'payment_attempt_status_text' => $ownerNotificationState === 'failed_attempt'
+					? 'Payment attempt: Failed. The order remains unpaid and can be retried.' : '',
 				'customer_name'     => htmlspecialchars($order->customer_name),
 				'customer_phone'    => htmlspecialchars($order->customer_phone),
 				'customer_email'    => $this->_isDeliverableCustomerEmail($order->customer_email ?? '') ? $order->customer_email : 'N/A',
@@ -4405,15 +4671,20 @@ class Storefront extends CI_Controller {
 			}
 			$ownerRecipients = array_values(array_unique($ownerRecipients));
 			if(!empty($ownerRecipients)){
+				$ownerKey = 'order-mail:' . (int)$order->store_id . ':' . (int)$order->id . ':owner';
+				if($ownerNotificationState !== 'new'){
+					$ownerKey .= ':' . $ownerNotificationState;
+					if($notificationReference !== '') $ownerKey .= ':' . substr(hash('sha256', $notificationReference), 0, 16);
+				}
 				$result = $this->email_service->sendTemplate($ownerTemplate, count($ownerRecipients) === 1 ? $ownerRecipients[0] : $ownerRecipients, $tplData, array_merge($logContext, [
 					'message_category' => 'order_notification',
-					'messaging_key' => 'order-mail:' . (int)$order->store_id . ':' . (int)$order->id . ':owner',
+					'messaging_key' => $ownerKey,
 				]));
 				log_message('debug', 'Storefront: Owner email result: ' . json_encode($result));
 			}
 
 			// ---- 2. Confirmation email to customer ----
-			if($this->_isDeliverableCustomerEmail($order->customer_email ?? '')){
+			if(!$ownerOnly && $this->_isDeliverableCustomerEmail($order->customer_email ?? '')){
 				$result2 = $this->email_service->sendTemplate($customerTemplate, $order->customer_email, $tplData, array_merge($logContext, [
 					'message_category' => 'order_notification',
 					'messaging_key' => 'order-mail:' . (int)$order->store_id . ':' . (int)$order->id . ':customer',

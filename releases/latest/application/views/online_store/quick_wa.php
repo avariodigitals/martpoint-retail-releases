@@ -2,6 +2,14 @@
 <?php $CI =& get_instance(); ?>
 <style>
 .os-form-grid .full { grid-column:1 / -1; }
+.quick-wa-customer-lookup { position:relative; margin-bottom:16px; }
+.quick-wa-customer-results { display:none; position:absolute; top:100%; left:0; right:0; max-height:280px; overflow:auto; background:#fff; border:1px solid var(--mp-border); border-radius:10px; box-shadow:0 10px 24px rgba(15,23,42,.12); z-index:30; }
+.quick-wa-customer-results.open { display:block; }
+.quick-wa-customer-option { display:block; width:100%; padding:12px 14px; border:0; border-bottom:1px solid var(--mp-border); background:#fff; color:var(--mp-ink); text-align:left; cursor:pointer; }
+.quick-wa-customer-option:last-child { border-bottom:0; }
+.quick-wa-customer-option:hover,.quick-wa-customer-option:focus { background:#eff6ff; }
+.quick-wa-customer-option strong,.quick-wa-customer-option small { display:block; }
+.quick-wa-customer-option small { margin-top:3px; color:var(--mp-muted); }
 </style>
 
 <div class="mp-page-head">
@@ -33,6 +41,13 @@
   <div class="mp-card-form">
     <div class="mp-card-head"><h3><i class="fa fa-user"></i> Customer Details</h3></div>
     <div class="mp-card-body">
+      <input type="hidden" id="customer_id" name="customer_id" value="">
+      <div class="mp-form-group quick-wa-customer-lookup">
+        <label for="saved_customer_search">Find saved customer by name or phone</label>
+        <input type="search" class="mp-form-control" id="saved_customer_search" autocomplete="off" placeholder="Start typing a customer name or phone number">
+        <div id="saved_customer_results" class="quick-wa-customer-results" role="listbox" aria-label="Saved customers"></div>
+        <small class="mp-page-sub">Choose a match to fill their name, phone and saved address. You can still edit the details for this order.</small>
+      </div>
       <div class="os-form-grid">
         <div class="mp-form-group">
           <label for="customer_name">Customer Name</label>
@@ -85,6 +100,18 @@
 </form>
 <script>
 (function(){
+  var lookup=document.getElementById('saved_customer_search'), results=document.getElementById('saved_customer_results');
+  var customerId=document.getElementById('customer_id'), customerName=document.getElementById('customer_name'), customerPhone=document.getElementById('customer_phone'), customerAddress=document.getElementById('customer_address');
+  var lookupTimer=null, request=null;
+  function closeResults(){results.classList.remove('open');results.innerHTML='';}
+  function chooseCustomer(customer){customerId.value=customer.id;customerName.value=customer.name||'';customerPhone.value=customer.phone||'';customerAddress.value=customer.address||'';lookup.value=(customer.name||'Customer')+(customer.phone?' · '+customer.phone:'');closeResults();customerName.focus();}
+  function showResults(customers){
+    results.innerHTML='';
+    if(!customers.length){var empty=document.createElement('div');empty.className='quick-wa-customer-option';empty.textContent='No saved customer found. Continue entering the details below.';results.appendChild(empty);results.classList.add('open');return;}
+    customers.forEach(function(customer){var option=document.createElement('button');option.type='button';option.className='quick-wa-customer-option';option.setAttribute('role','option');var name=document.createElement('strong');name.textContent=customer.name||'Unnamed customer';var detail=document.createElement('small');detail.textContent=[customer.phone,customer.code,customer.address].filter(Boolean).join(' · ');option.appendChild(name);option.appendChild(detail);option.addEventListener('click',function(){chooseCustomer(customer);});results.appendChild(option);});results.classList.add('open');
+  }
+  lookup.addEventListener('input',function(){clearTimeout(lookupTimer);customerId.value='';var query=lookup.value.trim();if(query.length<2){closeResults();return;}lookupTimer=setTimeout(function(){if(request)request.abort();request=new XMLHttpRequest();request.open('GET','<?= base_url('online_store/quick_wa_customer_search'); ?>?q='+encodeURIComponent(query),true);request.withCredentials=true;request.onload=function(){var data={};try{data=JSON.parse(request.responseText);}catch(e){}if(request.status>=200&&request.status<300&&data.status==='success')showResults(data.customers||[]);else showResults([]);};request.onerror=function(){showResults([]);};request.send();},220);});
+  document.addEventListener('click',function(event){if(!event.target.closest('.quick-wa-customer-lookup'))closeResults();});
   var list=document.getElementById('quick-wa-items');
   var add=document.getElementById('quick-wa-add');
   function updateRemoveButtons(){var rows=list.querySelectorAll('.quick-wa-item');rows.forEach(function(row){row.querySelector('.quick-wa-remove').disabled=rows.length===1;});}

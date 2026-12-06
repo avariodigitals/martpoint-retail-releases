@@ -7206,11 +7206,23 @@ class Mobile extends MY_Controller {
 				break;
 			case 'orders':
 				$status = $this->input->get('status', TRUE) ?: null;
+				if(!in_array($status, ['pending','paid','processing','ready','completed','cancelled'], true)) $status = null;
 				$paymentStatus = $this->input->get('payment_status', TRUE) ?: null;
 				if(!in_array($paymentStatus, ['paid','unpaid','partially_paid','failed','refunded'], true)) $paymentStatus = null;
+				$orderFilters = array('from'=>trim((string)$this->input->get('from', TRUE)), 'to'=>trim((string)$this->input->get('to', TRUE)));
+				foreach($orderFilters as $filterKey=>$filterValue){
+					if($filterValue === '') continue;
+					$filterDate = DateTimeImmutable::createFromFormat('!Y-m-d', $filterValue, new DateTimeZone('Africa/Lagos'));
+					$filterErrors = DateTimeImmutable::getLastErrors();
+					if(!$filterDate || ($filterErrors && ($filterErrors['warning_count'] || $filterErrors['error_count'])) || $filterDate->format('Y-m-d') !== $filterValue) $orderFilters[$filterKey] = '';
+				}
+				if($orderFilters['from'] !== '' && $orderFilters['to'] !== '' && $orderFilters['from'] > $orderFilters['to']) $orderFilters = array('from'=>'','to'=>'');
 				$data['current_status'] = $status;
 				$data['current_payment_status'] = $paymentStatus;
-				$data['orders'] = $this->storefront_model->getOrders(null, $status, 50, 0, $paymentStatus);
+				$data['orders'] = $this->storefront_model->getOrders(null, $status, 500, 0, $paymentStatus, $orderFilters);
+				$data['orders_total'] = $this->storefront_model->countOrders(null, $status, $paymentStatus, $orderFilters);
+				$data['order_summary'] = $this->storefront_model->getOrderSummary(null, $status, $paymentStatus, $orderFilters);
+				$data['order_filters'] = $orderFilters;
 				$view = 'mobile/online_store/orders';
 				break;
 			case 'payment_statement':
@@ -7225,6 +7237,7 @@ class Mobile extends MY_Controller {
 				$statement = $this->paystack->martpoint_pay_statement((int)$store_id, $pageNumber, $filters);
 				$data['statement_rows'] = $statement['rows'] ?? [];
 				$data['statement_total'] = (int)($statement['total'] ?? 0);
+				$data['statement_summary'] = (array)($statement['summary'] ?? []);
 				$data['statement_page'] = (int)($statement['page'] ?? $pageNumber);
 				$data['statement_page_count'] = (int)($statement['page_count'] ?? 1);
 				$data['statement_filters'] = $filters;
@@ -7799,6 +7812,7 @@ class Mobile extends MY_Controller {
 				$this->load->model('paystack_model', 'paystack');
 				$settlementData = $this->paystack->martpoint_pay_settlements((int)$store_id, $pageNumber, $filters);
 				$data['settlement_rows'] = $settlementData['rows'] ?? [];
+				$data['settlement_summary'] = (array)($settlementData['summary'] ?? []);
 				$data['settlement_total'] = (int)($settlementData['total'] ?? 0);
 				$data['settlement_page'] = (int)($settlementData['page'] ?? $pageNumber);
 				$data['settlement_page_count'] = (int)($settlementData['page_count'] ?? 1);

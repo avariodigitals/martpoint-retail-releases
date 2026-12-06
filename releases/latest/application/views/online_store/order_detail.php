@@ -183,8 +183,6 @@
             <select class="mp-form-control" id="money_channel">
               <option value="transfer">Bank transfer</option>
               <option value="cash">Cash at the counter</option>
-              <option value="pay_at_collection">Pay at collection</option>
-              <option value="pay_on_delivery">Cash on delivery</option>
               <option value="card">Card / other gateway</option>
             </select>
             <small class="os-money-hint" id="money_hint">A transfer waits for the person who can see the bank account to confirm it.</small>
@@ -362,17 +360,27 @@
 </div>
 
 <script>
-function revertPayment(){ $('#payment_status').val('<?= $order->payment_status; ?>'); }
-function postStatus(url, payload){
+function revertStatus(type){
+  if(type === 'order') $('#order_status').val('<?= $order->order_status; ?>');
+  else $('#payment_status').val('<?= $order->payment_status; ?>');
+}
+function postStatus(url, payload, type){
+  var control = type === 'order' ? $('#order_status') : $('#payment_status');
+  control.prop('disabled', true);
   $.post(url, payload, function(res){
     if(res.status === 'success'){
       toastr.success(res.message);
       setTimeout(function(){ location.reload(); }, 1200);
     } else {
-      toastr.error(res.message);
-      revertPayment();
+      toastr.error(res.message || 'The change could not be saved.');
+      revertStatus(type);
+      control.prop('disabled', false);
     }
-  }, 'json');
+  }, 'json').fail(function(xhr){
+    toastr.error(window.mpAjaxError ? window.mpAjaxError(xhr, 'The change could not be saved. Please try again.') : 'The change could not be saved. Please try again.');
+    revertStatus(type);
+    control.prop('disabled', false);
+  });
 }
 function updateStatus(type){
   var url = type === 'order' ? '<?=base_url("online_store/update_order_status");?>' : '<?=base_url("online_store/update_payment_status");?>';
@@ -382,7 +390,7 @@ function updateStatus(type){
     status: status,
     '<?= $this->security->get_csrf_token_name(); ?>': '<?= $this->security->get_csrf_hash(); ?>'
   };
-  postStatus(url, payload);
+  postStatus(url, payload, type);
 }
 function selectedRefundCapture(){return $('#refund_payment option:selected');}
 function updateRefundCapture(){var o=selectedRefundCapture(),currency=o.data('currency')||'<?= htmlspecialchars($orderCurrency,ENT_QUOTES,'UTF-8'); ?>',amount=parseFloat(o.data('amount'))||0,provider=String(o.data('provider')||'').toLowerCase();$('#refund_currency_label').text(currency);$('#refund_amount').attr('max',amount.toFixed(2));$('#refund_remaining_hint').text('Captured: '+currency+' '+amount.toFixed(2)+'. Enter the amount you have approved for this refund.');$('#refund_external_wrap').toggle(provider!=='paypal'&&provider!=='paystack');}
@@ -451,11 +459,13 @@ function moneyChannelHint(){
   $('#money_seen_group').toggle(needsAccount);
   $('#money_hint').text(needsAccount
     ? 'A payment like this waits for the person who can see the account or the gateway to confirm it.'
-    : 'Money or goods handed over the counter — recording it here confirms it.');
+    : 'Record cash only after it has been received. A promised payment at collection or delivery is not money received yet.');
 }
 function recordMoney(){
   var amount = $.trim($('#money_amount').val());
   if(!amount || parseFloat(amount) <= 0){ cqError('Enter the amount that came in, in numbers.'); return; }
+  var button = document.querySelector('.os-money-form button[onclick="recordMoney()"]');
+  if(button){ button.disabled = true; button.dataset.originalText = button.textContent.trim(); button.textContent = 'Saving…'; }
   $.post('<?= base_url('online_store/record_order_payment'); ?>', {
     order_id: <?= (int)$order->id; ?>,
     amount: amount,
@@ -466,8 +476,11 @@ function recordMoney(){
     '<?= $this->security->get_csrf_token_name(); ?>': '<?= $this->security->get_csrf_hash(); ?>'
   }, function(res){
     if(res.status === 'success'){ cqSuccess(res.message); setTimeout(function(){ location.reload(); }, 1200); }
-    else { cqError(res.message); }
-  }, 'json').fail(function(){ cqError('MartPoint could not be reached, so nothing was recorded.'); });
+    else { cqError(res.message || 'The payment could not be recorded.'); if(button){button.disabled=false;button.textContent=button.dataset.originalText;} }
+  }, 'json').fail(function(xhr){
+    cqError(window.mpAjaxError ? window.mpAjaxError(xhr, 'The payment could not be recorded. Please try again.') : 'The payment could not be recorded. Please try again.');
+    if(button){button.disabled=false;button.textContent=button.dataset.originalText;}
+  });
 }
 function decideMoney(paymentId, decision){
   var verifying = decision === 'verified';

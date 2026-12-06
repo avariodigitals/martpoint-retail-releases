@@ -1,2 +1,2 @@
--- Restore the MartPoint Pay settlements model method; no schema change is required.
+-- Restore provider-backed MartPoint Pay settlements in fleet model packages.
 SELECT 1;

@@ -4,6 +4,7 @@
 .mpp-statement-nav{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
 .mpp-statement-filters{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:16px;background:#fff;border:1px solid #e5e7eb;border-radius:10px}
 .mpp-statement-filters label{display:block;font-size:12px;font-weight:600;margin-bottom:5px}.mpp-statement-filters input,.mpp-statement-filters select{min-height:38px;padding:7px 10px;border:1px solid #d1d5db;border-radius:6px}
+.mpp-summary{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 16px}.mpp-summary-card{min-width:190px;padding:14px 16px;background:#fff;border:1px solid #e5e7eb;border-radius:10px}.mpp-summary-card span{display:block;color:#64748b;font-size:12px}.mpp-summary-card strong{display:block;margin-top:4px;font-size:20px}
 </style>
 <div class="mp-page-head">
   <div>
@@ -20,6 +21,11 @@
   <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-filter"></i> Filter</button>
   <a class="btn btn-default btn-sm" href="<?= base_url('online_store/payment_statement'); ?>">Clear</a>
 </form>
+<?php $statement_summary = $statement_summary ?? array(); $statementAmountLabel = array('success'=>'Successful payment total','failed'=>'Failed attempt total','abandoned'=>'Abandoned attempt total')[$statement_filters['status'] ?? 'success'] ?? 'Filtered payment total'; ?>
+<div class="mpp-summary">
+  <div class="mpp-summary-card"><span>Filtered transactions</span><strong><?= number_format((int)($statement_summary['count'] ?? $statement_total)); ?></strong></div>
+  <div class="mpp-summary-card"><span><?= htmlspecialchars($statementAmountLabel, ENT_QUOTES, 'UTF-8'); ?></span><strong><?= htmlspecialchars($statement_summary['currency'] ?? 'NGN', ENT_QUOTES, 'UTF-8'); ?> <?= number_format((float)($statement_summary['amount'] ?? 0), 2); ?></strong></div>
+</div>
 <div class="mp-table-wrap">
   <div class="mp-card-head"><h3>Payment activity</h3></div>
   <div class="box-body">
