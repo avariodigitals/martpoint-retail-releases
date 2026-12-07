@@ -199,6 +199,8 @@ $route['online_store/delete_domain/(:num)'] = 'online_store/delete_domain/$1';
 $route['online_store/orders'] = 'online_store/orders';
 $route['online_store/payment_statement'] = 'online_store/payment_statement';
 $route['online_store/order/(:num)'] = 'online_store/order_detail/$1';
+$route['online_store/reconcile_whatsapp_order/(:num)'] = 'online_store/reconcile_whatsapp_order/$1';
+$route['online_store/reconcile_order/(:num)'] = 'online_store/reconcile_online_order/$1';
 $route['online_store/send_payment_link/(:num)'] = 'online_store/send_payment_link/$1';
 // Public invoice link a customer opens from an SMS or email — the 32-character
 // secret in the path is the whole authorisation, so it is validated by shape

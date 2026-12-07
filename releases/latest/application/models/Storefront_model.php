@@ -1040,6 +1040,28 @@ class Storefront_model extends CI_Model {
 			$data['idempotency_key'] = substr((string)$data['idempotency_key'], 0, 96);
 		}
 		$data['order_code'] = $this->generateOrderCode((int)$data['store_id']);
+		// db_online_orders.created_at is a timezone-naive DATETIME. Set it
+		// explicitly in the merchant's timezone instead of relying on the MySQL
+		// server/session default, which can differ from the store's timezone.
+		if(empty($data['created_at']) && $this->db->field_exists('created_at', 'db_online_orders')){
+			$createdAtType = '';
+			foreach($this->db->field_data('db_online_orders') as $field){
+				if((string)$field->name === 'created_at'){
+					$createdAtType = strtolower((string)$field->type);
+					break;
+				}
+			}
+			if($createdAtType === 'datetime'){
+				$store = $this->db->select('timezone')->where('id', (int)$data['store_id'])->get('db_store')->row();
+				$timezoneName = trim((string)($store->timezone ?? ''));
+				try {
+					$orderTimezone = new DateTimeZone($timezoneName !== '' ? $timezoneName : date_default_timezone_get());
+				} catch(Exception $e){
+					$orderTimezone = new DateTimeZone('UTC');
+				}
+				$data['created_at'] = (new DateTimeImmutable('now', $orderTimezone))->format('Y-m-d H:i:s');
+			}
+		}
 		// Online checkout spans independently deployed fleets. Keep additive
 		// currency/tax snapshot fields optional until that fleet has migrated.
 		$data = $this->_existingColumnsOnly('db_online_orders', $data);
@@ -1113,10 +1135,20 @@ class Storefront_model extends CI_Model {
 			$this->db->where('id', (int)$orderId)->update('db_online_orders', $linkData);
 			$this->db->trans_commit(); return (int)$linked->id;
 		}
+		$saleWarehouseId = (int)($locked->warehouse_id ?? 0);
+		if($saleWarehouseId <= 0) $saleWarehouseId = (int)($locked->source_warehouse_id ?? 0);
+		$validWarehouse = $saleWarehouseId > 0
+			? $this->db->select('id')->where('id',$saleWarehouseId)->where('store_id',(int)$locked->store_id)->get('db_warehouse')->row()
+			: null;
+		if(!$validWarehouse){
+			$this->last_ledger_error = 'Choose the actual fulfilment location for this order before posting it to Sales.';
+			$this->db->trans_rollback();
+			return false;
+		}
 		$saleCode = substr((string)$locked->order_code, 0, 50);
 		if($customerId <= 0) $customerId = (int)($locked->customer_id ?? 0);
 		$sale = [
-			'store_id' => (int)$locked->store_id, 'warehouse_id' => (int)($locked->warehouse_id ?? 0),
+			'store_id' => (int)$locked->store_id, 'warehouse_id' => $saleWarehouseId,
 			'online_order_id' => (int)$orderId, 'restaurant_order_key' => $locked->idempotency_key ?? null,
 			'source_channel' => $locked->source_channel ?? 'web', 'sales_code' => $saleCode,
 			'reference_no' => $saleCode, 'sales_date' => date('Y-m-d'), 'sales_status' => 'Final',
@@ -1138,8 +1170,7 @@ class Storefront_model extends CI_Model {
 		// shelf and recalls miss the sale. The rotation model no-ops while the
 		// store keeps rotation on Manual.
 		$stockWarehouseId = (int)($locked->source_warehouse_id ?? 0);
-		if($stockWarehouseId <= 0) $stockWarehouseId = (int)($locked->warehouse_id ?? 0);
-		if($stockWarehouseId <= 0 && function_exists('get_store_warehouse_id')) $stockWarehouseId = (int)get_store_warehouse_id();
+		if($stockWarehouseId <= 0) $stockWarehouseId = $saleWarehouseId;
 		$this->load->model('inventory_rotation_model');
 		foreach($this->getOrderItems($orderId) as $line){
 			if(!in_array((string)$line->item_type, ['product','bundle','event'], true)) continue;
@@ -1214,8 +1245,10 @@ class Storefront_model extends CI_Model {
 			$this->db->trans_rollback();
 			return false;
 		}
+		$linkData = ['sales_id' => $salesId];
+		if((int)($locked->warehouse_id ?? 0) <= 0 && $this->db->field_exists('warehouse_id','db_online_orders')) $linkData['warehouse_id'] = $saleWarehouseId;
 		$this->db->where('id', (int)$orderId)->where('store_id', (int)$locked->store_id)
-			->update('db_online_orders', ['sales_id' => $salesId]);
+			->update('db_online_orders', $linkData);
 		if($this->db->trans_status() === false){ $this->db->trans_rollback(); return false; }
 		// A storefront order that carries prescription-only medicines is a
 		// dispensing too, not just a sale. Recorded with the same batch

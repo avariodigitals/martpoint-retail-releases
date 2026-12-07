@@ -677,18 +677,36 @@ class Online_store extends MY_Controller {
 			show_404();
 			return;
 		}
-		// Older manually captured WhatsApp orders may predate the ledger-posting
-		// step. Repair them when opened, matching website orders and keeping the
-		// operation idempotent so an existing invoice is never duplicated.
-		if((string)($order->source_channel ?? '') === 'whatsapp'
+		$this->load->model('online_payments_model', 'onlinepay');
+		$existingPaymentLines = $this->onlinepay->paymentsFor((int)$order->store_id,(int)$order->id);
+		$hasVerifiedPaymentLine = false;
+		$hasVerifiedWhatsappTender = false;
+		foreach($existingPaymentLines as $existingPaymentLine){
+			if((string)($existingPaymentLine->status ?? '') === 'verified'){
+				$hasVerifiedPaymentLine = true;
+				if((string)($existingPaymentLine->provider ?? '') === 'whatsapp') $hasVerifiedWhatsappTender = true;
+			}
+		}
+		$legacyPaidNeedsTender = in_array((string)($order->source_channel ?? ''), ['web','whatsapp'], true)
+			&& (string)($order->payment_status ?? '') === 'paid'
+			&& (string)($order->payment_method ?? '') === 'whatsapp'
+			&& !$hasVerifiedPaymentLine;
+		$needsLegacyTenderReview = $legacyPaidNeedsTender || $hasVerifiedWhatsappTender;
+		// Repair legacy online orders that never reached Sales. The ledger method
+		// links an existing invoice when present, so opening an order is idempotent.
+		$ledgerReconciliationError = '';
+		if(in_array((string)($order->source_channel ?? ''), ['web','whatsapp'], true)
+			&& (int)($order->sales_id ?? 0) <= 0
+			&& !$needsLegacyTenderReview
 			&& (string)$order->order_status !== 'cancelled'){
 			if($this->storefront_model->ensureSalesLedger((int)$order->id)){
 				$order = $this->storefront_model->getOrder($orderId) ?: $order;
 			} else {
-				log_message('error', 'WhatsApp order '.$orderId.' could not be reconciled to the sales ledger when opened.');
+				$ledgerReconciliationError = trim((string)$this->storefront_model->last_ledger_error);
+				log_message('error', 'Online order '.$orderId.' could not be reconciled to the sales ledger when opened.'
+					.($ledgerReconciliationError!==''?(' Reason: '.$ledgerReconciliationError):''));
 			}
 		}
-		$this->load->model('online_payments_model', 'onlinepay');
 		$moneyBox = $this->onlinepay->summaryFor($order);
 		if((string)$order->order_status !== 'cancelled'
 			&& (float)($moneyBox['verified'] ?? 0) > 0
@@ -731,6 +749,28 @@ class Online_store extends MY_Controller {
 		$rx = $this->storefront_model->rxItemNames($orderId, (int)$order->store_id);
 		$data['money_box'] = $this->onlinepay->summaryFor($order);
 		$data['payment_lines'] = $this->onlinepay->paymentsFor((int)$order->store_id,(int)$order->id);
+		$data['sales_ledger_error'] = $ledgerReconciliationError;
+		$repairWarehouseId = (int)($order->warehouse_id ?? 0);
+		if($repairWarehouseId <= 0) $repairWarehouseId = (int)($order->source_warehouse_id ?? 0);
+		$repairWarehouse = $repairWarehouseId > 0 && $this->db->table_exists('db_warehouse')
+			? $this->db->select('id')->where('id',$repairWarehouseId)->where('store_id',(int)$order->store_id)->where('status',1)->get('db_warehouse')->row()
+			: null;
+		$data['repair_requires_location'] = in_array((string)($order->source_channel ?? ''), ['web','whatsapp'], true)
+			&& (int)($order->sales_id ?? 0) <= 0 && !$repairWarehouse;
+		$data['ledger_repair_locations'] = !empty($data['repair_requires_location'])
+			? $this->_quickWaWarehouseOptions((int)$order->store_id) : [];
+		$data['legacy_paid_needs_tender'] = $legacyPaidNeedsTender;
+		$data['needs_payment_method_correction'] = $needsLegacyTenderReview;
+		foreach($data['payment_lines'] as $paymentLine){
+			if((string)($paymentLine->provider ?? '') === 'whatsapp' && (string)($paymentLine->status ?? '') === 'verified'){
+				$data['needs_payment_method_correction'] = true;
+				break;
+			}
+		}
+		$data['show_online_reconciliation'] = !empty($data['repair_requires_location'])
+			|| !empty($data['needs_payment_method_correction']);
+		$data['online_payment_posting_pending'] = $this->onlinepay->hasUnpostedVerifiedLines((int)$order->store_id,(int)$order->id);
+		$data['online_payment_account_ready'] = $this->onlinepay->onlinePaymentAccountReady((int)$order->store_id);
 		$data['refund_lines'] = $this->db->table_exists('db_online_order_refunds')
 			?$this->db->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)->order_by('id','DESC')->get('db_online_order_refunds')->result():[];
 		$data['can_record_money'] = $this->_can_edit_orders();
@@ -754,6 +794,138 @@ class Online_store extends MY_Controller {
 		}
 		$data['content'] = $this->load->view('online_store/order_detail', $data, TRUE);
 		$this->load->view('mp_layout', $data);
+	}
+
+	/** Backward-compatible route for the earlier WhatsApp-only repair action. */
+	public function reconcile_whatsapp_order($orderId = 0){
+		return $this->reconcile_online_order($orderId);
+	}
+
+	/** Assign the actual fulfiller to a legacy online order and retry Sales/Finance posting. */
+	public function reconcile_online_order($orderId = 0){
+		if(!$this->_can_edit_orders()){
+			$this->session->set_flashdata('error','Access denied');
+			redirect('online_store/orders');
+			return;
+		}
+		$orderId=(int)$orderId;
+		$storeId=(int)get_current_store_id();
+		$order=$this->db->where('id',$orderId)->where('store_id',$storeId)->get('db_online_orders')->row();
+		if(!$order || !in_array((string)($order->source_channel ?? ''),['web','whatsapp'],true)
+			|| (string)($order->order_status ?? '')==='cancelled'){
+			$this->session->set_flashdata('error','This online order is missing, cancelled, or cannot be reconciled here.');
+			redirect('online_store/order/'.$orderId);
+			return;
+		}
+		$this->load->model('online_payments_model','onlinepay');
+		$locations=$this->_quickWaWarehouseOptions($storeId);
+		$warehouseId=(int)$this->input->post('warehouse_id');
+		$currentWarehouseId=(int)($order->warehouse_id ?? 0);
+		if($currentWarehouseId<=0) $currentWarehouseId=(int)($order->source_warehouse_id ?? 0);
+		$currentWarehouse=$currentWarehouseId>0 && $this->db->table_exists('db_warehouse')
+			? $this->db->select('id')->where('id',$currentWarehouseId)->where('store_id',$storeId)->where('status',1)->get('db_warehouse')->row()
+			: null;
+		$needsLocation=(int)($order->sales_id ?? 0)<=0 && !$currentWarehouse;
+		$sourceWarehouseId=0;
+		if($needsLocation){
+			if(!$this->_quickWaWarehouseById($locations,$warehouseId)){
+				$this->session->set_flashdata('error','Choose the actual location that fulfilled this order.');
+				redirect('online_store/order/'.$orderId);
+				return;
+			}
+			try {
+				$sourceWarehouseId=(int)$this->storefront_model->orderStockSource($storeId,$warehouseId);
+			}catch(RuntimeException $e){
+				$this->session->set_flashdata('error',$e->getMessage());
+				redirect('online_store/order/'.$orderId);
+				return;
+			}
+		}
+		$whatsappPayments=$this->db->table_exists('db_online_order_payments')
+			? $this->db->where('store_id',$storeId)->where('online_order_id',$orderId)
+				->where('provider','whatsapp')->where('status','verified')->get('db_online_order_payments')->result()
+			: [];
+		$hasWhatsappPayment=!empty($whatsappPayments);
+		$legacyPaidNeedsTender=in_array((string)($order->source_channel ?? ''),['web','whatsapp'],true)
+			&& (string)($order->payment_status ?? '')==='paid'
+			&& (string)($order->payment_method ?? '')==='whatsapp'
+			&& !$this->onlinepay->hasVerifiedLines($storeId,$orderId);
+		$paymentChannel=strtolower(trim((string)$this->input->post('payment_channel',TRUE)));
+		if(($hasWhatsappPayment || $legacyPaidNeedsTender) && !in_array($paymentChannel,['cash','transfer','card'],true)){
+			$this->session->set_flashdata('error','Choose the actual payment method for the confirmed money. WhatsApp is the order channel, not the payment method.');
+			redirect('online_store/order/'.$orderId);
+			return;
+		}
+		$update=[];
+		if($needsLocation){
+			$update['warehouse_id']=$warehouseId;
+			if($this->db->field_exists('source_warehouse_id','db_online_orders')) $update['source_warehouse_id']=$sourceWarehouseId;
+		}
+		// payment_method is a legacy checkout-method enum (it may only allow
+		// values such as paystack/whatsapp/pay_on_delivery). The actual tender is
+		// stored on each verified payment line, so do not write cash/transfer/card
+		// into that field.
+		$this->db->trans_begin();
+		if($update){
+			$this->db->where('id',$orderId)->where('store_id',$storeId)->group_start()
+				->where('sales_id',0)->or_where('sales_id IS NULL',null,false)->group_end()->update('db_online_orders',$update);
+		}
+		if($hasWhatsappPayment){
+			$this->db->where('store_id',$storeId)->where('online_order_id',$orderId)->where('provider','whatsapp')->where('status','verified')
+				->update('db_online_order_payments',['provider'=>$paymentChannel,'updated_at'=>date('Y-m-d H:i:s')]);
+			if((int)($order->sales_id ?? 0)>0 && $this->db->field_exists('payment_type','db_salespayments')){
+				foreach($whatsappPayments as $paymentLine){
+					if((int)($paymentLine->salespayment_id ?? 0)>0){
+						$this->db->where('id',(int)$paymentLine->salespayment_id)->where('store_id',$storeId)
+							->where('sales_id',(int)$order->sales_id)->update('db_salespayments',['payment_type'=>$this->onlinepay->channelLabel($paymentChannel)]);
+					}
+				}
+			}
+		}
+		if($legacyPaidNeedsTender){
+			$this->db->query('SELECT id FROM db_online_orders WHERE id=? AND store_id=? FOR UPDATE',[$orderId,$storeId])->row();
+			if(!$this->onlinepay->hasVerifiedLines($storeId,$orderId)){
+				$recorded=$this->onlinepay->recordPayment($storeId,$orderId,[
+					'provider'=>$paymentChannel,
+					'amount'=>(float)$order->grand_total,
+					'note'=>'Legacy paid online order reconciled; no external payment reference was supplied.',
+					'status'=>Online_payments_model::VERIFIED,
+					'recorded_by'=>(int)$this->session->userdata('inv_userid'),
+					'verified_by'=>(int)$this->session->userdata('inv_userid'),
+					'settle'=>false,
+				]);
+				if(empty($recorded['ok'])){
+					$this->db->trans_rollback();
+					$this->session->set_flashdata('error','The legacy payment method could not be recorded: '.($recorded['message'] ?? 'Please retry.'));
+					redirect('online_store/order/'.$orderId);
+					return;
+				}
+			}
+		}
+		if($this->db->trans_status()===false){
+			$this->db->trans_rollback();
+			$this->session->set_flashdata('error','The fulfilment location and payment method were not saved. Please retry.');
+			redirect('online_store/order/'.$orderId);
+			return;
+		}
+		$this->db->trans_commit();
+		$salesId=(int)($order->sales_id ?? 0);
+		if($salesId<=0) $salesId=(int)$this->storefront_model->ensureSalesLedger($orderId);
+		if(!$salesId){
+			$reason=trim((string)$this->storefront_model->last_ledger_error);
+			$this->session->set_flashdata('error','The details were saved, but Sales posting is still blocked.'
+				.($reason!==''?' '.$reason:' Check the online payment receiving account and server log, then reopen this order to retry.'));
+			redirect('online_store/order/'.$orderId);
+			return;
+		}
+		$this->load->model('online_payments_model','onlinepay');
+		$settled=$this->onlinepay->settleOrder($storeId,$orderId,(int)$this->session->userdata('inv_userid'),'online order repair');
+		if(empty($settled['ok'])){
+			$this->session->set_flashdata('error','The Sales invoice was created, but payment posting is still pending. Check the Online Store receiving account setting, then reopen the order to retry.');
+		}else{
+			$this->session->set_flashdata('success','The online order and its confirmed payment have been reconciled to Sales and Finance.');
+		}
+		redirect('online_store/order/'.$orderId);
 	}
 
 	public function update_order_status(){
@@ -1298,6 +1470,12 @@ class Online_store extends MY_Controller {
 			return;
 		}
 		$previousStatus = $order ? $order->payment_status : '';
+		$paymentChannel = strtolower(trim((string)$this->input->post('payment_channel', TRUE)));
+		if($status === 'paid' && $previousStatus !== 'paid'
+			&& !in_array($paymentChannel, ['cash','transfer','card'], true)){
+			echo json_encode(['status' => 'error', 'message' => 'Choose the actual payment method (Cash, Bank transfer, or Card). WhatsApp is the order channel, not the payment method.']);
+			return;
+		}
 		if($previousStatus === 'refunded'){
 			echo json_encode($status === 'refunded'
 				? ['status' => 'success', 'message' => 'Full refund is already recorded.']
@@ -1447,7 +1625,7 @@ class Online_store extends MY_Controller {
 		$note = 'Stated on the payment status screen';
 		if($reference === '') $note .= ' — no bank or gateway reference given';
 		$res = $this->onlinepay->recordPayment((int)$order->store_id, (int)$order->id, [
-			'provider'    => trim((string)$this->input->post('payment_channel', TRUE)) ?: ($order->payment_method ?: 'counter'),
+			'provider'    => trim((string)$this->input->post('payment_channel', TRUE)),
 			'amount'      => $amount,
 			'reference'   => $reference,
 			'note'        => $note,
@@ -1552,10 +1730,17 @@ class Online_store extends MY_Controller {
 		// on the storefront's public WhatsApp checkout settings.
 		$products = $this->storefront_model->getOnlineProducts($storeId, null, '', 500, 0);
 		foreach($products as $product){ $product->quick_order_price = $this->storefront_model->getProductEffectivePrice($product); }
+		$warehouseOptions = $this->_quickWaWarehouseOptions((int)$storeId);
+		$selectedWarehouse = (int)$this->session->userdata('default_warehouse_id');
+		if(!$this->_quickWaWarehouseById($warehouseOptions, $selectedWarehouse)){
+			$selectedWarehouse = count($warehouseOptions) === 1 ? (int)$warehouseOptions[0]->id : 0;
+		}
 		$data = array_merge($this->data, [
 			'page_title' => 'Quick WhatsApp Order',
 			'products' => $products,
 			'store_name' => get_store_name(),
+			'warehouse_options' => $warehouseOptions,
+			'selected_warehouse_id' => $selectedWarehouse,
 		]);
 		if($mobile){
 			$data['SITE_TITLE'] = $data['store_name'] ?: 'MartPoint';
@@ -1564,6 +1749,31 @@ class Online_store extends MY_Controller {
 		}
 		$data['content'] = $this->load->view('online_store/quick_wa', $data, TRUE);
 		$this->load->view('mp_layout', $data);
+	}
+
+	/** Fulfilment locations this staff member can actually select for a manual order. */
+	private function _quickWaWarehouseOptions($storeId){
+		if(!$this->db->table_exists('db_warehouse')) return [];
+		$fields = ['id','warehouse_name'];
+		if($this->db->field_exists('branch_type','db_warehouse')) $fields[] = 'branch_type';
+		if($this->db->field_exists('stock_source_id','db_warehouse')) $fields[] = 'stock_source_id';
+		$this->db->select(implode(',', $fields))->from('db_warehouse')->where('store_id',(int)$storeId)->where('status',1);
+		$allowed = function_exists('mp_allowed_warehouse_ids') ? mp_allowed_warehouse_ids((int)$storeId) : null;
+		if(is_array($allowed)){
+			if(!$allowed) return [];
+			$this->db->where_in('id',$allowed);
+		}
+		if($this->db->field_exists('branch_type','db_warehouse')){
+			$this->db->group_start()->where('branch_type IS NULL',null,false)->or_where('branch_type !=','pickup_hub')->group_end();
+		}
+		return $this->db->order_by('warehouse_name','ASC')->get()->result();
+	}
+
+	private function _quickWaWarehouseById(array $locations, $warehouseId){
+		$warehouseId = (int)$warehouseId;
+		if($warehouseId <= 0) return null;
+		foreach($locations as $location) if((int)$location->id === $warehouseId) return $location;
+		return null;
 	}
 
 	private function _quickWaCustomerFields(){
@@ -1704,6 +1914,23 @@ class Online_store extends MY_Controller {
 		$storeId = get_current_store_id();
 		$mobile = $this->input->post('screen') === 'mobile';
 		$formUrl = $mobile ? 'online_store/quick_wa?screen=mobile' : 'online_store/quick_wa';
+		$warehouseOptions = $this->_quickWaWarehouseOptions((int)$storeId);
+		$warehouseId = (int)$this->input->post('warehouse_id');
+		if($warehouseId <= 0 && count($warehouseOptions) === 1) $warehouseId = (int)$warehouseOptions[0]->id;
+		if(!$this->_quickWaWarehouseById($warehouseOptions, $warehouseId)){
+			$this->session->set_flashdata('error', !$warehouseOptions
+				? 'No eligible fulfilment location is assigned to your account. Assign a location before creating this order.'
+				: 'Choose the location that will fulfil this WhatsApp order.');
+			redirect($formUrl);
+			return;
+		}
+		try {
+			$sourceWarehouseId = (int)$this->storefront_model->orderStockSource((int)$storeId, $warehouseId);
+		} catch(RuntimeException $e){
+			$this->session->set_flashdata('error', $e->getMessage());
+			redirect($formUrl);
+			return;
+		}
 
 		$postedProductIds = $this->input->post('product_id');
 		$postedQuantities = $this->input->post('qty');
@@ -1747,7 +1974,7 @@ class Online_store extends MY_Controller {
 		$orderItems = [];
 		$subtotal = 0.0;
 		foreach($requestedItems as $productId => $qty){
-			$product = $this->storefront_model->getOnlineProduct((int)$productId, $storeId);
+			$product = $this->storefront_model->getOnlineProduct((int)$productId, $storeId, $sourceWarehouseId);
 			if(!$product){
 				$this->session->set_flashdata('error', 'One of the selected products is no longer available.');
 				redirect($formUrl);
@@ -1771,6 +1998,8 @@ class Online_store extends MY_Controller {
 
 		$orderData = [
 			'store_id'           => $storeId,
+			'warehouse_id'       => $warehouseId,
+			'source_warehouse_id'=> $sourceWarehouseId,
 			'customer_id'        => $savedCustomer ? (int)$savedCustomer->id : null,
 			'customer_name'      => $customerName ?: 'WhatsApp Customer',
 			'customer_email'     => '',

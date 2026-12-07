@@ -11,6 +11,13 @@
     'unpaid' => 'label-warning', 'paid' => 'label-success', 'partially_paid' => 'label-info',
     'failed' => 'label-danger', 'refunded' => 'label-default'
   ];
+  $recordedPaymentMethods = [];
+  foreach(($payment_lines ?? []) as $paymentLine){
+    if((string)($paymentLine->status ?? '') === 'verified'){
+      $label = trim((string)($paymentLine->channel_name ?? ''));
+      if($label !== '' && !in_array($label,$recordedPaymentMethods,true)) $recordedPaymentMethods[] = $label;
+    }
+  }
 ?>
 <style>
 .os-detail-grid{display:grid!important;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)!important;gap:20px!important}
@@ -47,6 +54,61 @@
   </div>
 </div>
 
+<?php if(!empty($show_online_reconciliation)): ?>
+<div class="mp-card-form" style="margin-bottom:20px!important;border-left:4px solid #d97706;">
+  <div class="mp-card-head"><h3>Reconcile this online order</h3></div>
+  <div class="mp-card-body">
+    <?php if(!empty($repair_requires_location)): ?>
+      <p style="margin:0 0 12px;">This order has no valid fulfilment location, so it could not be posted to Sales and Account Book. Choose the location that actually handled it; no default branch will be assumed.</p>
+    <?php elseif(!empty($legacy_paid_needs_tender)): ?>
+      <p style="margin:0 0 12px;">This order is marked paid but has no verified payment record. Choose the actual tender so it can be recorded in Sales and Account Book.</p>
+    <?php else: ?>
+      <p style="margin:0 0 12px;">This confirmed payment is labelled as WhatsApp. Choose the actual tender so it appears correctly in Sales and Account Book.</p>
+    <?php endif; ?>
+    <?php if(!empty($sales_ledger_error)): ?><p style="margin:0 0 12px;color:#92400e;"><?= htmlspecialchars($sales_ledger_error); ?></p><?php endif; ?>
+    <?php if(!empty($online_payment_posting_pending)): ?><p style="margin:0 0 12px;color:#92400e;">A confirmed payment is still waiting for its Account Book entry. Make sure an active receiving account is selected in Online Store → Settings → Checkout &amp; payments.</p><?php endif; ?>
+    <form method="post" action="<?= base_url('online_store/reconcile_order/'.(int)$order->id); ?>">
+      <input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>">
+      <?php if(!empty($repair_requires_location)): ?>
+        <div class="mp-form-group"><strong>Actual fulfilment location</strong></div>
+        <?php if(!empty($ledger_repair_locations)): ?>
+          <?php foreach($ledger_repair_locations as $location): ?>
+            <label style="display:flex;gap:9px;align-items:flex-start;padding:10px 12px;border:1px solid var(--mp-border);border-radius:9px;margin:8px 0;cursor:pointer;">
+              <input type="radio" name="warehouse_id" value="<?= (int)$location->id; ?>" required>
+              <span><?= htmlspecialchars($location->warehouse_name); ?></span>
+            </label>
+          <?php endforeach; ?>
+        <?php else: ?>
+          <p style="color:#92400e;">No eligible fulfilment locations are assigned to your account. A store manager must assign one before this order can be posted.</p>
+        <?php endif; ?>
+      <?php endif; ?>
+      <?php if(!empty($needs_payment_method_correction)): ?>
+        <div class="mp-form-group" style="margin-top:14px;">
+          <label for="repair_payment_channel">Actual payment method</label>
+          <select class="mp-form-control" id="repair_payment_channel" name="payment_channel" required>
+            <option value="">Choose how the customer paid</option>
+            <option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="card">Card</option>
+          </select>
+          <small>Choose the actual method used. This records the tender in Sales and Account Book; it does not create an external bank or gateway reference.</small>
+        </div>
+      <?php endif; ?>
+      <button type="submit" class="btn btn-primary" <?= !empty($repair_requires_location) && empty($ledger_repair_locations) ? 'disabled' : ''; ?>>Save details and reconcile</button>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
+
+<?php if(!empty($online_payment_posting_pending) && empty($show_online_reconciliation)): ?>
+<div class="mp-card-form" style="margin-bottom:20px!important;border-left:4px solid #d97706;">
+  <div class="mp-card-body" style="padding:16px 20px;">A confirmed payment is still waiting for its Account Book entry. Check that an active receiving account is selected in Online Store → Settings → Checkout &amp; payments, then reopen this order to retry.</div>
+</div>
+<?php endif; ?>
+<?php if((int)($order->sales_id ?? 0) <= 0 && (string)($order->payment_status ?? '') === 'paid' && empty($online_payment_account_ready)): ?>
+<div class="mp-card-form" style="margin-bottom:20px!important;border-left:4px solid #d97706;">
+  <div class="mp-card-body" style="padding:16px 20px;">This paid order cannot be posted to Account Book until Online Store → Settings → Checkout &amp; payments has an active Finance receiving account selected. After selecting it, reopen this order to retry.</div>
+</div>
+<?php endif; ?>
+
 <div class="os-detail-grid">
   <div>
     <div class="mp-card-form">
@@ -59,7 +121,16 @@
           <tr><th>Phone</th><td><?= htmlspecialchars($order->customer_phone); ?></td></tr>
           <tr><th>Address</th><td><?= nl2br(htmlspecialchars($order->customer_address)); ?></td></tr>
           <tr><th>Order Type</th><td><?= ucfirst($order->order_type); ?></td></tr>
-          <tr><th>Payment Method</th><td><?= ($order->payment_method ?? '') === 'paystack' ? 'MartPoint Pay' : ucfirst(str_replace('_',' ',$order->payment_method ?? '')); ?></td></tr>
+          <?php
+            $paymentMethodDisplay = $recordedPaymentMethods
+              ? implode(' + ',$recordedPaymentMethods)
+              : (((string)($order->source_channel ?? '') === 'whatsapp')
+                ? 'Not recorded'
+                : (($order->payment_method ?? '') === 'paystack'
+                  ? 'MartPoint Pay'
+                  : ucfirst(str_replace('_',' ',$order->payment_method ?? ''))));
+          ?>
+          <tr><th>Payment Method</th><td><?= htmlspecialchars($paymentMethodDisplay); ?></td></tr>
           <?php if($order->shipping_method): ?><tr><th>Shipping Method</th><td><?= htmlspecialchars($order->shipping_method); ?></td></tr><?php endif; ?>
           <?php if(!empty($order->warehouse_id) && !empty($order->fulfilment_branch)): ?><tr><th>Fulfilment Location</th><td><?= htmlspecialchars($order->fulfilment_branch); ?></td></tr><?php endif; ?>
           <?php if(!empty($order->prescription_file)): ?><tr><th>Prescription</th><td><a href="<?= base_url($order->prescription_file); ?>" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o"></i> View uploaded prescription</a></td></tr><?php endif; ?>
@@ -326,6 +397,16 @@
           </select>
           <small style="display:block;margin-top:6px;color:var(--mp-muted,#64748b);">Use the refund panel below to issue provider refunds and keep partial refunds tied to the original captured currency.</small>
         </div>
+        <div class="mp-form-group">
+          <label for="payment_channel">Actual payment method</label>
+          <select class="mp-form-control" id="payment_channel">
+            <option value="">Choose how the money was received</option>
+            <option value="cash">Cash</option>
+            <option value="transfer">Bank transfer</option>
+            <option value="card">Card</option>
+          </select>
+          <small style="display:block;margin-top:6px;color:var(--mp-muted,#64748b);">WhatsApp identifies the order channel. Select Cash, Bank transfer, or Card before marking a manual payment as paid.</small>
+        </div>
       </div>
     </div>
 
@@ -385,9 +466,15 @@ function postStatus(url, payload, type){
 function updateStatus(type){
   var url = type === 'order' ? '<?=base_url("online_store/update_order_status");?>' : '<?=base_url("online_store/update_payment_status");?>';
   var status = type === 'order' ? $('#order_status').val() : $('#payment_status').val();
+  if(type === 'payment' && status === 'paid' && $('#payment_channel').val() === ''){
+    toastr.error('Choose the actual payment method before marking this order as paid.');
+    revertStatus(type);
+    return;
+  }
   var payload = {
     order_id: <?= (int)$order->id; ?>,
     status: status,
+    payment_channel: $('#payment_channel').val(),
     '<?= $this->security->get_csrf_token_name(); ?>': '<?= $this->security->get_csrf_hash(); ?>'
   };
   postStatus(url, payload, type);

@@ -69,10 +69,10 @@ class Online_payments_model extends CI_Model {
 	public function channelLabel($provider){
 		$p = strtolower(trim((string)$provider));
 		if($p === 'transfer' || $p === 'bank_transfer' || $p === 'bank') return 'Bank transfer';
-		if($p === 'paystack' || $p === 'card') return 'Card payment';
+		if($p === 'paystack' || $p === 'card') return 'Card';
 		if($p === 'cash') return 'Cash';
-		if($p === 'monnify') return 'Card payment';
-		if($p === 'nomba') return 'Card payment';
+		if($p === 'monnify') return 'Card';
+		if($p === 'nomba') return 'Card';
 		if($p === 'pay_on_delivery') return 'Cash on delivery';
 		if($p === 'appointment') return 'Pay at collection';
 		return $p === '' ? 'Payment' : ucfirst(str_replace('_', ' ', $p));
@@ -529,7 +529,7 @@ class Online_payments_model extends CI_Model {
 			->count_all_results('db_online_order_payments') > 0;
 	}
 
-	/** Repair legacy WhatsApp sales links and confirmed payments when an order list is opened. */
+	/** Repair missing Sales links and confirmed Finance postings when an order list is opened. */
 	public function reconcileStoreOrders($storeId, $limit = 50, $actorUserId = null){
 		$storeId = (int)$storeId;
 		$limit = max(1, min(200, (int)$limit));
@@ -537,14 +537,34 @@ class Online_payments_model extends CI_Model {
 		$this->load->model('storefront_model');
 		$counts = array('sales'=>0, 'payments'=>0, 'failed'=>0);
 
-		// Manually entered WhatsApp orders belong in Sales even before payment.
-		if($this->db->field_exists('sales_id','db_online_orders')){
-			$orphans = $this->db->where('store_id',$storeId)->group_start()
-				->where('sales_id',0)->or_where('sales_id IS NULL',null,false)->group_end()
-				->where('order_status !=','cancelled')->group_start()
-				->where('source_channel','whatsapp')->or_where('payment_status','paid')->group_end()
-				->order_by('id','ASC')->limit($limit)->get('db_online_orders')->result();
+		// Every non-cancelled online order belongs in Sales, including unpaid web
+		// checkout and manually entered WhatsApp orders.
+		if($this->db->field_exists('sales_id','db_online_orders') && $this->db->field_exists('warehouse_id','db_online_orders')){
+			$warehouseExpr = 'NULLIF(o.warehouse_id,0)';
+			if($this->db->field_exists('source_warehouse_id','db_online_orders')){
+				$warehouseExpr = 'COALESCE('.$warehouseExpr.',NULLIF(o.source_warehouse_id,0))';
+			}
+			// Leave orders without a valid location for the order-detail repair
+			// form. Otherwise the oldest blocked rows can occupy every batch and
+			// prevent later, fully specified orders from being reconciled.
+			$orphans = $this->db->select('o.*')->from('db_online_orders o')
+				->join('db_warehouse w','w.id='.$warehouseExpr.' AND w.store_id=o.store_id AND w.status=1','inner',false)
+				->where('o.store_id',$storeId)->group_start()
+					->where('o.sales_id',0)->or_where('o.sales_id IS NULL',null,false)->group_end()
+				->where('o.order_status !=','cancelled')
+				->order_by('o.id','ASC')->limit($limit)->get()->result();
 			foreach($orphans as $orphan){
+				// A legacy manual WhatsApp order may only have a Paid status, with
+				// no evidence of whether the tender was cash, transfer or card. Leave
+				// that one for the order-detail prompt instead of inventing a method.
+				$legacyPaidWhatsappWithoutLedger=(string)($orphan->payment_status ?? '')==='paid'
+					&& (string)($orphan->payment_method ?? '')==='whatsapp'
+					&& !$this->hasVerifiedLines($storeId,(int)$orphan->id);
+				$unknownWhatsappTender=$this->available()
+					&& $this->db->where('store_id',$storeId)->where('online_order_id',(int)$orphan->id)
+						->where('provider','whatsapp')->where('status',self::VERIFIED)
+						->count_all_results('db_online_order_payments')>0;
+				if($legacyPaidWhatsappWithoutLedger || $unknownWhatsappTender) continue;
 				if($this->storefront_model->ensureSalesLedger((int)$orphan->id)) $counts['sales']++;
 				else $counts['failed']++;
 			}

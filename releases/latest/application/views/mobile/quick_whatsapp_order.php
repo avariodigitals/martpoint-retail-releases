@@ -16,6 +16,7 @@
 .quick-wa-item{padding:12px;border:1px solid var(--line);border-radius:14px;background:#fbfdff;margin:10px 0 12px}.product-search-wrap{position:relative}.product-search{padding-left:40px!important}.product-search-icon{position:absolute;left:14px;top:15px;color:#64748b;pointer-events:none}.product-results{display:none;position:relative;margin-top:5px;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:230px;overflow:auto;overscroll-behavior:contain;box-shadow:0 8px 20px rgba(15,23,42,.08);z-index:3}.product-search-wrap.open .product-results{display:block}.product-option{padding:12px;border-bottom:1px solid #edf1f6;cursor:pointer;line-height:1.35}.product-option:last-child{border-bottom:0}.product-option:active,.product-option[aria-selected="true"]{background:#eff6ff}.product-option-name{font-weight:700}.product-option-meta{display:block;color:var(--muted);font-size:12px;margin-top:3px}.selected-product{display:none;color:#1e40af;background:#eff6ff;border-radius:9px;padding:8px 10px;margin-top:7px;font-size:12px;line-height:1.4}.selected-product.show{display:block}.product-select{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
 .item-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}.quantity-field{margin:0;min-width:0}.quantity-field input{min-height:46px}.remove-item{min-height:46px;min-width:94px;padding:0 14px;border:1px solid #f1c5c2;background:#fff;color:var(--danger);border-radius:11px;font:inherit;font-weight:700}.remove-item:disabled{opacity:.45;color:var(--muted);border-color:var(--line)}
 .add-item{width:100%;min-height:48px;border:1px dashed #94a3b8;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-weight:700}.submit{width:100%;min-height:52px;border:0;border-radius:12px;background:#25d366;color:#fff;font-weight:750;font-size:16px}.note{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 0 0}.alert{padding:12px;border-radius:12px;background:#fff7ed;color:#9a3412;margin-bottom:12px}.guide{background:#eff6ff;border-color:#bfdbfe}.guide ol{margin:0;padding-left:20px;color:var(--ink);line-height:1.65}
+.location-choice{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:9px 0;background:#fff}.location-choice input{margin:4px 0 0;accent-color:var(--p)}.location-choice strong,.location-choice small{display:block}.location-choice small{margin-top:3px;color:var(--muted);line-height:1.4}
 </style>
 </head>
 <body>
@@ -31,6 +32,13 @@
       <div class="field"><label for="customer_name">Customer name</label><input id="customer_name" name="customer_name" autocomplete="name" maxlength="120" placeholder="Enter their name"></div>
       <div class="field"><label for="customer_phone">Phone / WhatsApp</label><input id="customer_phone" name="customer_phone" inputmode="tel" autocomplete="tel" maxlength="40" placeholder="e.g. 2348012345678"></div>
       <div class="field"><label for="customer_address">Address or delivery note</label><textarea id="customer_address" name="customer_address" maxlength="1000" placeholder="Optional"></textarea></div>
+    </section>
+    <section class="card"><h2>Fulfilment location</h2>
+      <?php if(!empty($warehouse_options)): ?>
+        <?php foreach($warehouse_options as $location): ?>
+          <label class="location-choice"><input type="radio" name="warehouse_id" value="<?= (int)$location->id; ?>" <?= (int)$selected_warehouse_id === (int)$location->id ? 'checked' : ''; ?> required><span><strong><?= htmlspecialchars($location->warehouse_name); ?></strong><small>This is the location that will fulfil the order.</small></span></label>
+        <?php endforeach; ?>
+      <?php else: ?><p class="note">No eligible fulfilment location is assigned to your account. Ask a store manager to assign one before creating the order.</p><?php endif; ?>
     </section>
     <section class="card"><h2>Order items</h2>
       <div id="quick-wa-items">

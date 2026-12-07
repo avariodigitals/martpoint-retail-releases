@@ -10,6 +10,11 @@
 .quick-wa-customer-option:hover,.quick-wa-customer-option:focus { background:#eff6ff; }
 .quick-wa-customer-option strong,.quick-wa-customer-option small { display:block; }
 .quick-wa-customer-option small { margin-top:3px; color:var(--mp-muted); }
+.quick-wa-locations { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
+.quick-wa-location { display:flex; align-items:flex-start; gap:9px; padding:12px; border:1px solid var(--mp-border); border-radius:10px; cursor:pointer; }
+.quick-wa-location input { margin-top:3px; }
+.quick-wa-location strong,.quick-wa-location small { display:block; }
+.quick-wa-location small { margin-top:3px; color:var(--mp-muted); }
 </style>
 
 <div class="mp-page-head">
@@ -62,6 +67,25 @@
           <textarea class="mp-form-control" id="customer_address" name="customer_address" rows="2"><?= htmlspecialchars($this->input->post('customer_address') ?? ''); ?></textarea>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="mp-card-form" style="margin-top:20px!important;">
+    <div class="mp-card-head"><h3><i class="fa fa-map-marker"></i> Fulfilment Location</h3></div>
+    <div class="mp-card-body">
+      <?php if(!empty($warehouse_options)): ?>
+        <div class="quick-wa-locations">
+          <?php foreach($warehouse_options as $location): ?>
+            <label class="quick-wa-location">
+              <input type="radio" name="warehouse_id" value="<?= (int)$location->id; ?>" <?= (int)$selected_warehouse_id === (int)$location->id ? 'checked' : ''; ?> required>
+              <span><strong><?= htmlspecialchars($location->warehouse_name); ?></strong><small>Stock will be recorded at this location.</small></span>
+            </label>
+          <?php endforeach; ?>
+        </div>
+        <p class="mp-page-sub" style="margin:12px 0 0;">Choose the branch that will actually fulfil this order.</p>
+      <?php else: ?>
+        <div class="mp-page-sub">No eligible fulfilment location is assigned to your account. Ask a store manager to assign one before creating the order.</div>
+      <?php endif; ?>
     </div>
   </div>
 

@@ -816,4 +816,6 @@ return [
 	'4.0.9.352v' => '4.0.9.352_pos_online_order_workflow_refinements.sql',
 	// Preserve normal invoice cancellation history and the actor/reason for audit.
 	'4.0.9.353v' => '4.0.9.353_sales_invoice_cancellation.sql',
+	// Improve manual WhatsApp order reconciliation and online payment posting across desktop and mobile.
+	'4.0.9.354v' => '4.0.9.354_whatsapp_order_sales_and_payment_reconciliation.sql',
 ];

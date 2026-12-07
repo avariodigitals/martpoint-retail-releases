@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.353",
-    "previous_version": "4.0.9.350",
+    "version": "4.0.9.354",
+    "previous_version": "4.0.9.353",
     "release_date": "2026-12-07",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -3191,8 +3191,8 @@
         },
         {
             "path": "application/views/mobile/quick_whatsapp_order.php",
-            "hash": "3b1791d53cbbc59c4136291a61c8bdfcaac6d991af16fd02874777025acae904",
-            "size": 16428
+            "hash": "f36b7d74f7a97b0dae57ef1a83c4e97d80723aa2520f949df871b42e4ee09d01",
+            "size": 17511
         },
         {
             "path": "application/views/mobile/sales_payments.php",
@@ -4221,8 +4221,8 @@
         },
         {
             "path": "application/views/online_store/order_detail.php",
-            "hash": "a33f9166f514239fbe269062137a41d5f8b79c3a0cadd1caff72cab732ef3dcf",
-            "size": 37658
+            "hash": "eb4513297b31837745632101502f220e7bcc971049dc3cf986ab4c172b02dd87",
+            "size": 43708
         },
         {
             "path": "application/views/online_store/banners.php",
@@ -4236,8 +4236,8 @@
         },
         {
             "path": "application/views/online_store/quick_wa.php",
-            "hash": "5e07533839a2a1c6e6417673e3c7bd659812758f1511efb8a76b6ae9017935d0",
-            "size": 9395
+            "hash": "8dc118ed7633660d57b495f372f959bb746deccbc8336ca26659222bd5d1f54c",
+            "size": 10961
         },
         {
             "path": "application/views/online_store/messaging_conversation.php",
@@ -7266,13 +7266,13 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "84e025d6edeaad18f93cfcc4cc8fe9abc6594ed67b844770d22ea4a8278f763f",
-            "size": 55474
+            "hash": "8a49e369b914ae30d7616c112acf9f711eaae64107aa4fecc76727d545823a19",
+            "size": 55659
         },
         {
             "path": "application/config/routes.php",
-            "hash": "d9b86c76c68d9ab89737e0613ae8798f701f0c2b47b489afefa766675dc37346",
-            "size": 20130
+            "hash": "d4fbbc7358c83ef1f3c6854415eb9545ee78938909f8eec07b4beb07a6b449a7",
+            "size": 20321
         },
         {
             "path": "application/config/smileys.php",
@@ -7621,8 +7621,8 @@
         },
         {
             "path": "application/models/Online_payments_model.php",
-            "hash": "dd9c14f18f71ed529034ea5f20eb8f83e53eec181d3bfce8f5f8539bfe17d5f9",
-            "size": 36093
+            "hash": "cfac56686032cbae57b6dcac5b078694d11bc8314152d46b17639a45859c579f",
+            "size": 37444
         },
         {
             "path": "application/models/Nomba_model.php",
@@ -8326,8 +8326,8 @@
         },
         {
             "path": "application/models/Storefront_model.php",
-            "hash": "f97696f551c374238a5ae14ec4d6073c4c147324df0b2e93a49baf48c35027bf",
-            "size": 212208
+            "hash": "0ee8b41fb5b721786f56dfc20330055ae282dc8953cef762103482609f3089ac",
+            "size": 213779
         },
         {
             "path": "application/models/Pharmacy_batch_report_model.php",
@@ -8346,8 +8346,8 @@
         },
         {
             "path": "application/models/Sales_model.php",
-            "hash": "5bfa0e7e8f8a8c93e320a475e5bc443d534adb8e5c49f5b8ad0d20bb9c71a282",
-            "size": 140731
+            "hash": "60ad12010ec45499c21d4301d4b41129e464e0c938f3fd4b3f2f95e85392aea9",
+            "size": 139632
         },
         {
             "path": "application/models/Butchery_model.php",
@@ -8821,8 +8821,8 @@
         },
         {
             "path": "application/controllers/Online_store.php",
-            "hash": "bcb69b1701725015d13b3dae7fcdf9e66283392574f1e84683cb3dd5643b5bd6",
-            "size": 252981
+            "hash": "15507cca06a7a09e99064a479fdf07960597c875bee0e5bbab78588cf45d80c7",
+            "size": 265394
         },
         {
             "path": "application/controllers/Intake_slots.php",
@@ -13846,7 +13846,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "b464cc4ceed388462ebcd22882c2883882f86981eca3250775ee1d7c31f1e4da",
+            "hash": "425859d1849572d267c915c5f1176729e34f841074958709ef1a9ba2ca4f44ef",
             "size": 138085
         },
         {
@@ -21030,7 +21030,8 @@
         "4.0.9.350_payment_pricing_and_approval.sql",
         "4.0.9.351_order_finance_reconciliation.sql",
         "4.0.9.352_pos_online_order_workflow_refinements.sql",
-        "4.0.9.353_sales_invoice_cancellation.sql"
+        "4.0.9.353_sales_invoice_cancellation.sql",
+        "4.0.9.354_whatsapp_order_sales_and_payment_reconciliation.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21039,6 +21040,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "9c9f7b9e95398b2bad86508f7754240744186f47e9ce6b41ac79055f416279990327e632cb4122e1aec088e69acad079ff665841d6c8fd55dbc8c7af355e9800",
-    "changelog": "Release 4.0.9.353"
+    "signature": "ff9e34a918324a9283850d3d0b8c32f571f850ea5d130ad6731f74817d4517959e0ad46bc4924dd639ca3b01f23927332159a2fe8042774ab435c1750418dd0a",
+    "changelog": "Release 4.0.9.354"
 }

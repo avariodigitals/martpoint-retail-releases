@@ -48,8 +48,6 @@ class Sales_model extends CI_Model {
 
 	private function _get_datatables_query()
 	{
-		$privileged_warehouses = get_privileged_warehouses_ids();
-
 		$this->db->select($this->column_order);
 		$this->db->select('a.sales_status');
 		foreach(['cancelled_at','cancelled_by','cancel_reason','online_order_id'] as $salesMetaColumn){
@@ -79,25 +77,10 @@ class Sales_model extends CI_Model {
 		/*If warehouse selected*/
 		$warehouse_id = $this->input->post('warehouse_id');
 		$customer_id = $this->input->post('customer_id');
-		$hasOnlineOrderSales = $this->db->field_exists('online_order_id', 'db_sales');
-
 		if(!empty($warehouse_id)){
 			//$this->db->join('db_warehouse as w','w.id='.$warehouse_id,'left');
 			$this->db->where('a.warehouse_id',$warehouse_id);
 		}
-		else if(!is_admin() && !is_store_admin()){
-		 	// Online and WhatsApp orders are valid Sales entries. Their invoices
-		 	// must remain visible in this list even when the fulfilment warehouse
-		 	// differs from the cashier's assigned warehouse.
-		 	 if($hasOnlineOrderSales){
-		 	 	$this->db->group_start()
-		 	 		->where("a.warehouse_id in ($privileged_warehouses)", null, false)
-		 	 		->or_where('a.online_order_id IS NOT NULL', null, false)
-		 	 	->group_end();
-		 	 }else{
-		 	 	$this->db->where("a.warehouse_id in ($privileged_warehouses)");
-		 	 }
-     	}
 
 		if(!empty($customer_id)){
 			$this->db->where('a.customer_id',$customer_id);
@@ -105,17 +88,8 @@ class Sales_model extends CI_Model {
 		//if(!is_admin()){
 	      $this->db->where("a.store_id",get_current_store_id());
 	    //}
-	      // Cashiers without cross-user visibility permission may only view their own sales.
-	      if(is_cashier() && !permissions('show_all_users_sales_invoices')){
-	      	if($hasOnlineOrderSales){
-	      		$this->db->group_start()
-	      			->where("upper(a.created_by)",strtoupper($this->session->userdata('inv_username')))
-	      			->or_where('a.online_order_id IS NOT NULL', null, false)
-	      		->group_end();
-	      	}else{
-	      		$this->db->where("upper(a.created_by)",strtoupper($this->session->userdata('inv_username')));
-	      	}
-	      }
+	      // Show all store sales on desktop, matching the mobile/tablet Sales List.
+	      // Explicit user and warehouse filters selected on this screen still apply.
 	     $sales_from_date = $this->input->post('sales_from_date');
 	     $sales_from_date = system_fromatted_date($sales_from_date);
 	     $sales_to_date = $this->input->post('sales_to_date');
