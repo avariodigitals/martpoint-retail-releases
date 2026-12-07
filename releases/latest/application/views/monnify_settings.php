@@ -20,6 +20,7 @@
 
 <div class="mp-page-head">
   <h1 class="mp-page-title">Monnify Settings</h1>
+  <?php if(!empty($is_central)): ?><a class="btn btn-default" href="<?=base_url('payment_pricing');?>">MartPoint Pay pricing and settlement</a><?php endif; ?>
 </div>
 
 <div class="mp-card">
@@ -44,9 +45,20 @@
 <?php endif; ?>
         </div>
       </div>
+<?php if(!empty($is_central)): ?>
+      <div class="form-group">
+        <label class="col-sm-3 control-label">Show Monnify to fleet owners</label>
+        <div class="col-sm-6">
+          <select class="form-control" name="fleet_available">
+            <option value="0" <?=isset($s->fleet_available) && (int)$s->fleet_available===0?'selected':'';?>>Hidden from fleet choices</option>
+            <option value="1" <?=!isset($s->fleet_available) || (int)$s->fleet_available===1?'selected':'';?>>Available to configured fleet stores</option>
+          </select>
+        </div>
+      </div>
+<?php endif; ?>
 
 <?php if(!empty($central_managed)): ?>
-      <?php $this->load->view('payment_provider_choice', array('central_managed'=>$central_managed, 'provider_options'=>$provider_options ?? array(), 'preferred_provider'=>$preferred_provider ?? '')); ?>
+      <?php $this->load->view('payment_provider_choice', array('central_managed'=>$central_managed, 'provider_options'=>$provider_options ?? array(), 'preferred_provider'=>$preferred_provider ?? '', 'enabled_providers'=>$enabled_providers ?? array())); ?>
 <?php endif; ?>
 
 <?php if(empty($central_managed)): ?>

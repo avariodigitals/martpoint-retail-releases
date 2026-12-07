@@ -806,4 +806,8 @@ return [
 	'4.0.9.347v' => '4.0.9.347_nomba_payment_provider.sql',
 	// Add Payaza split settlement routing and storefront checkout support.
 	'4.0.9.348v' => '4.0.9.348_payaza_payment_provider.sql',
+	// Allow fleets to enable multiple centrally approved providers at storefront checkout.
+	'4.0.9.349v' => '4.0.9.349_multi_gateway_storefront_choices.sql',
+	// Provider-neutral payment pricing, approval gates and transaction pricing ledger.
+	'4.0.9.350v' => '4.0.9.350_payment_pricing_and_approval.sql',
 ];

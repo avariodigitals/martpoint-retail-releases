@@ -62,7 +62,9 @@ class Paystack_route_api extends MY_Controller {
             $settings = $this->paystack->get_settings($storeId);
             if (!$settings) return $this->respond(array('success'=>true, 'settings'=>array('configured'=>false,'enabled'=>0,'test_mode'=>1)));
             $safe = array('configured'=>!empty($settings->secret_key) && !empty($settings->public_key));
-            foreach (array('public_key','enabled','test_mode','platform_fee_type','platform_fee_value',
+            foreach (array('public_key','enabled','test_mode','fleet_available','legacy_live_allowed',
+                'commercial_terms_approved','settlement_model_approved','approval_note','pricing_model',
+                'gateway_fee_handling','native_passthrough_disabled','platform_fee_type','platform_fee_value',
                 'platform_fee_percent','platform_fee_fixed','platform_fee_cap','fee_bearer','callback_url') as $key) {
                 if (isset($settings->$key)) $safe[$key] = $settings->$key;
             }
@@ -87,6 +89,21 @@ class Paystack_route_api extends MY_Controller {
                 throw new RuntimeException('Invalid Paystack request.');
             }
             $this->load->model('paystack_model', 'paystack');
+            if ($method === 'POST' && $endpoint === '/transaction/initialize') {
+                $settings = $this->paystack->get_settings($storeId);
+                if (!$settings || (int)($settings->enabled ?? 0) !== 1 || (int)($settings->fleet_available ?? 1) !== 1) {
+                    throw new RuntimeException('Central has suspended new Paystack payments for this store.');
+                }
+                $this->load->model('payment_pricing_model', 'payment_pricing');
+                $approved = $this->payment_pricing->provider_approved('paystack');
+                if ((int)($settings->test_mode ?? 1) === 0 && empty($settings->legacy_live_allowed) && !$approved) {
+                    throw new RuntimeException('Central approval is required before this Paystack account can accept live merchant payments.');
+                }
+                if ($this->payment_pricing->provider_config('paystack')['pricing_model'] === 'inclusive'
+                    && !$this->payment_pricing->inclusive_ready('paystack')) {
+                    throw new RuntimeException('Inclusive Fees are not approved and ready for Paystack.');
+                }
+            }
             $result = $this->paystack->central_api_request($method, $endpoint, $payload['data'] ?? null, $storeId);
             return $this->respond(array(
                 'success'=>true,
@@ -218,21 +235,12 @@ class Paystack_route_api extends MY_Controller {
             $tx = $this->paystack->central_api_request('GET', '/transaction?'.http_build_query($txQuery, '', '&', PHP_QUERY_RFC3986), null, $storeId);
             if(empty($tx['status'])) throw new RuntimeException('Paystack transactions could not be loaded.');
             $transactions = (array)($tx['data'] ?? array());
-            $subaccount = $this->paystack->central_api_request('GET', '/subaccount/'.rawurlencode($route->subaccount_code), null, $storeId);
-            $subaccountId = (int)($subaccount['data']['id'] ?? 0);
-            if(empty($subaccount['status']) || $subaccountId < 1) throw new RuntimeException('Paystack could not confirm the store payout account.');
-            $settlementIds = array();
-            foreach($transactions as $item){ $sid=(int)($item['settlement'] ?? 0); if($sid > 0) $settlementIds[$sid]=true; }
-            $settlements = array();
-            if($settlementIds){
-                for($settlementPage=1; $settlementPage<=20; $settlementPage++){
-                    $settle = $this->paystack->central_api_request('GET', '/settlement?'.http_build_query(array('subaccount'=>$subaccountId, 'perPage'=>100, 'page'=>$settlementPage), '', '&', PHP_QUERY_RFC3986), null, $storeId);
-                    if(empty($settle['status'])) throw new RuntimeException('Paystack settlement records could not be loaded.');
-                    foreach((array)($settle['data'] ?? array()) as $item) if(isset($item['id'])) $settlements[(int)$item['id']]=$item;
-                    $meta = (array)($settle['raw']['meta'] ?? array());
-                    if($settlementPage >= max(1, (int)($meta['pageCount'] ?? 1)) || count(array_intersect(array_keys($settlementIds), array_keys($settlements))) === count($settlementIds)) break;
-                }
-            }
+
+            $meta = (array)($tx['raw']['meta'] ?? array());
+            $summary = $this->paystack->paystack_settlement_summary($storeId, (string)$route->subaccount_code,
+                max(1, (int)($meta['pageCount'] ?? 1)), $page, $transactions, $queryFilters);
+            if(empty($summary['status'])) throw new RuntimeException($summary['message'] ?? 'Filtered payout totals could not be confirmed.');
+            $payoutMap = (array)($summary['_payout_map'] ?? array());
             $rows = array();
             foreach($transactions as $item){
                 if(!is_array($item) || strtolower((string)($item['status'] ?? '')) !== 'success') continue;
@@ -244,17 +252,13 @@ class Paystack_route_api extends MY_Controller {
                     $share = $verified['data']['fees_split']['subaccount'] ?? null;
                     if(empty($verified['status']) || strtolower((string)($verified['data']['status'] ?? '')) !== 'success') $share = null;
                 }
-                $sid = (int)($item['settlement'] ?? 0);
-                $settlement = $settlements[$sid] ?? null;
+                $settlement = $payoutMap[$reference] ?? null;
                 $rows[] = array('reference'=>$reference, 'amount'=>is_numeric($share) ? ((float)$share / 100) : null,
                     'currency'=>(string)($item['currency'] ?? ''), 'date'=>(string)(($item['paid_at'] ?? '') ?: ($item['created_at'] ?? '')),
                     'payout_date'=>(string)($settlement['settlement_date'] ?? ''),
                     'payout_status'=>$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending');
             }
-            $meta = (array)($tx['raw']['meta'] ?? array());
-            $summary = $this->paystack->paystack_settlement_summary($storeId, (string)$route->subaccount_code,
-                max(1, (int)($meta['pageCount'] ?? 1)), $page, $transactions, $queryFilters);
-            if(empty($summary['status'])) throw new RuntimeException($summary['message'] ?? 'Filtered payout totals could not be confirmed.');
+            unset($summary['_payout_map']);
             return $this->respond(array('success'=>true, 'rows'=>$rows, 'summary'=>$summary, 'meta'=>array(
                 'page'=>(int)($meta['page'] ?? $page), 'pageCount'=>(int)($meta['pageCount'] ?? 1), 'total'=>(int)($meta['total'] ?? count($rows)))));
         } catch (Throwable $e) {

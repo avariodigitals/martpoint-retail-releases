@@ -36,6 +36,8 @@ class Storefront_gateway_payment_processor {
 			}
 			return array('status'=>false, 'message'=>'Payment is not confirmed for the exact order amount yet.');
 		}
+		$CI->load->model('payment_pricing_model','payment_pricing');
+		$CI->payment_pricing->reconcile('monnify',$reference,$actual,isset($verify['fee'])?(float)$verify['fee']:(isset($verify['transaction_fee'])?(float)$verify['transaction_fee']:null),null);
 
 		$CI->db->where('provider', 'monnify')->where('provider_order_id', (string)$reference)
 			->where('store_id', (int)$order->store_id)->where('online_order_id', (int)$order->id)
@@ -85,6 +87,7 @@ class Storefront_gateway_payment_processor {
 			if(in_array($status,array('SUCCESS','PAID','COMPLETED','SUCCESSFUL'),true))$CI->recon->queue((int)$order->store_id,array('exception_type'=>'discrepancy','provider'=>'nomba','reference'=>(string)$reference,'order_id'=>(int)$order->id,'amount'=>$actual,'expected_amount'=>$expected,'currency'=>$currency?:'NGN','detail'=>'Verified Nomba payment did not match the saved storefront checkout amount for order '.$order->order_code.'. It was held for reconciliation.','detected_by'=>'storefront_nomba_verify','payload'=>$verify));
 			return array('status'=>false,'message'=>'Payment is not confirmed for the exact order amount yet.');
 		}
+		$CI->load->model('payment_pricing_model','payment_pricing');$CI->payment_pricing->reconcile('nomba',$reference,$actual,isset($verify['fee'])?(float)$verify['fee']:(isset($verify['transaction_fee'])?(float)$verify['transaction_fee']:null),null);
 		$tx=(string)($verify['transaction_reference']?:$reference);$now=date('Y-m-d H:i:s');
 		$CI->db->where('provider','nomba')->where('provider_order_id',(string)$reference)->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)->update('db_online_order_payment_attempts',array('status'=>'completed','capture_reference'=>$tx,'updated_at'=>$now));
 		$money=$CI->onlinepay->recordGatewayMoney($order,array('provider'=>'nomba','reference'=>(string)$reference,'amount'=>(float)$order->grand_total,'transaction_amount'=>$actual,'currency'=>'NGN','transaction_currency'=>'NGN','provider_reference'=>$tx,'provider_status'=>'PAID','settle'=>false),'Nomba server verification');
@@ -116,6 +119,7 @@ class Storefront_gateway_payment_processor {
 			if($success)$CI->recon->queue((int)$order->store_id,array('exception_type'=>'discrepancy','provider'=>'payaza','reference'=>(string)$reference,'order_id'=>(int)$order->id,'amount'=>$actual,'expected_amount'=>$expected,'currency'=>$currency?:'NGN','detail'=>'Verified Payaza payment did not match the saved storefront checkout amount for order '.$order->order_code.'. It was held for reconciliation.','detected_by'=>'storefront_payaza_verify','payload'=>$verify));
 			return array('status'=>false,'message'=>'Payment is not confirmed for the exact order amount yet.');
 		}
+		$CI->load->model('payment_pricing_model','payment_pricing');$CI->payment_pricing->reconcile('payaza',$reference,$actual,isset($verify['transaction_fee'])?(float)$verify['transaction_fee']:(isset($verify['fee'])?(float)$verify['fee']:null),null);
 		$tx=(string)($verify['transaction_reference']?:$reference);$now=date('Y-m-d H:i:s');
 		$CI->db->where('provider','payaza')->where('provider_order_id',(string)$reference)->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)
 			->update('db_online_order_payment_attempts',array('status'=>'completed','capture_reference'=>$tx,'updated_at'=>$now));

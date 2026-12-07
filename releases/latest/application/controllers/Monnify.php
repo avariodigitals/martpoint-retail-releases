@@ -19,10 +19,13 @@ class Monnify extends MY_Controller {
 		$data=$this->data;
 		$data['page_title']='Monnify Settings';
 		$data['settings']=$this->monnify->get_settings();
+		$data['is_central'] = function_exists('mp_is_central') && mp_is_central();
 		$data['payout_account']=$this->monnify->get_payout_account();
 		$this->load->model('payment_provider_model', 'payment_providers');
 		$data['provider_options'] = $this->payment_providers->options((int)get_current_store_id());
 		$data['preferred_provider'] = $this->payment_providers->preferred((int)get_current_store_id());
+		$data['enabled_providers'] = $this->payment_providers->enabled_providers((int)get_current_store_id());
+		$data['fee_payer'] = $this->payment_providers->fee_payer((int)get_current_store_id());
 		$data['central_managed'] = function_exists('mp_is_central') && !mp_is_central()
 			&& $this->db->table_exists('db_payment_gateway_accounts')
 			&& $this->db->where('provider', 'monnify')->count_all_results('db_payment_gateway_accounts') > 0;
@@ -43,6 +46,7 @@ class Monnify extends MY_Controller {
 		$CUR_TIME = $this->data['CUR_TIME'];
 		$CUR_USERNAME = $this->data['CUR_USERNAME'];
 		$currentSettings = $this->monnify->get_settings(get_current_store_id());
+		$fleetAvailablePost = $this->input->post('fleet_available', TRUE);
 		$feeType = $this->input->post('platform_fee_type', TRUE);
 		if(!in_array($feeType, array('none','percentage','flat'), true)) $feeType = 'none';
 		$feeValue = max(0, (float)$this->input->post('platform_fee_value'));
@@ -53,6 +57,7 @@ class Monnify extends MY_Controller {
 			'contract_code' => $this->input->post('contract_code', TRUE),
 			'wallet_account_number' => $this->input->post('wallet_account_number', TRUE),
 			'enabled' => $this->input->post('enabled', TRUE) ?? 0,
+			'fleet_available' => $fleetAvailablePost === NULL ? (int)($currentSettings->fleet_available ?? 1) : ((string)$fleetAvailablePost === '1' ? 1 : 0),
 			'disbursements_enabled' => $this->input->post('disbursements_enabled', TRUE) ?? 0,
 			'test_mode' => $this->input->post('test_mode', TRUE) ?? 1,
 			'platform_fee_type' => $feeType,
@@ -86,7 +91,7 @@ class Monnify extends MY_Controller {
 	// Generate checkout link (AJAX) — hosted page, card/transfer/USSD
 	public function generate_link(){
 		if(!$this->provider_selected_for_store('monnify')){
-			echo json_encode(array('status'=>false, 'message'=>'Monnify is not the active payment provider for this store, or its payout account is not ready.'));
+			echo json_encode(array('status'=>false, 'message'=>'Monnify is not enabled for this store, or its payout account is not ready.'));
 			return;
 		}
 
@@ -124,7 +129,7 @@ class Monnify extends MY_Controller {
 	// Pay-with-transfer (AJAX) — dynamic account number for the POS screen
 	public function generate_transfer_account(){
 		if(!$this->provider_selected_for_store('monnify')){
-			echo json_encode(array('status'=>false, 'message'=>'Monnify is not the active payment provider for this store, or its payout account is not ready.'));
+			echo json_encode(array('status'=>false, 'message'=>'Monnify is not enabled for this store, or its payout account is not ready.'));
 			return;
 		}
 
@@ -460,7 +465,7 @@ class Monnify extends MY_Controller {
 
 	private function provider_selected_for_store($provider){
 		$this->load->model('payment_provider_model', 'payment_providers');
-		return $this->payment_providers->preferred((int)get_current_store_id()) === $provider;
+		return $this->payment_providers->is_enabled_for_store((string)$provider, (int)get_current_store_id());
 	}
 
 	// Public config for the frontend checkout SDK

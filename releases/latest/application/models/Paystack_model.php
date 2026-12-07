@@ -360,7 +360,7 @@ class Paystack_model extends CI_Model {
 	}
 
 	/** Return the safe split fields for server- or InlineJS-initialized checkout. */
-	public function get_split_config($amount, $store_id = null)
+	public function get_split_config($amount, $store_id = null, $pricing_quote = null)
 	{
 		$account = $this->get_payout_account($store_id);
 		$settings = $this->get_settings($store_id);
@@ -374,6 +374,10 @@ class Paystack_model extends CI_Model {
 		$fee_policy = in_array(($account->checkout_fee_policy ?? 'buyer_pays_all'), array('buyer_pays_all','shared'), true)
 			? ($account->checkout_fee_policy ?? 'buyer_pays_all') : 'buyer_pays_all';
 		$checkout_amount = round($amount + ($fee_policy === 'buyer_pays_all' ? $platform_fee : 0), 2);
+		if(is_array($pricing_quote) && !empty($pricing_quote['status'])){
+			$platform_fee=(float)$pricing_quote['total_fee'];$fee_policy=$pricing_quote['fee_payer']==='merchant'?'shared':'buyer_pays_all';
+			$amount=(float)$pricing_quote['base_amount'];$checkout_amount=(float)$pricing_quote['checkout_amount'];
+		}
 		if(!$account || empty($account->provider_subaccount_code) || (int)$account->enabled !== 1){
 			return array('status'=>false, 'message'=>'This store has no active payout account for online payments.');
 		}
@@ -385,7 +389,8 @@ class Paystack_model extends CI_Model {
 		// Always send the transaction-level amount, including zero, so a stale
 		// percentage_charge saved on an older subaccount cannot override Central.
 		$config['transaction_charge'] = (int)round($platform_fee * 100);
-		$config['bearer'] = (($settings->fee_bearer ?? 'platform') === 'merchant') ? 'subaccount' : 'account';
+		$config['bearer'] = (is_array($pricing_quote) && !empty($pricing_quote['status'])) ? 'account'
+			: ((($settings->fee_bearer ?? 'platform') === 'merchant') ? 'subaccount' : 'account');
 		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee,
 			'fee_policy'=>$fee_policy, 'fee_percent'=>$fee_percent, 'fee_cap'=>$fee_cap,
 			'base_amount'=>round($amount, 2), 'checkout_amount'=>$checkout_amount, 'payout_account'=>$account);
@@ -608,28 +613,13 @@ class Paystack_model extends CI_Model {
 		if(empty($txResult['status'])) return array('status'=>false, 'message'=>$txResult['message'] ?? 'Paystack transactions could not be loaded.');
 		$transactions = (array)($txResult['data'] ?? array());
 
-		// The payout route belongs to this subaccount. Its settlement list supplies
-		// Paystack's actual payout date/status; provider transaction splits supply
-		// the exact value credited to the subaccount, without exposing fee details.
-		$subaccount = $this->api_request('GET', '/subaccount/'.rawurlencode((string)$account->provider_subaccount_code), null, $store_id);
-		$subaccountId = (int)($subaccount['data']['id'] ?? 0);
-		if(empty($subaccount['status']) || $subaccountId < 1)
-			return array('status'=>false, 'message'=>'Paystack could not confirm this store payout account.');
-		$settlementIds = array();
-		foreach($transactions as $transaction){ $sid=(int)($transaction['settlement'] ?? 0); if($sid > 0) $settlementIds[$sid]=true; }
-		$settlements = array();
-		if($settlementIds){
-			for($settlementPage=1; $settlementPage<=20; $settlementPage++){
-				$settlementQuery = array('subaccount'=>$subaccountId, 'perPage'=>100, 'page'=>$settlementPage);
-				$settlementResult = $this->api_request('GET', '/settlement?'.http_build_query($settlementQuery, '', '&', PHP_QUERY_RFC3986), null, $store_id);
-				if(empty($settlementResult['status'])) return array('status'=>false, 'message'=>'Paystack settlement records could not be loaded.');
-				$items = (array)($settlementResult['data'] ?? array());
-				foreach($items as $item) if(isset($item['id'])) $settlements[(int)$item['id']]=$item;
-				$meta = (array)($settlementResult['raw']['meta'] ?? array());
-				if($settlementPage >= max(1, (int)($meta['pageCount'] ?? 1))) break;
-				if(count(array_intersect(array_keys($settlementIds), array_keys($settlements))) === count($settlementIds)) break;
-			}
-		}
+		// Paystack's settlement transaction list is the source of truth for
+		// whether a split payment has actually been paid to this subaccount.
+		$meta = (array)($txResult['raw']['meta'] ?? array());
+		$summary = $this->paystack_settlement_summary($store_id, (string)$account->provider_subaccount_code,
+			max(1, (int)($meta['pageCount'] ?? 1)), $page, $transactions, $dateFilters);
+		if(empty($summary['status'])) return array('status'=>false, 'message'=>$summary['message'] ?? 'Filtered settlement totals could not be confirmed.');
+		$payoutMap = (array)($summary['_payout_map'] ?? array());
 		$rows = array();
 		foreach($transactions as $transaction){
 			if(!is_array($transaction) || strtolower((string)($transaction['status'] ?? '')) !== 'success') continue;
@@ -641,8 +631,7 @@ class Paystack_model extends CI_Model {
 				$share = $verified['data']['fees_split']['subaccount'] ?? null;
 				if(empty($verified['status']) || strtolower((string)($verified['data']['status'] ?? '')) !== 'success') $share = null;
 			}
-			$sid = (int)($transaction['settlement'] ?? 0);
-			$settlement = $settlements[$sid] ?? null;
+			$settlement = $payoutMap[$reference] ?? null;
 			$rows[] = array('reference'=>$reference,
 				'amount'=>is_numeric($share) ? ((float)$share / 100) : null,
 				'currency'=>strtoupper((string)($transaction['currency'] ?? '')),
@@ -650,10 +639,7 @@ class Paystack_model extends CI_Model {
 				'payout_date'=>(string)($settlement['settlement_date'] ?? ''),
 				'payout_status'=>$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending');
 		}
-		$meta = (array)($txResult['raw']['meta'] ?? array());
-		$summary = $this->paystack_settlement_summary($store_id, (string)$account->provider_subaccount_code,
-			max(1, (int)($meta['pageCount'] ?? 1)), $page, $transactions, $dateFilters);
-		if(empty($summary['status'])) return array('status'=>false, 'message'=>$summary['message'] ?? 'Filtered settlement totals could not be confirmed.');
+		unset($summary['_payout_map']);
 		return array('status'=>true, 'rows'=>$rows, 'page'=>$page,
 			'summary'=>$summary,
 			'page_count'=>max(1, (int)($meta['pageCount'] ?? 1)), 'total'=>(int)($meta['total'] ?? count($rows)));
@@ -676,20 +662,8 @@ class Paystack_model extends CI_Model {
 		$subaccount = $this->api_request('GET', '/subaccount/'.rawurlencode($subaccountCode), null, $store_id);
 		$subaccountId = (int)($subaccount['data']['id'] ?? 0);
 		if(empty($subaccount['status']) || $subaccountId < 1) return array('status'=>false, 'message'=>'Payout totals could not be confirmed by Paystack.');
-		$settlementIds = array();
-		foreach($transactions as $item){ $id=(int)($item['settlement'] ?? 0); if($id > 0) $settlementIds[$id]=true; }
-		$settlements = array();
-		if($settlementIds){
-			$settlementPageCount = 1;
-			for($page=1; $page<=$settlementPageCount; $page++){
-				$result = $this->api_request('GET', '/settlement?'.http_build_query(array('subaccount'=>$subaccountId,'perPage'=>100,'page'=>$page), '', '&', PHP_QUERY_RFC3986), null, $store_id);
-				if(empty($result['status'])) return array('status'=>false, 'message'=>'Payout status totals could not be confirmed.');
-				foreach((array)($result['data'] ?? array()) as $item) if(isset($item['id'])) $settlements[(int)$item['id']]=$item;
-				$meta=(array)($result['raw']['meta'] ?? array());
-				$settlementPageCount = max($settlementPageCount, (int)($meta['pageCount'] ?? 1));
-				if(count(array_intersect(array_keys($settlementIds),array_keys($settlements))) === count($settlementIds)) break;
-			}
-		}
+		$payoutMap = $this->paystack_settlement_status_map($store_id, $subaccountId, $transactions);
+		if(empty($payoutMap['status'])) return array('status'=>false, 'message'=>'Payout status totals could not be confirmed.');
 		$summary = array('count'=>count($transactions), 'net_share'=>0.0, 'paid_out'=>0.0, 'awaiting_payout'=>0.0,
 			'payout_failed'=>0.0, 'amount_unconfirmed'=>0, 'currency'=>'NGN');
 		foreach($transactions as $item){
@@ -705,14 +679,90 @@ class Paystack_model extends CI_Model {
 			if(!is_numeric($share)){ $summary['amount_unconfirmed']++; continue; }
 			$amount=(float)$share/100; $summary['net_share'] += $amount;
 			if(!empty($item['currency'])) $summary['currency']=strtoupper((string)$item['currency']);
-			$settlement=$settlements[(int)($item['settlement'] ?? 0)] ?? null;
+			$reference=trim((string)($item['reference'] ?? ''));
+			$settlement=$payoutMap[$reference] ?? null;
 			$status=$settlement ? strtolower((string)($settlement['status'] ?? 'pending')) : 'pending';
 			if(in_array($status,array('success','paid','settled'),true)) $summary['paid_out'] += $amount;
 			elseif(in_array($status,array('failed','reversed'),true)) $summary['payout_failed'] += $amount;
 			else $summary['awaiting_payout'] += $amount;
 		}
+		$summary['_payout_map']=$payoutMap['by_reference'];
 		$summary['status']=true;
 		return $summary;
+	}
+
+	/**
+	 * Match successful subaccount payments to the settlement batch that actually
+	 * included them. Transaction list responses do not consistently include a
+	 * settlement ID, so use Paystack's documented transaction?settlement=<id>
+	 * endpoint and match by transaction reference instead.
+	 */
+	public function paystack_settlement_status_map($store_id, $subaccountId, array $transactions)
+	{
+		$references = array();
+		$firstDate = null;
+		$lastDate = null;
+		foreach($transactions as $transaction){
+			if(!is_array($transaction)) continue;
+			$reference = trim((string)($transaction['reference'] ?? ''));
+			if($reference !== '') $references[$reference] = true;
+			$rawDate = (string)(($transaction['paid_at'] ?? '') ?: ($transaction['created_at'] ?? ''));
+			if($rawDate === '') continue;
+			try { $date = new DateTimeImmutable($rawDate, new DateTimeZone('UTC')); }
+			catch(Throwable $e) { continue; }
+			$timestamp = $date->getTimestamp();
+			$firstDate = $firstDate === null ? $timestamp : min($firstDate, $timestamp);
+			$lastDate = $lastDate === null ? $timestamp : max($lastDate, $timestamp);
+		}
+		if(!$references) return array('status'=>true, 'by_reference'=>array());
+		if((int)$subaccountId < 1 || $firstDate === null)
+			return array('status'=>false, 'message'=>'Paystack payout dates could not be confirmed.');
+
+		// A subaccount payout follows the successful charge, so include a small
+		// lead-in and a generous settlement delay window (weekends/holidays/KYC).
+		$from = gmdate('Y-m-d\\TH:i:s.000\\Z', $firstDate - 86400);
+		$to = gmdate('Y-m-d\\TH:i:s.000\\Z', $lastDate + (45 * 86400));
+		$settlementPage = 1;
+		$settlementPageCount = 1;
+		$settlementRecords = array();
+		do {
+			$query = array('subaccount'=>(int)$subaccountId, 'from'=>$from, 'to'=>$to, 'perPage'=>100, 'page'=>$settlementPage);
+			$result = $this->api_request('GET', '/settlement?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+			if(empty($result['status'])) return array('status'=>false, 'message'=>'Paystack settlement records could not be loaded.');
+			foreach((array)($result['data'] ?? array()) as $settlement){
+				if(isset($settlement['id'])) $settlementRecords[(int)$settlement['id']] = $settlement;
+			}
+			$meta = (array)($result['raw']['meta'] ?? array());
+			$settlementPageCount = max(1, (int)($meta['pageCount'] ?? 1));
+			$settlementPage++;
+			if($settlementPage > 1000) return array('status'=>false, 'message'=>'Paystack returned too many settlement pages to reconcile safely.');
+		} while($settlementPage <= $settlementPageCount);
+
+		$byReference = array();
+		$remaining = $references;
+		foreach($settlementRecords as $settlementId=>$settlement){
+			$query = array('settlement'=>(int)$settlementId, 'perPage'=>100, 'page'=>1);
+			$result = $this->api_request('GET', '/transaction?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+			if(empty($result['status'])) return array('status'=>false, 'message'=>'Transactions in Paystack settlement could not be loaded.');
+			$pageCount = max(1, (int)(((array)($result['raw']['meta'] ?? array()))['pageCount'] ?? 1));
+			for($transactionPage=1; $transactionPage<=$pageCount; $transactionPage++){
+				$pageResult = $transactionPage === 1 ? $result : $this->api_request('GET', '/transaction?'.http_build_query(array('settlement'=>(int)$settlementId, 'perPage'=>100, 'page'=>$transactionPage), '', '&', PHP_QUERY_RFC3986), null, $store_id);
+				if(empty($pageResult['status'])) return array('status'=>false, 'message'=>'Transactions in Paystack settlement could not be loaded.');
+				foreach((array)($pageResult['data'] ?? array()) as $paidTransaction){
+					$reference = trim((string)($paidTransaction['reference'] ?? ''));
+					if($reference === '' || !isset($remaining[$reference])) continue;
+					$byReference[$reference] = array(
+						'id'=>(int)$settlementId,
+						'status'=>strtolower((string)($settlement['status'] ?? 'pending')),
+						'settlement_date'=>(string)($settlement['settlement_date'] ?? ''),
+					);
+					unset($remaining[$reference]);
+				}
+				if(!$remaining) break;
+			}
+			if(!$remaining) break;
+		}
+		return array('status'=>true, 'by_reference'=>$byReference);
 	}
 
 

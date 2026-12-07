@@ -302,41 +302,41 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     html += '<label class="sf-label" style="margin-top:8px;">Payment Method</label>';
     html += '<div class="sf-pay-options">';
     <?php if($settings->allow_paystack && $paystack_enabled): ?>
-    html += '<div class="sf-pay-opt active" onclick="selectPayment(this,\'paystack\')">';
-    html += '<input type="radio" name="paymethod" value="paystack" checked>';
+    html += '<div class="sf-pay-opt<?= ($payment_provider ?? '') === 'paystack' ? ' active' : ''; ?>" onclick="selectPayment(this,\'paystack\')">';
+    html += '<input type="radio" name="paymethod" value="paystack"<?= ($payment_provider ?? '') === 'paystack' ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Pay securely with card, bank or USSD · checkout provided by Paystack</div></div>';
     html += '</div>';
     <?php endif; ?>
     <?php if($settings->allow_paystack && !empty($monnify_enabled)): ?>
-    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'monnify\')">';
-    html += '<input type="radio" name="paymethod" value="monnify"<?= empty($paystack_enabled) ? ' checked' : ''; ?>>';
+    html += '<div class="sf-pay-opt<?= ($payment_provider ?? '') === 'monnify' ? ' active' : ''; ?>" onclick="selectPayment(this,\'monnify\')">';
+    html += '<input type="radio" name="paymethod" value="monnify"<?= ($payment_provider ?? '') === 'monnify' ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Pay securely by card, bank transfer or USSD · checkout provided by Monnify</div></div>';
     html += '</div>';
     <?php endif; ?>
     <?php if(!empty($nomba_enabled)): ?>
-    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) && empty($monnify_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'nomba\')">';
-    html += '<input type="radio" name="paymethod" value="nomba"<?= empty($paystack_enabled) && empty($monnify_enabled) ? ' checked' : ''; ?>>';
+    html += '<div class="sf-pay-opt<?= ($payment_provider ?? '') === 'nomba' ? ' active' : ''; ?>" onclick="selectPayment(this,\'nomba\')">';
+    html += '<input type="radio" name="paymethod" value="nomba"<?= ($payment_provider ?? '') === 'nomba' ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Secure hosted checkout provided by Nomba</div></div></div>';
     <?php endif; ?>
     <?php if(!empty($payaza_enabled)): ?>
-    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'payaza\')">';
-    html += '<input type="radio" name="paymethod" value="payaza"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' checked' : ''; ?>>';
+    html += '<div class="sf-pay-opt<?= ($payment_provider ?? '') === 'payaza' ? ' active' : ''; ?>" onclick="selectPayment(this,\'payaza\')">';
+    html += '<input type="radio" name="paymethod" value="payaza"<?= ($payment_provider ?? '') === 'payaza' ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay Now</div><div class="sf-pay-desc">Secure card and bank checkout provided by Payaza</div></div></div>';
     <?php endif; ?>
     <?php if(!empty($paypal_enabled)): ?>
-    html += '<div class="sf-pay-opt<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' active' : ''; ?>" onclick="selectPayment(this,\'paypal\')">';
-    html += '<input type="radio" name="paymethod" value="paypal"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' checked' : ''; ?>>';
+    html += '<div class="sf-pay-opt<?= empty($payment_provider) ? ' active' : ''; ?>" onclick="selectPayment(this,\'paypal\')">';
+    html += '<input type="radio" name="paymethod" value="paypal"<?= empty($payment_provider) ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay securely with PayPal</div><div class="sf-pay-desc">Complete payment in <?= htmlspecialchars($store_currency['code']??'foreign currency',ENT_QUOTES); ?> through PayPal</div></div></div>';
     <?php endif; ?>
     <?php if($settings->allow_pay_on_delivery): ?>
     html += '<div class="sf-pay-opt" onclick="selectPayment(this,\'pay_on_delivery\')">';
-    html += '<input type="radio" name="paymethod" value="pay_on_delivery"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) && empty($payaza_enabled) && empty($paypal_enabled) ? ' checked' : ''; ?>>';
+    html += '<input type="radio" name="paymethod" value="pay_on_delivery"<?= empty($payment_provider) && empty($paypal_enabled) ? ' checked' : ''; ?>>';
     html += '<div><div class="sf-pay-label">Pay on Delivery</div><div class="sf-pay-desc">Pay when your order arrives</div></div>';
     html += '</div>';
     <?php endif; ?>
     html += '</div>';
 
-    html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()"><?= (($settings->allow_paystack && $paystack_enabled) || !empty($monnify_enabled) || !empty($payaza_enabled)) ? 'Pay Now' : 'Place Order'; ?></button>';
+    html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()"><?= (($settings->allow_paystack && $paystack_enabled) || !empty($monnify_enabled) || !empty($nomba_enabled) || !empty($payaza_enabled)) ? 'Pay Now' : 'Place Order'; ?></button>';
     <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
     html += '<button type="button" class="sf-btn" id="whatsapp-checkout-btn" onclick="placeOrder(\'whatsapp\')" style="margin-top:10px;background:#25d366;color:#fff">Order via WhatsApp</button>';
     <?php endif; ?>
@@ -447,7 +447,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     el.querySelector('input').checked = true;
     selectedPayment = method;
     const button=document.getElementById('checkout-btn');
-    if(button) button.textContent=method==='paystack'?'Pay Now':(method==='paypal'?'Continue to PayPal':(method==='pay_on_delivery'?'Place Order — Pay on Delivery':'Place Order'));
+    if(button) button.textContent=['paystack','monnify','nomba','payaza'].includes(method)?'Pay Now':(method==='paypal'?'Continue to PayPal':(method==='pay_on_delivery'?'Place Order — Pay on Delivery':'Place Order'));
   }
 
   function selectOutlet(el, id){

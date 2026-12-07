@@ -112,7 +112,7 @@ class Payaza_model extends CI_Model {
 			array('status'=>false,'message'=>'Payaza split account was saved by Payaza but MartPoint could not save its mapping. Contact support before retrying.');
 	}
 
-	public function checkout_config($order,$reference=null){
+	public function checkout_config($order,$reference=null,$pricing_quote=null){
 		$storeId=(int)$order->store_id;$account=$this->get_store_account($storeId);$settings=$this->get_settings();
 		if(!$this->is_ready($storeId)) return array('status'=>false,'message'=>'Payaza is not ready for this store. Central must configure and activate its bank settlement account.');
 		if(strtoupper((string)($order->transaction_currency??'NGN'))!=='NGN') return array('status'=>false,'message'=>'Payaza checkout currently supports NGN orders only.');
@@ -123,6 +123,11 @@ class Payaza_model extends CI_Model {
 		$feeType=strtolower((string)$account->platform_fee_type);$feeValue=(float)$account->platform_fee_value;
 		$fee=$feeType==='flat'?$feeValue:round($baseAmount*$feeValue/100,2);
 		$checkoutAmount=round($baseAmount+$fee,2);
+		if(is_array($pricing_quote)&&!empty($pricing_quote['status'])){
+			$fee=(float)$pricing_quote['total_fee'];$baseAmount=(float)$pricing_quote['base_amount'];$checkoutAmount=(float)$pricing_quote['checkout_amount'];
+			if(abs($fee-(float)($account->platform_fee_type==='flat'?$account->platform_fee_value:round($baseAmount*(float)$account->platform_fee_value/100,2)))>0.01)
+				return array('status'=>false,'message'=>'Payaza’s saved split does not match this Inclusive Fees quote. Align and verify the Payaza split before enabling this transaction.');
+		}
 		if($baseAmount<=0||$checkoutAmount<=0||$fee>=$checkoutAmount)return array('status'=>false,'message'=>'The Payaza platform fee leaves no amount for the merchant.');
 		return array('status'=>true,'reference'=>$reference,'merchant_key'=>(string)$settings->api_key,
 			'connection_mode'=>$this->tenant($settings)==='live'?'Live':'Test','amount'=>$checkoutAmount,'base_amount'=>$baseAmount,'platform_fee'=>$fee,
@@ -171,7 +176,9 @@ class Payaza_model extends CI_Model {
 		$amount=array_key_exists('request_amount',$d)?(float)$d['request_amount']:max(0,(float)($d['amount_received']??0)-$fee);
 		return array('status'=>true,'payment_reference'=>(string)($d['merchant_transaction_reference']??$d['merchant_reference']??''),
 			'payment_status'=>(string)($d['transaction_status']??$d['status']??''),'amount'=>round(max(0,$amount),2),
-			'currency'=>(string)($d['currency_code']??$d['currency']??''),'transaction_reference'=>(string)($d['transaction_reference']??$d['session_id']??''),'raw'=>$d);
+			'transaction_fee'=>round(max(0,$fee),2),'currency'=>(string)($d['currency_code']??$d['currency']??''),
+			'payment_method'=>(string)($d['payment_method']??$d['channel']??''),
+			'transaction_reference'=>(string)($d['transaction_reference']??$d['session_id']??''),'raw'=>$d);
 	}
 
 	public function verify_webhook_signature($raw,$headers=null){

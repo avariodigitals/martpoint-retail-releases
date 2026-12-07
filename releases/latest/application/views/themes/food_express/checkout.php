@@ -136,7 +136,7 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
             <div style="display:flex; flex-direction:column; gap:12px;">
               <?php if($paystack_enabled ?? false): ?>
               <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer; transition:border-color .15s;" onmouseover="this.style.borderColor='var(--fx-green)'" onmouseout="this.style.borderColor='var(--fx-border)'">
-                <input type="radio" name="payment_method" value="paystack" checked style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <input type="radio" name="payment_method" value="paystack"<?= ($payment_provider ?? '') === 'paystack' ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
                 <div style="flex:1; display:flex; align-items:center; gap:12px;">
                   <span aria-hidden="true" style="font-size:20px;">💳</span>
                   <span style="display:flex; flex-direction:column; gap:3px;">
@@ -148,19 +148,19 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
               <?php endif; ?>
               <?php if(!empty($nomba_enabled)): ?>
               <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer;">
-                <input type="radio" name="payment_method" value="nomba" checked style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <input type="radio" name="payment_method" value="nomba"<?= ($payment_provider ?? '') === 'nomba' ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
                 <div style="flex:1;display:flex;align-items:center;gap:12px;"><span aria-hidden="true" style="font-size:20px;">💳</span><span style="display:flex;flex-direction:column;gap:3px;"><span style="font-weight:600;color:var(--fx-ink);">Pay Now</span><small style="color:var(--fx-muted);">Secure hosted checkout provided by Nomba.</small></span></div>
               </label>
               <?php endif; ?>
               <?php if(!empty($monnify_enabled)): ?>
               <label style="display:flex; align-items:center; gap:12px; padding:16px; border:2px solid var(--fx-border); border-radius:var(--fx-radius-sm); cursor:pointer; transition:border-color .15s;" onmouseover="this.style.borderColor='var(--fx-green)'" onmouseout="this.style.borderColor='var(--fx-border)'">
-                <input type="radio" name="payment_method" value="monnify"<?= empty($paystack_enabled) ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <input type="radio" name="payment_method" value="monnify"<?= ($payment_provider ?? '') === 'monnify' ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
                 <div style="flex:1; display:flex; align-items:center; gap:12px;"><span aria-hidden="true" style="font-size:20px;">💳</span><span style="display:flex; flex-direction:column; gap:3px;"><span style="font-weight:600; color:var(--fx-ink);">Pay Now · Card or bank transfer</span><small style="color:var(--fx-muted);">Secure checkout provided by Monnify.</small></span></div>
               </label>
               <?php endif; ?>
               <?php if(!empty($payaza_enabled)): ?>
               <label style="display:flex;align-items:center;gap:12px;padding:16px;border:2px solid var(--fx-border);border-radius:var(--fx-radius-sm);cursor:pointer;">
-                <input type="radio" name="payment_method" value="payaza"<?= empty($paystack_enabled) && empty($monnify_enabled) && empty($nomba_enabled) ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
+                <input type="radio" name="payment_method" value="payaza"<?= ($payment_provider ?? '') === 'payaza' ? ' checked' : ''; ?> style="width:20px;height:20px;accent-color:var(--fx-green);">
                 <div style="flex:1;display:flex;align-items:center;gap:12px;"><span aria-hidden="true" style="font-size:20px;">💳</span><span style="display:flex;flex-direction:column;gap:3px;"><span style="font-weight:600;color:var(--fx-ink);">Pay Now</span><small style="color:var(--fx-muted);">Secure card and bank checkout provided by Payaza.</small></span></div>
               </label>
               <?php endif; ?>

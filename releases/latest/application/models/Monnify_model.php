@@ -214,7 +214,8 @@ class Monnify_model extends CI_Model {
 		$fee_policy = strtolower((string)($metadata['checkout_fee_policy'] ?? 'buyer_pays_all'));
 		if(!in_array($fee_policy, array('buyer_pays_all','shared','store_pays'), true)) $fee_policy = 'buyer_pays_all';
 		$callback_url = !empty($metadata['callback_url']) ? (string)$metadata['callback_url'] : base_url('monnify/callback');
-		unset($metadata['checkout_fee_policy'], $metadata['callback_url']);
+		$pricing_quote = $metadata['martpoint_pricing_quote'] ?? null;
+		unset($metadata['checkout_fee_policy'], $metadata['callback_url'], $metadata['martpoint_pricing_quote']);
 
 		// Monnify metaData values must be strings
 		$meta = array();
@@ -232,7 +233,7 @@ class Monnify_model extends CI_Model {
 			'paymentMethods' => array('CARD', 'ACCOUNT_TRANSFER', 'USSD'),
 			'metaData' => $meta
 		);
-		$split = $this->get_split_config($amount, $store_id, $fee_policy);
+		$split = $this->get_split_config($amount, $store_id, $fee_policy, $pricing_quote);
 		if(!$split['status']){ return $split; }
 		if(!empty($split['config'])){ $post_data['incomeSplitConfig'] = $split['config']; }
 		$post_data['amount'] = round((float)$split['checkout_amount'], 2);
@@ -270,7 +271,7 @@ class Monnify_model extends CI_Model {
 	}
 
 	/** Build Monnify's incomeSplitConfig from the central fee policy. */
-	public function get_split_config($amount, $store_id = null, $fee_policy = null)
+	public function get_split_config($amount, $store_id = null, $fee_policy = null, $pricing_quote = null)
 	{
 		$account = $this->get_payout_account($store_id);
 		$settings = $this->get_settings($store_id);
@@ -300,10 +301,15 @@ class Monnify_model extends CI_Model {
 		$fee_policy = in_array($fee_policy, array('buyer_pays_all','shared','store_pays'), true) ? $fee_policy : 'buyer_pays_all';
 		$checkout_amount = round($amount + ($fee_policy === 'buyer_pays_all' ? $platform_fee : 0), 2);
 		$merchant_share = round($amount - ($fee_policy === 'buyer_pays_all' ? 0 : $platform_fee), 2);
+		if(is_array($pricing_quote)&&!empty($pricing_quote['status'])){
+			$platform_fee=(float)$pricing_quote['total_fee'];$fee_policy=$pricing_quote['fee_payer']==='merchant'?'store_pays':'buyer_pays_all';
+			$amount=(float)$pricing_quote['base_amount'];$checkout_amount=(float)$pricing_quote['checkout_amount'];
+			$merchant_share=(float)$pricing_quote['expected_merchant_settlement'];
+		}
 		$config = array(array(
 			'subAccountCode' => $account->provider_subaccount_code,
-			'feePercentage' => (($settings->fee_bearer ?? 'platform') === 'merchant') ? 100 : 0,
-			'feeBearer' => (($settings->fee_bearer ?? 'platform') === 'merchant'),
+			'feePercentage' => (is_array($pricing_quote)&&!empty($pricing_quote['status'])) ? 0 : ((($settings->fee_bearer ?? 'platform') === 'merchant') ? 100 : 0),
+			'feeBearer' => (is_array($pricing_quote)&&!empty($pricing_quote['status'])) ? false : ((($settings->fee_bearer ?? 'platform') === 'merchant')),
 			'splitAmount' => $merchant_share
 		));
 		return array('status'=>true, 'config'=>$config, 'platform_fee'=>$platform_fee,

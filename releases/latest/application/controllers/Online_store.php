@@ -674,6 +674,18 @@ class Online_store extends MY_Controller {
 			show_404();
 			return;
 		}
+		// Older manually captured WhatsApp orders may predate the ledger-posting
+		// step. Repair them when opened, matching website orders and keeping the
+		// operation idempotent so an existing invoice is never duplicated.
+		if((string)($order->source_channel ?? '') === 'whatsapp'
+			&& (string)$order->order_status !== 'cancelled'
+			&& (int)($order->sales_id ?? 0) <= 0){
+			if($this->storefront_model->ensureSalesLedger((int)$order->id)){
+				$order = $this->storefront_model->getOrder($orderId) ?: $order;
+			} else {
+				log_message('error', 'WhatsApp order '.$orderId.' could not be reconciled to the sales ledger when opened.');
+			}
+		}
 		$this->load->model('online_payments_model', 'onlinepay');
 		$moneyBox = $this->onlinepay->summaryFor($order);
 		if((string)$order->order_status !== 'cancelled'
@@ -1177,7 +1189,7 @@ class Online_store extends MY_Controller {
 			$this->db->where('id',$refundId)->where('store_id',$storeId)->update('db_online_order_refunds',[
 				'provider_refund_reference'=>$providerRefundReference,'provider_status'=>$providerState,
 				'provider_response_json'=>json_encode($result),'updated_at'=>date('Y-m-d H:i:s')]);
-			if($this->_refundIsComplete($provider,$providerState))$this->_finalizeCompletedRefund($refundId,$storeId);
+			if($this->_refundIsComplete($provider,$providerState)){$this->_recordPricingRefund($refundId,$storeId);$this->_finalizeCompletedRefund($refundId,$storeId);}
 			$this->_refundJson(true,'Refund submitted to '.$provider.'. Provider status: '.$providerState.'.',['refund_id'=>$refundId,'provider_status'=>$providerState]);
 		}catch(Throwable $e){
 			// Transport failures can happen after a provider accepted the request.
@@ -1211,12 +1223,20 @@ class Online_store extends MY_Controller {
 			}else{$this->_refundJson(false,'Manual refunds cannot be provider-verified by MartPoint.');return;}
 			$this->db->where('id',(int)$refund->id)->where('store_id',$storeId)->update('db_online_order_refunds',[
 				'provider_status'=>$status?:'unknown','provider_response_json'=>json_encode($data),'updated_at'=>date('Y-m-d H:i:s')]);
-			if($this->_refundIsComplete($refund->provider,$status))$this->_finalizeCompletedRefund((int)$refund->id,$storeId);
+			if($this->_refundIsComplete($refund->provider,$status)){$this->_recordPricingRefund((int)$refund->id,$storeId);$this->_finalizeCompletedRefund((int)$refund->id,$storeId);}
 			$this->_refundJson(true,'Provider refund status: '.($status?:'unknown').'.',['refund_id'=>(int)$refund->id,'provider_status'=>$status]);
 		}catch(Throwable $e){log_message('error','Refund status refresh '.$refundId.': '.$e->getMessage());$this->_refundJson(false,'Provider status could not be refreshed: '.$e->getMessage());}
 	}
 
 	private function _refundJson($ok,$message,array $extra=[]){$this->output->set_content_type('application/json')->set_output(json_encode(array_merge(['status'=>$ok?'success':'error','message'=>$message],$extra)));}
+	private function _recordPricingRefund($refundId,$storeId){
+		$refund=$this->db->where('id',(int)$refundId)->where('store_id',(int)$storeId)->get('db_online_order_refunds')->row();
+		if(!$refund||empty($refund->payment_id)||empty($refund->provider_payment_reference))return false;
+		$total=$this->db->select('COALESCE(SUM(transaction_amount),0) AS amount',false)->where('store_id',(int)$storeId)->where('payment_id',(int)$refund->payment_id)
+			->where_in('provider_status',['completed','processed','success'])->get('db_online_order_refunds')->row();
+		$this->load->model('payment_pricing_model','payment_pricing');
+		return $this->payment_pricing->record_refund($refund->provider,$refund->provider_payment_reference,(float)($total->amount??0));
+	}
 	private function _refundIsComplete($provider,$status){$status=strtolower((string)$status);return $provider==='paypal'?$status==='completed':($provider==='paystack'?in_array($status,['processed','completed','success'],true):false);}
 	private function _finalizeCompletedRefund($refundId,$storeId){
 		$refund=$this->db->where('id',(int)$refundId)->where('store_id',(int)$storeId)->get('db_online_order_refunds')->row();if(!$refund)return false;
@@ -1240,7 +1260,15 @@ class Online_store extends MY_Controller {
 			'refund_disposition'=>(string)$refund->disposition,'refund_restocked'=>$shouldRestock?1:0,
 			'refund_confirmed_by'=>(string)($this->session->userdata('inv_username')??'system'),'refund_confirmed_at'=>date('Y-m-d H:i:s')];
 		$updated=$this->storefront_model->updatePaymentStatus((int)$order->id,'refunded',$data);
-		if($updated){$this->load->model('Promotions_model','promotions_m');$this->promotions_m->release_order_usage((int)$order->id);}
+		if($updated){
+			$this->load->model('Promotions_model','promotions_m');$this->promotions_m->release_order_usage((int)$order->id);
+			if(!empty($refund->provider_payment_reference)){
+				$refundTotal=$this->db->select('COALESCE(SUM(transaction_amount),0) AS amount',false)->where('store_id',(int)$storeId)
+					->where('payment_id',(int)$refund->payment_id)->where_in('provider_status',['completed','processed','success'])->get('db_online_order_refunds')->row();
+				$this->load->model('payment_pricing_model','payment_pricing');
+				$this->payment_pricing->record_refund($refund->provider,$refund->provider_payment_reference,(float)($refundTotal->amount??0));
+			}
+		}
 		return $updated;
 	}
 
@@ -1808,6 +1836,13 @@ class Online_store extends MY_Controller {
 				?: 'Not enough stock on the shelf for one or more products. The order was not placed.');
 			redirect($formUrl);
 			return;
+		}
+
+		// Website orders that use a non-gateway payment method are added to the
+		// sales ledger as soon as they are placed. Keep manually captured WhatsApp
+		// orders on the same path so they appear in Sales records as well.
+		if(!$this->storefront_model->ensureSalesLedger($orderId)){
+			log_message('error', 'WhatsApp order '.$orderId.' was created but could not be posted to the sales ledger.');
 		}
 
 		$this->session->set_flashdata('success', 'WhatsApp order created. Stock is reserved until you cancel or complete it.');

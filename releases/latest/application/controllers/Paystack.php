@@ -306,6 +306,8 @@ class Paystack extends MY_Controller {
 		$this->load->model('payment_provider_model', 'payment_providers');
 		$data['provider_options'] = $this->payment_providers->options((int)get_current_store_id());
 		$data['preferred_provider'] = $this->payment_providers->preferred((int)get_current_store_id());
+		$data['enabled_providers'] = $this->payment_providers->enabled_providers((int)get_current_store_id());
+		$data['fee_payer'] = $this->payment_providers->fee_payer((int)get_current_store_id());
 		$data['payout_account']=$this->paystack->refresh_payout_account_status((int)get_current_store_id());
 		$data['central_managed'] = !function_exists('mp_is_central') || !mp_is_central();
 		$data['payout_edit_policy_available'] = true;
@@ -351,6 +353,8 @@ class Paystack extends MY_Controller {
 		$enabled = $enabledPost === NULL
 			? (!empty($currentSettings->enabled) ? 1 : 0)
 			: ((string)$enabledPost === '1' ? 1 : 0);
+		$fleetAvailablePost = $this->input->post('fleet_available', TRUE);
+		$fleetAvailable = $fleetAvailablePost === NULL ? (int)($currentSettings->fleet_available ?? 1) : ((string)$fleetAvailablePost === '1' ? 1 : 0);
 		$test_mode = $this->input->post('test_mode', TRUE);
 		$webhook_secret = $this->input->post('webhook_secret', TRUE);
 		$test_mode = (string)($test_mode ?? '1') === '1' ? 1 : 0;
@@ -398,6 +402,7 @@ class Paystack extends MY_Controller {
 			'secret_key' => $secret_key,
 			'public_key' => $public_key,
 			'enabled' => $enabled ?? 0,
+			'fleet_available' => $fleetAvailable,
 			'test_mode' => $test_mode,
 			'webhook_secret' => $webhook_secret ?? '',
 			// Keep the legacy fields in sync for older integrations while the
@@ -448,7 +453,7 @@ class Paystack extends MY_Controller {
 	// Generate payment link (AJAX)
 	public function generate_link(){
 		if(!$this->provider_selected_for_store('paystack', (int)get_current_store_id())){
-			echo json_encode(array('status'=>false, 'message'=>'Paystack is not the active payment provider for this store, or its payout account is not ready.'));
+			echo json_encode(array('status'=>false, 'message'=>'Paystack is not enabled for this store, or its payout account is not ready.'));
 			return;
 		}
 
@@ -721,6 +726,8 @@ class Paystack extends MY_Controller {
 						'currency'       => $verify['currency'] ?? null,
 						'payment_status' => $verify['payment_status'] ?? '',
 					], 'the payment provider');
+					$this->load->model('payment_pricing_model','payment_pricing');
+					$this->payment_pricing->reconcile('paystack',$reference,(float)($verify['amount']??$amount),isset($verify['fees'])?(float)$verify['fees']:null,null);
 					if($exact){
 						$claimed = $this->storefront_model->claimPaidOrder($order->id, [
 							'paystack_reference' => $reference,
@@ -851,6 +858,11 @@ class Paystack extends MY_Controller {
 				'detected_by'    => 'webhook',
 				'payload'        => $event['data'],
 			));
+			if($order){
+				$this->load->model('payment_pricing_model','payment_pricing');
+				$this->payment_pricing->record_dispute('paystack',$reference,
+					isset($event['data']['amount'])?(float)$event['data']['amount']/100:0,'open');
+			}
 		}
 
 		http_response_code(200);
@@ -864,7 +876,7 @@ class Paystack extends MY_Controller {
 
 	private function provider_selected_for_store($provider, $store_id){
 		$this->load->model('payment_provider_model', 'payment_providers');
-		return $this->payment_providers->preferred((int)$store_id) === $provider;
+		return $this->payment_providers->is_enabled_for_store((string)$provider, (int)$store_id);
 	}
 
 	// Get public key for frontend JS

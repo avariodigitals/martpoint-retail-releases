@@ -152,6 +152,10 @@ class Nomba_model extends CI_Model {
 		$store_id = (int)($store_id ?: get_current_store_id());
 		$split = $this->fee_config($amount,$store_id,$metadata['checkout_fee_policy'] ?? null);
 		if(empty($split['status'])) return $split;
+		if(isset($metadata['martpoint_pricing_quote'])&&is_array($metadata['martpoint_pricing_quote'])){
+			$q=$metadata['martpoint_pricing_quote'];$split['platform_fee']=(float)$q['total_fee'];$split['fee_policy']=$q['fee_payer']==='merchant'?'store_pays':'buyer_pays_all';
+			$split['checkout_amount']=(float)$q['checkout_amount'];$split['base_amount']=(float)$q['base_amount'];$split['merchant_share_percent']=$split['checkout_amount']>0?min(100,round((float)$q['expected_merchant_settlement']/$split['checkout_amount']*100,6)):0;
+		}
 		$settings = $this->get_settings($store_id);
 		$reference = 'MPN-'.$store_id.'-'.bin2hex(random_bytes(12));
 		$body = array('order'=>array(

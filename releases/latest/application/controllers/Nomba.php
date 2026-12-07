@@ -17,6 +17,8 @@ class Nomba extends MY_Controller {
 		$this->load->model('payment_provider_model','payment_providers');
 		$data['provider_options']=$this->payment_providers->options((int)get_current_store_id());
 		$data['preferred_provider']=$this->payment_providers->preferred((int)get_current_store_id());
+		$data['enabled_providers']=$this->payment_providers->enabled_providers((int)get_current_store_id());
+		$data['fee_payer']=$this->payment_providers->fee_payer((int)get_current_store_id());
 		$data['central_managed']=function_exists('mp_is_central')&&!mp_is_central()&&$data['settings'];
 		$data['is_central']=function_exists('mp_is_central')?mp_is_central():false;
 		$data['content']=$this->load->view('nomba_settings',$data,true);
@@ -31,6 +33,7 @@ class Nomba extends MY_Controller {
 			'contract_code'=>trim((string)$this->input->post('contract_code',true)),
 			'webhook_secret'=>trim((string)$this->input->post('webhook_secret',true)),
 			'enabled'=>(int)$this->input->post('enabled'),'test_mode'=>(int)$this->input->post('test_mode'),
+			'fleet_available'=>(int)$this->input->post('fleet_available')===1?1:0,
 			'platform_fee_type'=>$this->input->post('platform_fee_type',true),
 			'platform_fee_value'=>max(0,(float)$this->input->post('platform_fee_value')),
 			'platform_fee_percent'=>0,'platform_fee_fixed'=>0,'platform_fee_cap'=>max(0,(float)$this->input->post('platform_fee_cap')),
@@ -94,7 +97,7 @@ class Nomba extends MY_Controller {
 	}
 
 	public function generate_link(){
-		if(!$this->provider_selected_for_store('nomba')){echo json_encode(array('status'=>false,'message'=>'Nomba is not the active payment provider for this store.'));return;}
+		if(!$this->provider_selected_for_store('nomba')){echo json_encode(array('status'=>false,'message'=>'Nomba is not enabled for this store.'));return;}
 		$storeId=(int)get_current_store_id();$amount=(float)$this->input->post('amount');$salesId=(int)$this->input->post('sales_id');$customerId=(int)$this->input->post('customer_id');
 		if($amount<=0){echo json_encode(array('status'=>false,'message'=>'Invalid payment amount.'));return;}
 		$customer=$this->db->where('id',$customerId)->get('db_customers')->row();
@@ -109,5 +112,5 @@ class Nomba extends MY_Controller {
 		echo json_encode(array('status'=>true,'payment_reference'=>$ref,'checkout_url'=>$init['checkout_url'],'amount'=>$amount,'checkout_amount'=>$init['checkout_amount']));
 	}
 
-	private function provider_selected_for_store($provider){$this->load->model('payment_provider_model','payment_providers');return $this->payment_providers->preferred((int)get_current_store_id())===$provider;}
+	private function provider_selected_for_store($provider){$this->load->model('payment_provider_model','payment_providers');return $this->payment_providers->is_enabled_for_store((string)$provider,(int)get_current_store_id());}
 }

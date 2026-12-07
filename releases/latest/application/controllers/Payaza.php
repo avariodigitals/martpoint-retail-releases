@@ -17,6 +17,8 @@ class Payaza extends MY_Controller {
 		$this->load->model('payment_provider_model','payment_providers');
 		$data['provider_options']=$this->payment_providers->options((int)get_current_store_id());
 		$data['preferred_provider']=$this->payment_providers->preferred((int)get_current_store_id());
+		$data['enabled_providers']=$this->payment_providers->enabled_providers((int)get_current_store_id());
+		$data['fee_payer']=$this->payment_providers->fee_payer((int)get_current_store_id());
 		$data['central_managed']=!$data['is_central']&&$this->payaza->get_settings();
 		$data['content']=$this->load->view('payaza_settings',$data,true);$this->load->view('mp_layout',$data);
 	}
@@ -29,7 +31,8 @@ class Payaza extends MY_Controller {
 		$enabled=(int)$this->input->post('enabled')===1;
 		if($enabled&&($apiKey===''||$secret==='')){$this->output->set_status_header(422)->set_output('Enter the Payaza public API key and secret key before enabling.');return;}
 		$data=array('api_key'=>$apiKey,'secret_key'=>$secret,'webhook_secret'=>$secret,
-			'enabled'=>$enabled?1:0,'test_mode'=>(int)$this->input->post('test_mode')===0?0:1,
+			'enabled'=>$enabled?1:0,'fleet_available'=>(int)$this->input->post('fleet_available')===1?1:0,
+			'test_mode'=>(int)$this->input->post('test_mode')===0?0:1,
 			'callback_url'=>base_url('storefront/payaza_callback'));
 		foreach(array_keys($data) as $field)if(!$this->db->field_exists($field,'db_payment_gateway_accounts'))unset($data[$field]);
 		echo $this->payaza->save_settings($data)?'success':'failed';
@@ -80,7 +83,7 @@ class Payaza extends MY_Controller {
 
 	public function generate_link(){
 		$this->load->model('payment_provider_model','payment_providers');$storeId=(int)get_current_store_id();
-		if($this->payment_providers->preferred($storeId)!=='payaza'){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'Payaza is not the active provider for this store.')));return;}
+		if(!$this->payment_providers->is_enabled_for_store('payaza',$storeId)){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'Payaza is not enabled for this store.')));return;}
 		$amount=(float)$this->input->post('amount');$salesId=(int)$this->input->post('sales_id');$customerId=(int)$this->input->post('customer_id');$email=trim((string)$this->input->post('email',true));$phone=trim((string)$this->input->post('phone',true));$name=trim((string)$this->input->post('customer_name',true));
 		$customer=$customerId?$this->db->where('id',$customerId)->get('db_customers')->row():null;if(!filter_var($email,FILTER_VALIDATE_EMAIL))$email=(string)($customer->email??'');if(!$name)$name=(string)($customer->customer_name??'');if(!$phone)$phone=(string)($customer->mobile??'');
 		if($amount<=0||!filter_var($email,FILTER_VALIDATE_EMAIL)){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'A positive amount and valid customer email are required.')));return;}
