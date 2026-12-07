@@ -52,6 +52,9 @@ class Sales_model extends CI_Model {
 
 		$this->db->select($this->column_order);
 		$this->db->select('a.sales_status');
+		foreach(['cancelled_at','cancelled_by','cancel_reason','online_order_id'] as $salesMetaColumn){
+			if($this->db->field_exists($salesMetaColumn,'db_sales')) $this->db->select('a.'.$salesMetaColumn);
+		}
 		if($this->db->field_exists('invoice_status','db_sales'))$this->db->select('a.invoice_status');
 		if($this->db->table_exists('db_payment_modes')){
 			if($this->db->field_exists('payment_mode_id', 'db_salespayments')){
@@ -76,15 +79,24 @@ class Sales_model extends CI_Model {
 		/*If warehouse selected*/
 		$warehouse_id = $this->input->post('warehouse_id');
 		$customer_id = $this->input->post('customer_id');
+		$hasOnlineOrderSales = $this->db->field_exists('online_order_id', 'db_sales');
 
 		if(!empty($warehouse_id)){
 			//$this->db->join('db_warehouse as w','w.id='.$warehouse_id,'left');
 			$this->db->where('a.warehouse_id',$warehouse_id);
 		}
 		else if(!is_admin() && !is_store_admin()){
-     		//Find the previllaged wareshouses to the user
-     		 //$this->db->join('db_warehouse as w','w.id in ('.$privileged_warehouses.')','left');
-     		 $this->db->where("a.warehouse_id in ($privileged_warehouses)");
+		 	// Online and WhatsApp orders are valid Sales entries. Their invoices
+		 	// must remain visible in this list even when the fulfilment warehouse
+		 	// differs from the cashier's assigned warehouse.
+		 	 if($hasOnlineOrderSales){
+		 	 	$this->db->group_start()
+		 	 		->where("a.warehouse_id in ($privileged_warehouses)", null, false)
+		 	 		->or_where('a.online_order_id IS NOT NULL', null, false)
+		 	 	->group_end();
+		 	 }else{
+		 	 	$this->db->where("a.warehouse_id in ($privileged_warehouses)");
+		 	 }
      	}
 
 		if(!empty($customer_id)){
@@ -95,7 +107,14 @@ class Sales_model extends CI_Model {
 	    //}
 	      // Cashiers without cross-user visibility permission may only view their own sales.
 	      if(is_cashier() && !permissions('show_all_users_sales_invoices')){
-	      	$this->db->where("upper(a.created_by)",strtoupper($this->session->userdata('inv_username')));
+	      	if($hasOnlineOrderSales){
+	      		$this->db->group_start()
+	      			->where("upper(a.created_by)",strtoupper($this->session->userdata('inv_username')))
+	      			->or_where('a.online_order_id IS NOT NULL', null, false)
+	      		->group_end();
+	      	}else{
+	      		$this->db->where("upper(a.created_by)",strtoupper($this->session->userdata('inv_username')));
+	      	}
 	      }
 	     $sales_from_date = $this->input->post('sales_from_date');
 	     $sales_from_date = system_fromatted_date($sales_from_date);
@@ -1536,6 +1555,94 @@ class Sales_model extends CI_Model {
             echo "failed";
         }
 	}
+	/** Cancel an unpaid, non-online invoice while preserving its audit trail. */
+	public function cancel_invoice($sale_id, $reason){
+		$sale_id=(int)$sale_id;
+		$reason=trim((string)$reason);
+		if($sale_id<=0) return ['ok'=>false,'message'=>'Invoice not found.'];
+		if($reason==='') return ['ok'=>false,'message'=>'Enter a reason for cancelling this invoice.'];
+		if(!$this->db->field_exists('cancelled_at','db_sales')) return ['ok'=>false,'message'=>'Invoice cancellation is not available until the latest database update is installed.'];
+
+		$this->db->trans_begin();
+		$sale=$this->db->query('SELECT * FROM db_sales WHERE id = ? AND store_id = ? FOR UPDATE',[$sale_id,(int)get_current_store_id()])->row();
+		if(!$sale){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'Invoice not found in this store.'];
+		}
+		if((string)$sale->sales_status==='Cancelled' || !empty($sale->cancelled_at)){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'This invoice is already cancelled.'];
+		}
+		if((string)$sale->sales_status!=='Final'){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'Only issued invoices can be cancelled.'];
+		}
+		if(!empty($sale->pos)){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'Cancel POS sales from the POS screen so its checkout record stays in sync.'];
+		}
+		if($this->db->field_exists('online_order_id','db_sales') && (int)($sale->online_order_id ?? 0)>0){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'Cancel this invoice from its Online Store order so the order and stock stay in sync.'];
+		}
+		if((float)($sale->paid_amount ?? 0)>0 || (string)($sale->payment_status ?? '')!=='Unpaid'){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'This invoice has a payment recorded. Process the refund or sales return before closing it.'];
+		}
+		$activePayments=$this->db->where('sales_id',$sale_id)->where('status',1)->count_all_results('db_salespayments');
+		if($activePayments>0){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'This invoice has a payment record. Resolve that payment before cancelling the invoice.'];
+		}
+		if($this->db->where('sales_id',$sale_id)->count_all_results('db_salesreturn')>0){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'This invoice has a sales return. Complete or reverse the return before cancelling it.'];
+		}
+
+		$itemRows=$this->db->distinct()->select('item_id')->where('sales_id',$sale_id)->where('item_id IS NOT NULL')->get('db_salesitems')->result();
+		if(function_exists('mp_release_sale_barcodes')) mp_release_sale_barcodes($sale_id);
+		if(function_exists('mp_unregister_equipment_for_sale')) mp_unregister_equipment_for_sale($sale_id);
+
+		$updated=$this->db->query(
+			'UPDATE db_sales SET sales_status = ?, cancelled_at = NOW(), cancelled_by = ?, cancel_reason = ?
+			 WHERE id = ? AND store_id = ? AND sales_status = ? AND paid_amount = 0 LIMIT 1',
+			['Cancelled',(string)$this->session->userdata('inv_userid'),mb_substr($reason,0,255),$sale_id,(int)get_current_store_id(),'Final']
+		);
+		if(!$updated || $this->db->affected_rows()!==1){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'This invoice changed while it was being cancelled. Nothing was changed.'];
+		}
+		if(!$this->db->where('sales_id',$sale_id)->where('sales_status','Final')->update('db_salesitems',['sales_status'=>'Cancelled'])){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'Invoice lines could not be cancelled. Nothing was changed.'];
+		}
+
+		if($this->db->table_exists('db_salesitem_batch_allocations')){
+			$this->load->model('Inventory_rotation_model','inventory_rotation');
+			if(!$this->inventory_rotation->give_back_sale_stock($sale_id)){
+				$this->db->trans_rollback();
+				return ['ok'=>false,'message'=>'Batch stock could not be returned. Nothing was changed.'];
+			}
+		}
+		$this->load->model('pos_model');
+		foreach($itemRows as $itemRow){
+			if((int)$itemRow->item_id>0 && !$this->pos_model->update_items_quantity((int)$itemRow->item_id)){
+				$this->db->trans_rollback();
+				return ['ok'=>false,'message'=>'Stock could not be recalculated. Nothing was changed.'];
+			}
+		}
+		if(!empty($sale->customer_id) && !$this->update_sales_payment_status_by_sales_id($sale_id,(int)$sale->customer_id)){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'Customer balance could not be updated. Nothing was changed.'];
+		}
+		if($this->db->trans_status()===FALSE){
+			$this->db->trans_rollback();
+			return ['ok'=>false,'message'=>'The invoice could not be cancelled. Nothing was changed.'];
+		}
+		$this->db->trans_commit();
+		return ['ok'=>true,'message'=>'Invoice cancelled. The record is preserved and its stock has been returned.'];
+	}
+
 	public function delete_sales($ids){
       	$this->db->trans_begin();
 
@@ -2169,6 +2276,7 @@ class Sales_model extends CI_Model {
 	public function show_pay_now_modal($sales_id){
 		$q1=$this->db->query("select * from db_sales where id=$sales_id");
 		$res1=$q1->row();
+		if(!$res1 || (string)($res1->sales_status ?? '')==='Cancelled' || !empty($res1->cancelled_at)) return '<div class="alert alert-warning">Payments cannot be recorded on a cancelled invoice.</div>';
 		$customer_id = $res1->customer_id;
 		$q2=$this->db->query("select * from db_customers where id=$customer_id");
 		$res2=$q2->row();
@@ -2406,6 +2514,7 @@ class Sales_model extends CI_Model {
 			$locked=$this->db->query('SELECT * FROM db_sales WHERE id=? AND store_id=? FOR UPDATE',array((int)$sales_id,(int)$saleDetails->store_id));
 			$saleDetails=$locked?$locked->row():null;
 			if(!$saleDetails || $saleDetails->sales_status==='Draft')return 'Issue the draft invoice before recording payments.';
+			if($saleDetails->sales_status==='Cancelled' || !empty($saleDetails->cancelled_at))return 'Payments cannot be recorded on a cancelled invoice.';
 			if(isset($saleDetails->status) && (int)$saleDetails->status!==1)return 'Payments cannot be recorded on an inactive invoice.';
 			$customer_id=(int)$saleDetails->customer_id;
 			$store_id=(int)$saleDetails->store_id;

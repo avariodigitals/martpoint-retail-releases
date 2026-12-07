@@ -190,12 +190,18 @@ class Pos extends MY_Controller {
 			$categoryImage = isset($categoryFields['category_image']) ? 'c.category_image' : "''";
 			// Tyre shops search the till by brand ("Gondwana") and size
 			// ("195/65R15"), so carry those names into the catalogue payload.
-			$hasBrands = $this->db->table_exists('db_brands') && isset($itemFields['brand_id']);
+			$brandFields = $this->db->table_exists('db_brands') ? array_flip((array)$this->db->list_fields('db_brands')) : array();
+			$hasBrands = isset($brandFields['brand_name']) && isset($itemFields['brand_id']);
 			$brandName = $hasBrands ? 'br.brand_name' : "''";
-			$hasVariants = $this->db->table_exists('db_variants') && isset($itemFields['variant_id']);
-			$variantName = $hasVariants ? 'COALESCE(v.variant_name, v.attribute_value)' : "''";
-			$joinBrand = $hasBrands ? 'LEFT JOIN db_brands br ON br.id = a.brand_id AND br.store_id = a.store_id' : '';
-			$joinVariant = $hasVariants ? 'LEFT JOIN db_variants v ON v.id = a.variant_id AND v.store_id = a.store_id' : '';
+			$variantFields = $this->db->table_exists('db_variants') ? array_flip((array)$this->db->list_fields('db_variants')) : array();
+			$hasVariants = !empty($variantFields) && isset($itemFields['variant_id']);
+			$variantName = isset($variantFields['variant_name']) && isset($variantFields['attribute_value'])
+				? 'COALESCE(v.variant_name, v.attribute_value)'
+				: (isset($variantFields['variant_name']) ? 'v.variant_name' : (isset($variantFields['attribute_value']) ? 'v.attribute_value' : "''"));
+			$joinBrandScope = isset($brandFields['store_id']) ? ' AND br.store_id = a.store_id' : '';
+			$joinVariantScope = isset($variantFields['store_id']) ? ' AND v.store_id = a.store_id' : '';
+			$joinBrand = $hasBrands ? 'LEFT JOIN db_brands br ON br.id = a.brand_id'.$joinBrandScope : '';
+			$joinVariant = $hasVariants ? 'LEFT JOIN db_variants v ON v.id = a.variant_id'.$joinVariantScope : '';
 			$variantSelect = $hasVariants ? ", a.variant_id, $variantName AS variant_name" : '';
 			$brandSelect = $hasBrands ? ', br.brand_name AS brand' : '';
 			// Parts are requested by the number stamped on the box, not by the
@@ -583,12 +589,19 @@ class Pos extends MY_Controller {
 		$weight_increment = $item_column('weight_pricing_increment_kg', '0.05');
 		$weight_charge = $item_column('weight_pricing_increment_charge', '0');
 		$category_image = isset($category_fields['category_image']) ? 'c.category_image' : "''";
-		$has_brands = $this->db->table_exists('db_brands') && isset($item_fields['brand_id']);
-		$has_variants = $this->db->table_exists('db_variants') && isset($item_fields['variant_id']);
+		$brand_fields = $this->db->table_exists('db_brands') ? array_flip((array)$this->db->list_fields('db_brands')) : array();
+		$variant_fields = $this->db->table_exists('db_variants') ? array_flip((array)$this->db->list_fields('db_variants')) : array();
+		$has_brands = isset($brand_fields['brand_name']) && isset($item_fields['brand_id']);
+		$has_variants = !empty($variant_fields) && isset($item_fields['variant_id']);
 		$brand_select = $has_brands ? ', br.brand_name AS brand' : ", '' AS brand";
-		$variant_select = $has_variants ? ', a.variant_id, COALESCE(v.variant_name, v.attribute_value) AS variant_name' : ", '' AS variant_name";
-		$join_brand = $has_brands ? 'LEFT JOIN db_brands br ON br.id=a.brand_id AND br.store_id=a.store_id' : '';
-		$join_variant = $has_variants ? 'LEFT JOIN db_variants v ON v.id=a.variant_id AND v.store_id=a.store_id' : '';
+		$variant_name = isset($variant_fields['variant_name']) && isset($variant_fields['attribute_value'])
+			? 'COALESCE(v.variant_name,v.attribute_value)'
+			: (isset($variant_fields['variant_name']) ? 'v.variant_name' : (isset($variant_fields['attribute_value']) ? 'v.attribute_value' : "''"));
+		$variant_select = $has_variants ? ', a.variant_id, '.$variant_name.' AS variant_name' : ", '' AS variant_name";
+		$join_brand_scope = isset($brand_fields['store_id']) ? ' AND br.store_id=a.store_id' : '';
+		$join_variant_scope = isset($variant_fields['store_id']) ? ' AND v.store_id=a.store_id' : '';
+		$join_brand = $has_brands ? 'LEFT JOIN db_brands br ON br.id=a.brand_id'.$join_brand_scope : '';
+		$join_variant = $has_variants ? 'LEFT JOIN db_variants v ON v.id=a.variant_id'.$join_variant_scope : '';
 		$part_no = $item_column('manufacturer_part_no', "''");
 		$oem_ref = $item_column('oem_reference', "''");
 		$xref = $item_column('cross_reference', "''");
@@ -602,17 +615,23 @@ class Pos extends MY_Controller {
 			$where .= " AND COALESCE(c.category_name,'Uncategorized')=?";
 			$params[] = $category;
 		}
+		// Keep a core name/SKU/code search ready as a compatibility fallback.
+		// Optional barcode or extension tables can differ across older store DBs.
+		$base_where = $where;
+		$base_params = $params;
 		if($search !== ''){
 			$like = '%'.$search.'%';
 			$search_fields = array('a.item_name','a.sku','a.item_code','c.category_name');
 			if($has_brands) $search_fields[] = 'br.brand_name';
-			if($has_variants) $search_fields[] = 'COALESCE(v.variant_name,v.attribute_value)';
+			if($has_variants && (isset($variant_fields['variant_name']) || isset($variant_fields['attribute_value']))) $search_fields[] = $variant_name;
 			foreach(array($item_fields['manufacturer_part_no'] ?? null, $item_fields['oem_reference'] ?? null, $item_fields['cross_reference'] ?? null) as $optional_field){
 				if($optional_field) $search_fields[] = 'a.'.$optional_field;
 			}
 			$search_sql = array();
 			foreach($search_fields as $field){ $search_sql[] = "$field LIKE ?"; $params[] = $like; }
-			if($this->db->table_exists('db_item_barcodes') && $this->db->field_exists('barcode','db_item_barcodes')){
+			if($this->db->table_exists('db_item_barcodes')
+				&& $this->db->field_exists('item_id','db_item_barcodes')
+				&& $this->db->field_exists('barcode','db_item_barcodes')){
 				$barcode_scope = $this->db->field_exists('store_id','db_item_barcodes') ? ' AND ib.store_id=a.store_id' : '';
 				if($this->db->field_exists('warehouse_id','db_item_barcodes')){
 					$barcode_scope .= ' AND ib.warehouse_id=?';
@@ -623,7 +642,11 @@ class Pos extends MY_Controller {
 				$search_sql[] = "EXISTS (SELECT 1 FROM db_item_barcodes ib WHERE ib.item_id=a.id$barcode_scope AND (ib.barcode LIKE ? OR ib.barcode=?))";
 				$params[] = $like; $params[] = $search;
 			}
-			if(mp_feature_enabled('multi_unit_selling') && $this->db->table_exists('db_item_selling_units') && $this->db->field_exists('barcode','db_item_selling_units')){
+			if(mp_feature_enabled('multi_unit_selling') && $this->db->table_exists('db_item_selling_units')
+				&& $this->db->field_exists('item_id','db_item_selling_units')
+				&& $this->db->field_exists('store_id','db_item_selling_units')
+				&& $this->db->field_exists('status','db_item_selling_units')
+				&& $this->db->field_exists('barcode','db_item_selling_units')){
 				$template_filter = $this->db->field_exists('is_template','db_item_selling_units') ? ' AND su.is_template=0' : '';
 				$search_sql[] = "EXISTS (SELECT 1 FROM db_item_selling_units su WHERE su.item_id=a.id AND su.store_id=a.store_id AND su.status=1$template_filter AND su.barcode LIKE ?)";
 				$params[] = $like;
@@ -631,7 +654,7 @@ class Pos extends MY_Controller {
 			$where .= ' AND ('.implode(' OR ', $search_sql).')';
 		}
 
-		$sql = "SELECT a.id, a.item_name AS name, $catalogue_price AS price,
+		$select_from = "SELECT a.id, a.item_name AS name, $catalogue_price AS price,
 			a.sales_price AS wholesale, $mrp AS mrp, $online_price AS online_price, $discount_type AS discount_type, $discount AS discount, $purchase_price AS purchase_price,
 			c.category_name AS category, $category_image AS category_image,
 			a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
@@ -646,12 +669,42 @@ class Pos extends MY_Controller {
 			LEFT JOIN db_tax b ON b.id=a.tax_id
 			LEFT JOIN db_category c ON c.id=a.category_id
 			LEFT JOIN db_units u ON u.id=a.unit_id
-			$join_brand $join_variant
-			WHERE $where ORDER BY a.item_name, a.id LIMIT ".($limit + 1)." OFFSET ".(int)$offset;
+			$join_brand $join_variant";
+		$sql = $select_from . " WHERE $where ORDER BY a.item_name, a.id LIMIT ".($limit + 1)." OFFSET ".(int)$offset;
 		$query = $this->db->query($sql, $params);
 		if(!$query){
-			$this->output->set_status_header(500)->set_content_type('application/json')->set_output(json_encode(array('status'=>'error','message'=>'Could not load products.')));
-			return;
+			$db_error = $this->db->error();
+			log_message('error', 'POS catalogue AJAX failed for store ' . $store_id . ': ' . ($db_error['message'] ?? 'unknown database error'));
+			if($search !== ''){
+				$fallback_like = '%'.$search.'%';
+				$fallback_where = $base_where . ' AND (a.item_name LIKE ? OR a.sku LIKE ? OR a.item_code LIKE ? OR c.category_name LIKE ?)';
+				$fallback_params = array_merge($base_params, array($fallback_like, $fallback_like, $fallback_like, $fallback_like));
+				// Retry with only core tables/columns. This keeps normal product-name,
+				// SKU and item-code search working when an optional barcode/variant
+				// extension has drifted on an older merchant database.
+				$fallback_brand_id = isset($item_fields['brand_id']) ? 'a.brand_id' : '0';
+				$fallback_from = "SELECT a.id, a.item_name AS name, $catalogue_price AS price,
+					a.sales_price AS wholesale, $mrp AS mrp, $online_price AS online_price,
+					$discount_type AS discount_type, $discount AS discount, $purchase_price AS purchase_price,
+					c.category_name AS category, $category_image AS category_image,
+					a.category_id, $fallback_brand_id AS brand_id, a.sku, a.item_code, u.unit_name AS unit,
+					COALESCE(a.alert_qty,0) AS alert_qty, a.tax_id, a.tax_type,
+					$weight_enabled AS weight_pricing_enabled, $weight_base AS weight_pricing_base_kg,
+					$weight_increment AS weight_pricing_increment_kg, $weight_charge AS weight_pricing_increment_charge,
+					IF(a.tax_id>0,1,0) AS tax, $service_bit AS service_bit, $bundle_bit AS is_bundle,
+					a.item_image AS image, a.item_group, $parent_id AS parent_id,
+					$expire_date AS expire_date, $batch_lot AS batch_lot, b.tax AS tax_value,
+					'' AS part_no, '' AS oem_ref, '' AS xref, '' AS brand, '' AS variant_name
+					FROM db_items a
+					LEFT JOIN db_tax b ON b.id=a.tax_id
+					LEFT JOIN db_category c ON c.id=a.category_id
+					LEFT JOIN db_units u ON u.id=a.unit_id";
+				$query = $this->db->query($fallback_from . " WHERE $fallback_where ORDER BY a.item_name, a.id LIMIT ".($limit + 1)." OFFSET ".(int)$offset, $fallback_params);
+			}
+			if(!$query){
+				$this->output->set_status_header(500)->set_content_type('application/json')->set_output(json_encode(array('status'=>'error','message'=>'Product search is temporarily unavailable. Please retry.')));
+				return;
+			}
 		}
 		$products = $query->result_array();
 		$has_more = count($products) > $limit;

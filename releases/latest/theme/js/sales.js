@@ -499,6 +499,35 @@ function delete_sales(q_id)
    });
 }
 //Delete Record end
+function cancel_invoice(invoice_id){
+  var reason=window.prompt('Why is this invoice being cancelled?');
+  if(reason===null){return;}
+  reason=$.trim(reason);
+  if(!reason){toastr["error"]('Enter a reason to cancel this invoice.');return;}
+  var base_url=$("#base_url").val();
+  swal({
+    title: "Cancel this invoice?",
+    text: "The invoice will remain in the records and its stock will be returned.",
+    icon: "warning",
+    buttons: ["Keep invoice", "Cancel invoice"],
+    dangerMode: true
+  }).then(function(confirmed){
+    if(!confirmed){return;}
+    $(".box").append('<div class="overlay"><i class="fa fa-refresh fa-spin"></i></div>');
+    $.post(base_url+"sales/cancel_invoice",{id:invoice_id,reason:reason},function(result){
+      if(result==="success"){
+        toastr["success"]("Invoice cancelled. Its record has been preserved.");
+        if($('#example2').length){$('#example2').DataTable().ajax.reload();}else{window.location.reload();}
+      }else{
+        toastr["error"](result||'Could not cancel this invoice.');
+      }
+      $(".overlay").remove();
+    }).fail(function(){
+      toastr["error"]('Could not cancel this invoice. Please try again.');
+      $(".overlay").remove();
+    });
+  });
+}
 function multi_delete(){
   var base_url=$("#base_url").val();
     var this_id=this.id;

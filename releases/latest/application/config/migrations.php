@@ -814,4 +814,6 @@ return [
 	'4.0.9.351v' => '4.0.9.351_order_finance_reconciliation.sql',
 	// Code-only POS and online-order workflow refinements; no schema change.
 	'4.0.9.352v' => '4.0.9.352_pos_online_order_workflow_refinements.sql',
+	// Preserve normal invoice cancellation history and the actor/reason for audit.
+	'4.0.9.353v' => '4.0.9.353_sales_invoice_cancellation.sql',
 ];

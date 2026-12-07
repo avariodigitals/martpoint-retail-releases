@@ -167,6 +167,8 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'sales/update/';
 $workflowRow=$CI->db->where('id',(int)$sales_id)->get('db_sales')->row();
 $invoiceDocumentState=$CI->invoice_workflow->status($workflowRow);
 $invoiceIsDraft=$invoiceDocumentState==='draft';
+$invoiceIsCancelled=$invoiceDocumentState==='cancelled';
+if($invoiceIsCancelled) $payment_status='Cancelled';
 ?>
 <div class="mp-page-head">
   <div>
@@ -175,7 +177,7 @@ $invoiceIsDraft=$invoiceDocumentState==='draft';
     <div class="mp-page-sub"><?= show_date($sales_date); ?> <?= $created_time; ?> &middot; <?= $this->lang->line('payment_status'); ?>: <?= ucfirst($payment_status); ?> &middot; Document: <?= ucfirst($invoiceDocumentState); ?></div>
   </div>
   <div class="mp-quick-actions">
-    <?php if(!$invoiceIsDraft && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
+    <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
       <button type="button" class="mp-qa-btn" onclick="pay_now(<?= (int)$sales_id; ?>)">Record payment</button>
     <?php endif; ?>
     <?php if($invoiceIsDraft && $CI->permissions('sales_payment_add') && $CI->permissions('sales_edit')): ?>
@@ -196,6 +198,7 @@ $invoiceIsDraft=$invoiceDocumentState==='draft';
     <a href="<?= base_url('pdf/sales/'.$sales_id); ?>" target="_blank" class="mp-qa-btn"><i class="fa fa-file-pdf-o"></i> PDF</a>
   </div>
 </div>
+<?php if($invoiceIsCancelled): ?><div class="invoice-account-summary"><strong>Invoice cancelled</strong><span><?= htmlspecialchars((string)($workflowRow->cancel_reason ?? 'No reason recorded.'),ENT_QUOTES,'UTF-8'); ?></span></div><?php endif; ?>
 
 <div class="mp-section">
   <div class="mp-card-form" id="printableArea">

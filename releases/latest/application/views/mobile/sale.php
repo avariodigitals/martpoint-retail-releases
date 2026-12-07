@@ -1527,7 +1527,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
 
       if(action === 'pay'){
         $('#payment_title').text('Pay Sale');
-        $('#payment_mode_group').hide();
+        $('#payment_mode_group').show();
         $('#payment_amount_group').show();
         $('#payment_account_group').show();
         $('#payment_plan_fields').hide();
@@ -1727,7 +1727,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         vehicle_id: currentVehicleId(),
         table_id: $('#table_id').val() || 0,
         tab_id: mpSelectedTabId(),
-        payment_type: (action === 'pay') ? 'Cash' : $('#payment_mode_select').val(),
+        payment_type: $('#payment_mode_select').val(),
         account_id: $('#account_id_select').val(),
         action: action,
         warehouse_id: '',

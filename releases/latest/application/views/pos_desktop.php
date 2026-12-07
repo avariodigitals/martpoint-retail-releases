@@ -1529,25 +1529,6 @@ $pos_json = static function ($value) {
     body.restaurant-pos .header-btn.primary { background: var(--restaurant-action); border-color: var(--restaurant-action); }
     body.restaurant-pos .header-btn.primary:hover { background: var(--restaurant-action-dark); }
     <?php endif; ?>
-    .pos-tour-launcher { display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin:0 0 12px; }
-    .pos-tour-launch { display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:9px 13px;border:1px solid var(--mp-border);border-radius:10px;background:var(--mp-primary-08);color:var(--mp-primary);font-weight:800;white-space:nowrap;cursor:pointer; }
-    .pos-tour-launcher > span { color:var(--mp-muted);font-size:12px; }
-    .pos-tour[hidden] { display:none!important; }
-    .pos-tour { position:fixed;inset:0;z-index:10050;pointer-events:none; }
-    .pos-tour-card { position:fixed;right:24px;bottom:24px;width:min(380px,calc(100vw - 32px));padding:18px;border:1px solid var(--mp-border);border-radius:16px;background:#fff;color:var(--mp-text);box-shadow:0 16px 48px rgba(15,23,42,.24);pointer-events:auto; }
-    .pos-tour-top,.pos-tour-actions { display:flex;align-items:center;justify-content:space-between;gap:10px; }
-    .pos-tour-top { color:var(--mp-muted);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em; }
-    .pos-tour-close { border:0;background:transparent;color:var(--mp-muted);font-size:22px;cursor:pointer; }
-    .pos-tour-card h3 { margin:8px 0 5px;font-size:18px; }
-    .pos-tour-card p { margin:0;line-height:1.5; }
-    .pos-tour-auto-start { display:flex;align-items:flex-start;gap:8px;margin-top:12px;color:var(--mp-muted);font-size:12px;line-height:1.35; }
-    .pos-tour-auto-start input { flex:0 0 auto;margin:1px 0 0; }
-    .pos-tour-actions { margin-top:14px; }
-    .pos-tour-actions button { min-height:40px;padding:8px 14px;border:1px solid var(--mp-border);border-radius:9px;background:#fff;color:var(--mp-ink);font-weight:700;cursor:pointer; }
-    .pos-tour-actions .pos-tour-skip { margin-right:auto;padding-left:0;border:0;color:var(--mp-muted); }
-    .pos-tour-actions .pos-tour-next { margin-left:auto;border-color:var(--mp-primary);background:var(--mp-primary);color:#fff; }
-    .mp-pos-tour-target { position:relative!important;z-index:10051!important;outline:3px solid var(--mp-primary)!important;outline-offset:3px;box-shadow:0 0 0 4px var(--mp-primary-08)!important;border-radius:10px; }
-    @media(max-width:700px){.pos-tour-card{right:12px;bottom:12px;width:calc(100vw - 24px);}}
   </style>
 </head>
 <body data-pos-build="4.0.9.195" class="<?= $mp_is_pharmacy ? 'pharmacy-pos ' : ''; ?><?= $mp_is_supplements ? 'supplements-pos ' : ''; ?><?= $mp_is_restaurant ? 'restaurant-pos' : ''; ?>">
@@ -1722,10 +1703,6 @@ $pos_json = static function ($value) {
     </aside>
 
     <section class="catalog">
-      <div class="pos-tour-launcher">
-        <button type="button" class="pos-tour-launch" id="startPosSaleTour"><i class="fa fa-location-arrow" aria-hidden="true"></i> Show me what to do</button>
-        <span>Follow each prompt to complete a sale.</span>
-      </div>
       <div class="catalog-header">
         <?php if($mp_is_pharmacy): ?><div class="pharmacy-catalog-title"><strong>Medicine catalogue</strong><small>Search by name, SKU or barcode</small></div><?php endif; ?>
         <div class="search-bar">
@@ -2516,6 +2493,8 @@ $pos_json = static function ($value) {
           selectedCategory = 'All';
           renderCategories();
         }
+        // Filter the loaded page immediately, then replace it with complete
+        // full-catalogue results when the server search returns.
         renderProducts();
         if (catalogueSearchTimer) clearTimeout(catalogueSearchTimer);
         catalogueSearchTimer = setTimeout(() => loadCatalogueAt(0), 250);
@@ -2730,7 +2709,12 @@ $pos_json = static function ($value) {
         })
         .catch(error => {
           if (requestId === catalogueRequestId) {
-            if (grid) grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;color:var(--mp-muted);">' + escapeHtml(error.message || 'Could not load products.') + '</div>';
+            // A failed page/search request must not blank a working till. Keep
+            // the last rendered page visible and report the request failure.
+            // Only show an inline error when there are no cached products yet.
+            if (grid && activeProductIds.length === 0) {
+              grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;color:var(--mp-muted);">' + escapeHtml(error.message || 'Could not load products.') + '</div>';
+            }
             showToast('Product catalogue', error.message || 'Could not load products.', 'warning');
           }
           return false;
@@ -5133,46 +5117,5 @@ $pos_json = static function ($value) {
 
   </script>
 <?php $this->load->view('idle_lock'); ?>
-<div class="pos-tour" id="posSaleTour" data-tour-user="<?= (int)$this->session->userdata('inv_userid'); ?>" data-tour-store="<?= (int)$this->session->userdata('store_id'); ?>" hidden aria-hidden="true">
-  <div class="pos-tour-card" role="dialog" aria-modal="false" aria-labelledby="posTourTitle" aria-describedby="posTourText" aria-live="polite">
-    <div class="pos-tour-top"><span id="posTourStep"></span><button class="pos-tour-close" type="button" id="posTourClose" aria-label="Close guide">&times;</button></div>
-    <h3 id="posTourTitle"></h3><p id="posTourText"></p>
-    <label class="pos-tour-auto-start"><input type="checkbox" id="posTourNeverAuto"> Never start automatically. I’ll open the guide when I need it.</label>
-    <div class="pos-tour-actions"><button type="button" class="pos-tour-skip" id="posTourSkip">Skip guide</button><button type="button" id="posTourPrev">Back</button><button type="button" class="pos-tour-next" id="posTourNext">Next</button></div>
-  </div>
-</div>
-<script>
-(function(){
-  var guide=document.getElementById('posSaleTour'), launch=document.getElementById('startPosSaleTour');
-  if(!guide||!launch)return;
-  var guideStoragePrefix='mp-pos-sale-guide:'+guide.getAttribute('data-tour-store')+':'+guide.getAttribute('data-tour-user');
-  var neverAutoKey=guideStoragePrefix+':never-auto', lastAutoKey=guideStoragePrefix+':last-auto-date';
-  var autoStartChoice=document.getElementById('posTourNeverAuto');
-  function localDateKey(){var now=new Date();return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');}
-  function storageGet(key){try{return window.localStorage.getItem(key);}catch(e){return null;}}
-  function storageSet(key,value){try{window.localStorage.setItem(key,value);}catch(e){}}
-  var steps=[
-    {selector:'#customerSearchInput',title:'Choose a customer',text:'Tap here to find a customer, or leave the walk-in customer selected.'},
-    {selector:'#searchInput',title:'Find an item',text:'Tap here and enter an item name, SKU or barcode. Select a result to add it to the cart.'},
-    {selector:'#cartItems',title:'Review the cart',text:'Check the selected products and quantities here before continuing.'},
-    {selector:'#discountInput',title:'Add a discount',text:'Enter a discount if needed, then apply it. Leave it blank if there is no discount.'},
-    {selector:'#grandTotal',title:'Check the total',text:'Confirm the amount due, including any delivery charge.'},
-    {selector:'#payBtn',title:'Complete the sale',text:'When the customer is ready, tap Pay to choose a payment method and save the sale.'}
-  ].filter(function(s){var e=document.querySelector(s.selector);return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));});
-  var current=0,target=null;
-  function close(){if(target)target.classList.remove('mp-pos-tour-target');target=null;guide.hidden=true;guide.setAttribute('aria-hidden','true');}
-  function show(index){if(index<0||index>=steps.length){close();return;}if(target)target.classList.remove('mp-pos-tour-target');current=index;var s=steps[index];target=document.querySelector(s.selector);if(!target){close();return;}target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('mp-pos-tour-target');document.getElementById('posTourStep').textContent='Step '+(index+1)+' of '+steps.length;document.getElementById('posTourTitle').textContent=s.title;document.getElementById('posTourText').textContent=s.text;document.getElementById('posTourPrev').hidden=index===0;document.getElementById('posTourNext').textContent=index===steps.length-1?'Finish':'Next';guide.hidden=false;guide.setAttribute('aria-hidden','false');}
-  autoStartChoice.checked=storageGet(neverAutoKey)==='1';
-  autoStartChoice.addEventListener('change',function(){storageSet(neverAutoKey,this.checked?'1':'0');});
-  launch.addEventListener('click',function(){storageSet(lastAutoKey,localDateKey());show(0);});
-  document.getElementById('posTourClose').addEventListener('click',close);
-  document.getElementById('posTourSkip').addEventListener('click',close);
-  document.getElementById('posTourPrev').addEventListener('click',function(){show(current-1);});
-  document.getElementById('posTourNext').addEventListener('click',function(){current===steps.length-1?close():show(current+1);});
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!guide.hidden)close();});
-  var today=localDateKey();
-  if(storageGet(neverAutoKey)!=='1'&&storageGet(lastAutoKey)!==today){storageSet(lastAutoKey,today);window.setTimeout(function(){if(guide.hidden)show(0);},850);}
-})();
-</script>
 </body>
 </html>

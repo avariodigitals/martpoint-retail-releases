@@ -6,6 +6,7 @@ class Invoice_workflow {
     private $CI;
     public function __construct() { $this->CI =& get_instance(); }
     public function status($invoice) {
+        if (!empty($invoice->cancelled_at) || (string)($invoice->sales_status ?? '') === 'Cancelled') return 'cancelled';
         if ((string)($invoice->sales_status ?? '') === 'Draft') return 'draft';
         return ($invoice->invoice_status ?? '') === 'sent' ? 'sent' : 'issued';
     }
@@ -15,6 +16,7 @@ class Invoice_workflow {
             $q=$db->query('SELECT * FROM db_sales WHERE id=? AND store_id=? FOR UPDATE',array((int)$id,(int)$storeId));
             $previous=$q?$q->row():null;
             if (!$previous) throw new RuntimeException('Invoice not found for this store.');
+            if (!empty($previous->cancelled_at) || (string)($previous->sales_status ?? '')==='Cancelled') throw new RuntimeException('A cancelled invoice cannot be edited. Create a new invoice if the sale should proceed.');
         }
         if (!$standard) {
             if ($previous && $this->status($previous)==='draft') throw new RuntimeException('Open this draft in the standard invoice editor before issuing it.');

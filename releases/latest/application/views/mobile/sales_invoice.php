@@ -32,6 +32,7 @@
     .status-paid { background: #D1FAE5; color: #065F46; }
     .status-partial { background: #FFFBEB; color: #B45309; }
     .status-unpaid { background: #FEF2F2; color: #DC2626; }
+    .status-cancelled { background: #F1F5F9; color: #475569; }
     .info-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
     .info-row .label { color: var(--mp-muted); }
     .info-block { margin-bottom: 12px; }
@@ -110,7 +111,8 @@
           $sales_status = $res3->sales_status;
           $workflowRow=$this->db->where('id',$sales_id)->where('store_id',$store_id)->get('db_sales')->row();
           $invoiceIsDraft=$sales_status==='Draft';
-          $documentState=$invoiceIsDraft?'draft':(($workflowRow->invoice_status ?? '')==='sent'?'sent':'issued');
+          $invoiceIsCancelled=!empty($workflowRow->cancelled_at) || $sales_status==='Cancelled';
+          $documentState=$invoiceIsCancelled?'cancelled':($invoiceIsDraft?'draft':(($workflowRow->invoice_status ?? '')==='sent'?'sent':'issued'));
           $sales_note = $res3->sales_note;
           $display_sales_note = function_exists('mp_invoice_note_without_dosage')
               ? mp_invoice_note_without_dosage($sales_note)
@@ -142,6 +144,7 @@
           $shipping_fee = (float)($res3->shipping_fee ?? 0);
           $shipping_label = (string)($res3->shipping_label ?? '');
           $payment_status = $res3->payment_status;
+          if($invoiceIsCancelled) $payment_status='Cancelled';
 
           $q1 = $this->db->where('id', $res3->store_id)->get('db_store');
           $res1 = $q1->row();
@@ -180,6 +183,8 @@
           }
       ?>
 
+      <?php if($this->session->flashdata('success')): ?><div class="card" role="status" style="border-color:#86efac;color:#166534;"><?= htmlspecialchars($this->session->flashdata('success'),ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
+      <?php if($this->session->flashdata('error')): ?><div class="card" role="alert" style="border-color:#fca5a5;color:#991b1b;"><?= htmlspecialchars($this->session->flashdata('error'),ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
       <div class="card">
         <div class="invoice-header">
           <div>
@@ -315,14 +320,26 @@
       <?php endif; ?>
 
       <?php if($invoiceIsDraft): ?><div class="card" role="status"><strong>DRAFT — NOT ISSUED</strong><p>No payment is due and stock has not been consumed. Edit this draft to issue it.</p></div><?php endif; ?>
-      <?php if(!$invoiceIsDraft && empty($pos) && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
+      <?php if($invoiceIsCancelled): ?><div class="card" role="status"><strong>INVOICE CANCELLED</strong><p><?= htmlspecialchars((string)($workflowRow->cancel_reason ?? 'No reason recorded.'),ENT_QUOTES,'UTF-8'); ?></p></div><?php endif; ?>
+      <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && empty($pos) && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
       <div class="card"><a href="<?= base_url('mobile/pay_due/'.$sales_id); ?>" style="display:block;padding:14px;background:var(--mp-primary);color:white;text-align:center;border-radius:12px;font-weight:700;">Record payment</a></div>
       <?php endif; ?>
       <?php if($invoiceIsDraft && $CI->permissions('sales_payment_add') && $CI->permissions('sales_edit')): ?>
       <div class="card"><a href="<?= base_url('sales/update/'.(int)$sales_id.'?record_payment=1'); ?>" style="display:block;padding:14px;background:var(--mp-primary);color:white;text-align:center;border-radius:12px;font-weight:700;">Issue &amp; record payment</a></div>
       <?php endif; ?>
-      <?php if(!$invoiceIsDraft && empty($pos) && $documentState!=='sent' && $CI->permissions('sales_edit')): ?>
+      <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && empty($pos) && $documentState!=='sent' && $CI->permissions('sales_edit')): ?>
       <div class="card"><?= form_open('sales/mark_sent'); ?><input type="hidden" name="sales_id" value="<?= (int)$sales_id; ?>"><input type="hidden" name="mobile" value="1"><button type="submit" style="padding:12px;border:1px solid var(--mp-border);border-radius:12px;background:white;">Mark as sent / shared</button><?= form_close(); ?></div>
+      <?php endif; ?>
+      <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && $sales_status==='Final' && !$pos && $payment_status==='Unpaid' && (float)$paid_amount<=0 && empty($workflowRow->online_order_id) && $CI->permissions('sales_edit')): ?>
+      <div class="card">
+        <div class="card-title">Cancel unpaid invoice</div>
+        <?= form_open('sales/cancel_invoice', ['onsubmit' => "return confirm('Cancel this invoice and return its stock?');"]); ?>
+        <input type="hidden" name="id" value="<?= (int)$sales_id; ?>"><input type="hidden" name="mobile" value="1">
+        <label for="invoice_cancel_reason">Reason</label>
+        <textarea id="invoice_cancel_reason" name="reason" required maxlength="255" style="display:block;width:100%;min-height:84px;margin:6px 0 12px;padding:10px;border:1px solid var(--mp-border);border-radius:10px;"></textarea>
+        <button type="submit" style="padding:12px 16px;border:0;border-radius:10px;background:#b42318;color:#fff;font-weight:700;">Cancel invoice</button>
+        <?= form_close(); ?>
+      </div>
       <?php endif; ?>
       <?php if(!$is_cashier): ?>
       <div class="actions">
