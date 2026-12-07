@@ -559,6 +559,9 @@ class Online_store extends MY_Controller {
 
 	public function orders(){
 		if(!$this->_can_view_orders()){ $this->show_access_denied_page(); return; }
+		$storeId = (int)get_current_store_id();
+		$this->load->model('online_payments_model', 'onlinepay');
+		$this->onlinepay->reconcileStoreOrders($storeId, 50, (int)$this->session->userdata('inv_userid'));
 		$status = $this->input->get('status', TRUE);
 		if(!in_array($status, ['pending','paid','processing','ready','completed','cancelled'], true)) $status = null;
 		$paymentStatus = $this->input->get('payment_status', TRUE);
@@ -690,7 +693,8 @@ class Online_store extends MY_Controller {
 		$moneyBox = $this->onlinepay->summaryFor($order);
 		if((string)$order->order_status !== 'cancelled'
 			&& (float)($moneyBox['verified'] ?? 0) > 0
-			&& !in_array((string)$order->payment_status, ['paid', 'partially_paid'], true)){
+			&& (!in_array((string)$order->payment_status, ['paid', 'partially_paid'], true)
+				|| $this->onlinepay->hasUnpostedVerifiedLines((int)$order->store_id, (int)$order->id))){
 			// Repair an older payment entry whose ledger row was saved but whose
 			// order status did not settle. Reconciliation is idempotent.
 			$this->onlinepay->settleOrder((int)$order->store_id, (int)$order->id,
@@ -1768,6 +1772,7 @@ class Online_store extends MY_Controller {
 
 		$orderData = [
 			'store_id'           => $storeId,
+			'customer_id'        => $savedCustomer ? (int)$savedCustomer->id : null,
 			'customer_name'      => $customerName ?: 'WhatsApp Customer',
 			'customer_email'     => '',
 			'customer_phone'     => $customerPhone,

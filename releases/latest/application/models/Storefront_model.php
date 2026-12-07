@@ -1150,25 +1150,26 @@ class Storefront_model extends CI_Model {
 			}
 		}
 		if($locked->payment_status === 'paid'){
-			// Money that a gateway or a named person has confirmed for this order
-			// already exists as its own record, so post those amounts rather than
-			// inventing one line for the whole invoice. Only when there is nothing
-			// to post (an install without the ledger, or a legacy paid order) does
-			// the old single full-total row get written.
-			$posted = 0;
+			// Confirmed payment details must have a matching Finance-account row.
+			// For legacy paid orders without a payment ledger, create one idempotent
+			// verified record first; never write an unassigned db_salespayments row.
 			$this->load->model('online_payments_model', 'onlinepay');
-			if($this->onlinepay->available()){
-				$posted = $this->onlinepay->postVerifiedLines((int)$locked->store_id, (int)$orderId, $salesId);
-			}
-			if(!$posted && !$this->onlinepay->hasVerifiedLines((int)$locked->store_id, (int)$orderId)){
-				$this->db->insert('db_salespayments', [
-					'store_id' => (int)$locked->store_id, 'sales_id' => $salesId, 'payment_date' => date('Y-m-d'),
-					'payment_type' => $locked->payment_method ?: 'Online', 'payment' => (float)$locked->grand_total,
-					'payment_reference' => $locked->paystack_reference ?: $locked->order_code,
-					'confirmation_status' => 1, 'created_date' => date('Y-m-d'), 'created_time' => date('H:i:s'),
-					'created_by' => 'OnlineStore', 'status' => 1, 'customer_id' => $customerId > 0 ? $customerId : null,
+			if(!$this->onlinepay->available()) { $this->db->trans_rollback(); return false; }
+			if(!$this->onlinepay->hasVerifiedLines((int)$locked->store_id, (int)$orderId)){
+				$legacyPayment = $this->onlinepay->recordPayment((int)$locked->store_id, (int)$orderId, [
+					'provider' => (string)($locked->payment_method ?: 'online'),
+					'amount' => (float)$locked->grand_total,
+					'reference' => (string)($locked->paystack_reference ?: ($locked->payment_reference ?: $locked->order_code)),
+					'status' => Online_payments_model::VERIFIED,
+					'note' => 'Legacy paid order reconciled into Sales and Finance.',
+					'settle' => false,
 				]);
+				if(empty($legacyPayment['ok'])) { $this->db->trans_rollback(); return false; }
 			}
+		$this->onlinepay->postVerifiedLines((int)$locked->store_id, (int)$orderId, $salesId);
+		if($this->onlinepay->hasUnpostedVerifiedLines((int)$locked->store_id, (int)$orderId)){
+			$this->db->trans_rollback(); return false;
+		}
 		}
 		// Recipe ingredients are a stock movement of the same order, not a
 		// second financial or finished-product ledger.  Keep this inside the

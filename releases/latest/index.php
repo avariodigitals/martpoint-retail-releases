@@ -1,5 +1,12 @@
 <?php
 
+// CI3's database session driver requires a non-NULL IP value. Some shared
+// hosts omit REMOTE_ADDR on internal requests, so supply a neutral fallback
+// before CodeIgniter initializes the session library.
+if (!isset($_SERVER['REMOTE_ADDR']) || $_SERVER['REMOTE_ADDR'] === '') {
+	$_SERVER['REMOTE_ADDR'] = '0.0.0.0';
+}
+
 /*
  *---------------------------------------------------------------
  * APPLICATION ENVIRONMENT

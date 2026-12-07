@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.350",
-    "previous_version": "4.0.9.348",
+    "version": "4.0.9.351",
+    "previous_version": "4.0.9.350",
     "release_date": "2026-12-07",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -2946,8 +2946,8 @@
         },
         {
             "path": "application/views/mobile/online_store/settings.php",
-            "hash": "f4479cbaacb504076f22a8794709669378afee0eb3b26c4b445a95087f39e34d",
-            "size": 27997
+            "hash": "4961dd464c4f775e362407036f8540b3bff1a966640f26b5b7da3021c03d4270",
+            "size": 28052
         },
         {
             "path": "application/views/mobile/online_store/qr_codes.php",
@@ -4141,8 +4141,8 @@
         },
         {
             "path": "application/views/online_store/settings.php",
-            "hash": "fcb91fd159aa736ef990ee808cc2cd8ecf5afc239f83f36d3986761a91e887e6",
-            "size": 46515
+            "hash": "d822408f7140d93c3a5942dcbd351a51dec49c94b11a196608b0bb1d8baa6635",
+            "size": 46570
         },
         {
             "path": "application/views/online_store/qr_codes.php",
@@ -7266,8 +7266,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "0474cce139dca7c593c98b49a3b70b1022c610ce62cac0b5bc7bec32b8582803",
-            "size": 55052
+            "hash": "393889a6f6014bd4dbf7f0e3edc7f997b18a232da1f390470b01301f1a90a198",
+            "size": 55194
         },
         {
             "path": "application/config/routes.php",
@@ -7621,8 +7621,8 @@
         },
         {
             "path": "application/models/Online_payments_model.php",
-            "hash": "fa374ffed28e85038c70ffaeedd3148c75c2d3f6a626c5a344fe049f51fa4e21",
-            "size": 32486
+            "hash": "dd9c14f18f71ed529034ea5f20eb8f83e53eec181d3bfce8f5f8539bfe17d5f9",
+            "size": 36093
         },
         {
             "path": "application/models/Nomba_model.php",
@@ -8056,8 +8056,8 @@
         },
         {
             "path": "application/models/Paystack_model.php",
-            "hash": "e69593cf55734b787eab758f44788b087f46b0f575dd91424098393a9c580e63",
-            "size": 63874
+            "hash": "50df0ee8dc319810907e715dae1f065542377c31a67a64020e8995fedef2a5ad",
+            "size": 64686
         },
         {
             "path": "application/models/Subscription_license_model.php",
@@ -8326,8 +8326,8 @@
         },
         {
             "path": "application/models/Storefront_model.php",
-            "hash": "8be504382e7359b61a086115090b9349c7f503ef09a2c6dd306d54ae61f481dd",
-            "size": 208672
+            "hash": "b58ec79a82b02122b54aa523305a7a967532e7203c72078111efbfaa4c7dea31",
+            "size": 208711
         },
         {
             "path": "application/models/Pharmacy_batch_report_model.php",
@@ -8821,8 +8821,8 @@
         },
         {
             "path": "application/controllers/Online_store.php",
-            "hash": "0a962ec5f5fd40a45cd6dc4710490076a7dae809e6298a0e25c7c24d3e2609e1",
-            "size": 252620
+            "hash": "6e9dadfa0d010944d7f62b3ba1e1c9f626748bb40868c7f5055cfd5d964d9822",
+            "size": 252991
         },
         {
             "path": "application/controllers/Intake_slots.php",
@@ -9111,8 +9111,8 @@
         },
         {
             "path": "application/controllers/Pos.php",
-            "hash": "2ca234e0f1dbb051c25dc0aaafec4c73410b9412f2557c5d9e4a2bbbbd05a674",
-            "size": 42071
+            "hash": "0cd5966ae059e99817d1bda5d9a4b71d6bf7a6f778badc67543e3c08f29c4856",
+            "size": 42122
         },
         {
             "path": "application/controllers/Services.php",
@@ -9171,8 +9171,8 @@
         },
         {
             "path": "application/controllers/Storefront.php",
-            "hash": "a1d73108f8c8e8973e457ccf7e6e2e8b5975d0f89825bfaf57e2067a87c90035",
-            "size": 254880
+            "hash": "6ffe60aa67f09e8e5cdc13d6f6d3faab98691f615bf58806b28009d6356eff62",
+            "size": 256388
         },
         {
             "path": "application/controllers/Sh4_import.php",
@@ -9186,8 +9186,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "d782d4b9f713dff9ce74ae11212e1e942faf28265e6516fc6a7ad25b8918209f",
-            "size": 456700
+            "hash": "489040c063b8f02fc1f3c23cfc46f5294ab6bd9bafe9770ed7cd22eb2d585ebe",
+            "size": 456871
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13846,7 +13846,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "b850284e2b96b0b1eb228565682747abeba860f06ee81d945adfd3085d5d34a8",
+            "hash": "6fcfafd7662046b25ee7bbe88660a2ca0313598b2295751a65ea27e9e7c96d13",
             "size": 138085
         },
         {
@@ -20461,8 +20461,8 @@
         },
         {
             "path": "index.php",
-            "hash": "cd73c749f43469061864f6cae551f8673ce018c16cdf8de702f9e2a11a8680dc",
-            "size": 14451
+            "hash": "82e597365616c218ba3b3224ba3cdc350992ba70b288f5876fa3bb77730f9c49",
+            "size": 14772
         },
         {
             "path": "manifest.json",
@@ -21027,7 +21027,8 @@
         "4.0.9.347_nomba_payment_provider.sql",
         "4.0.9.348_payaza_payment_provider.sql",
         "4.0.9.349_multi_gateway_storefront_choices.sql",
-        "4.0.9.350_payment_pricing_and_approval.sql"
+        "4.0.9.350_payment_pricing_and_approval.sql",
+        "4.0.9.351_order_finance_reconciliation.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21036,6 +21037,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "4fcb36e51257dc9a840c3e97d6516d9e6a0d221eab98bb634a9a89ee313a6e3c8b876e03ba59fbdaee5d6b87c4ba5919b3cbf9d090492dee4eeb7e301f36d800",
-    "changelog": "Release 4.0.9.350"
+    "signature": "8ef9d1bc7e32c9ff953e9b136301f98271c3f2544dd4818e627b51a391404bd23bca7fb7923b49c48ea009e0100ca26eebb12c8fd10e80e9afaa38780432b20d",
+    "changelog": "Release 4.0.9.351"
 }

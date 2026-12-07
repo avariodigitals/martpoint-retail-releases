@@ -7205,6 +7205,8 @@ class Mobile extends MY_Controller {
 				$view = 'mobile/online_store/dashboard';
 				break;
 			case 'orders':
+				$this->load->model('online_payments_model', 'onlinepay');
+				$this->onlinepay->reconcileStoreOrders((int)$store_id, 50, (int)$this->session->userdata('inv_userid'));
 				$status = $this->input->get('status', TRUE) ?: null;
 				if(!in_array($status, ['pending','paid','processing','ready','completed','cancelled'], true)) $status = null;
 				$paymentStatus = $this->input->get('payment_status', TRUE) ?: null;

@@ -177,6 +177,7 @@ class Pos extends MY_Controller {
 			$discount = $itemColumn('discount', '0');
 			$notForSale = $itemColumn('not_for_sale', '0');
 			$serviceBit = $itemColumn('service_bit', '0');
+			$bundleBit = $itemColumn('is_bundle', '0');
 			$childBit = $itemColumn('child_bit', '0');
 			$parentId = $itemColumn('parent_id', 'NULL');
 			$expireDate = $itemColumn('expire_date', 'NULL');
@@ -214,6 +215,7 @@ class Pos extends MY_Controller {
 			       $weightIncrement AS weight_pricing_increment_kg, $weightCharge AS weight_pricing_increment_charge,
 			       IF(a.tax_id > 0, 1, 0) AS tax,
 			       $serviceBit AS service_bit,
+			       $bundleBit AS is_bundle,
 			       a.item_image AS image,
 			       a.item_group,
 			       $parentId AS parent_id,
@@ -326,7 +328,7 @@ class Pos extends MY_Controller {
 
 		$this->load->model('item_selling_units_model', 'selling_units');
 		foreach ($products as &$p) {
-            $p['is_bundle'] = !empty(get_item_details($p['id'])->is_bundle);
+			$p['is_bundle'] = !empty($p['is_bundle']);
 			$p['id'] = (int) $p['id'];
 			$p['price'] = (float) $p['price'];
 			$p['wholesale'] = (float) $p['wholesale'];

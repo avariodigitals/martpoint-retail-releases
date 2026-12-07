@@ -985,6 +985,9 @@ class Storefront extends CI_Controller {
 					: 'This order cannot start another payment. Please check its status or contact the store.',
 				'csrf_hash'=>$csrf];
 		}
+		$this->load->model('online_payments_model', 'onlinepay');
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id))
+			return ['status'=>false, 'message'=>'The store has not selected an active Finance account for online payments yet. Please contact the store before paying.', 'csrf_hash'=>$csrf];
 		if (!$this->_storefrontPaystackReady((int)$order->store_id)) {
 			return ['status'=>false, 'message'=>'MartPoint Pay is currently unavailable. Your order remains unpaid; please retry later or contact the store.', 'csrf_hash'=>$csrf];
 		}
@@ -1022,6 +1025,9 @@ class Storefront extends CI_Controller {
 			|| (float)($order->grand_total ?? 0) <= 0){
 			return array('status'=>false, 'message'=>'This order cannot start another payment. Please check its status or contact the store.', 'csrf_hash'=>$csrf);
 		}
+		$this->load->model('online_payments_model', 'onlinepay');
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id))
+			return array('status'=>false, 'message'=>'The store has not selected an active Finance account for online payments yet. Please contact the store before paying.', 'csrf_hash'=>$csrf);
 		if(!$this->_storefrontMonnifyReady((int)$order->store_id)){
 			return array('status'=>false, 'message'=>'Monnify is not ready for this store. Your order remains unpaid; contact the store or choose another available method.', 'csrf_hash'=>$csrf);
 		}
@@ -1090,6 +1096,8 @@ class Storefront extends CI_Controller {
 		$csrf=$this->security->get_csrf_hash();
 		if(!$order||in_array((string)($order->payment_status??''),array('paid','refunded'),true)||in_array((string)($order->order_status??''),array('cancelled','completed'),true)||(float)($order->grand_total??0)<=0)
 			return array('status'=>false,'message'=>'This order cannot start another payment.','csrf_hash'=>$csrf);
+		$this->load->model('online_payments_model', 'onlinepay');
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id)) return array('status'=>false,'message'=>'The store has not selected an active Finance account for online payments yet. Please contact the store before paying.','csrf_hash'=>$csrf);
 		if(!$this->_storefrontNombaReady((int)$order->store_id)) return array('status'=>false,'message'=>'Nomba is not ready for this store. Verify and activate its Nomba sub-account first.','csrf_hash'=>$csrf);
 		if(!$this->db->table_exists('db_online_order_payment_attempts')) return array('status'=>false,'message'=>'Online payment recovery is not enabled on this installation.','csrf_hash'=>$csrf);
 		$existing=$this->db->where('store_id',(int)$order->store_id)->where('online_order_id',(int)$order->id)->where('provider','nomba')->where('status','created')->order_by('id','DESC')->get('db_online_order_payment_attempts')->row();
@@ -1110,6 +1118,8 @@ class Storefront extends CI_Controller {
 		$csrf=$this->security->get_csrf_hash();
 		if(!$order||in_array((string)($order->payment_status??''),array('paid','refunded'),true)||in_array((string)($order->order_status??''),array('cancelled','completed'),true)||(float)($order->grand_total??0)<=0)
 			return array('status'=>false,'message'=>'This order cannot start another payment.','csrf_hash'=>$csrf);
+		$this->load->model('online_payments_model', 'onlinepay');
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id)) return array('status'=>false,'message'=>'The store has not selected an active Finance account for online payments yet. Please contact the store before paying.','csrf_hash'=>$csrf);
 		if(!$this->_storefrontPayazaReady((int)$order->store_id))
 			return array('status'=>false,'message'=>'Payaza is not ready for this store. Central must configure its settlement account.','csrf_hash'=>$csrf);
 		if(!$this->db->table_exists('db_online_order_payment_attempts')) return array('status'=>false,'message'=>'Online payment recovery is not enabled on this installation.','csrf_hash'=>$csrf);
@@ -2796,6 +2806,8 @@ class Storefront extends CI_Controller {
 
 	/** Create or safely resume the immutable PayPal quote saved on an order. */
 	private function _createPaypalAttemptForOrder($order){
+		$this->load->model('online_payments_model', 'onlinepay');
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id)) throw new RuntimeException('The store has not selected an active Finance account for online payments yet.');
 		if(!$this->db->table_exists('db_online_order_payment_attempts')||!$this->db->field_exists('transaction_grand_total','db_online_orders')) throw new RuntimeException('Run the MartPoint multi-currency migration before using PayPal checkout.');
 		$currency=strtoupper((string)($order->transaction_currency??''));$base=strtoupper((string)($order->base_currency??''));
 		$amount=(float)($order->transaction_grand_total??0);$baseAmount=(float)($order->base_grand_total??$order->grand_total);

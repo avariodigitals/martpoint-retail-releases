@@ -810,4 +810,6 @@ return [
 	'4.0.9.349v' => '4.0.9.349_multi_gateway_storefront_choices.sql',
 	// Provider-neutral payment pricing, approval gates and transaction pricing ledger.
 	'4.0.9.350v' => '4.0.9.350_payment_pricing_and_approval.sql',
+	// Index order payment reconciliation into Sales and Finance account ledgers.
+	'4.0.9.351v' => '4.0.9.351_order_finance_reconciliation.sql',
 ];

@@ -381,6 +381,12 @@ class Online_payments_model extends CI_Model {
 						'The order is already ' . $order->order_status . '/' . $order->payment_status, $detectedBy);
 				}
 			}
+			if($this->hasUnpostedVerifiedLines($storeId, $orderId)){
+				$out['ok'] = false;
+				$out['accounting_pending'] = true;
+				$out['message'] = 'Payment is confirmed, but it has not been posted to the selected Finance account. Set an active receiving account in Online Store settings, then reopen this order to retry.';
+				return $out;
+			}
 			if($applied > $due + 0.005){
 				$this->_queueMismatch($storeId, $order, $applied, $due, 'discrepancy',
 					'The customer has paid ' . $this->_money($applied - $due, $storeId) . ' more than the order is worth', $detectedBy);
@@ -396,6 +402,12 @@ class Online_payments_model extends CI_Model {
 			}
 			$salesId = (int)$order->sales_id ?: (int)$this->storefront_model->ensureSalesLedger($orderId);
 			$out['posted'] = $this->postVerifiedLines($storeId, $orderId, $salesId);
+			if($this->hasUnpostedVerifiedLines($storeId, $orderId)){
+				$out['ok'] = false;
+				$out['accounting_pending'] = true;
+				$out['message'] = 'Payment is confirmed, but it has not been posted to the selected Finance account. Set an active receiving account in Online Store settings, then reopen this order to retry.';
+				return $out;
+			}
 			$out['state'] = 'partially_paid';
 			if($pending > 0){
 				$this->_queueMismatch($storeId, $order, $applied, $due, 'partial',
@@ -421,6 +433,10 @@ class Online_payments_model extends CI_Model {
 	public function postVerifiedLines($storeId, $orderId, $salesId){
 		if(!$this->available() || (int)$salesId <= 0) return 0;
 		$accountId = $this->_onlinePaymentAccountId($storeId);
+		if($accountId <= 0){
+			log_message('error', 'Verified online order payment cannot post: store '.$storeId.' has no active receiving account configured.');
+			return 0;
+		}
 		$this->db->trans_begin();
 		$sale = $this->db->query('SELECT grand_total FROM db_sales WHERE id=? AND store_id=? FOR UPDATE',
 			[(int)$salesId, (int)$storeId])->row();
@@ -456,8 +472,9 @@ class Online_payments_model extends CI_Model {
 				'status'              => 1,
 				'customer_id'         => $customerId > 0 ? $customerId : null,
 			];
-			if($accountId && $this->db->field_exists('account_id', 'db_salespayments')) $paymentData['account_id'] = $accountId;
-			$this->db->insert('db_salespayments', $paymentData);
+			if(!$this->db->field_exists('account_id', 'db_salespayments')){ $this->db->trans_rollback(); return 0; }
+			$paymentData['account_id'] = $accountId;
+			if(!$this->db->insert('db_salespayments', $paymentData)) { $this->db->trans_rollback(); return 0; }
 			$paymentId = (int)$this->db->insert_id();
 			if(!$paymentId){ $this->db->trans_rollback(); return 0; }
 			if($accountId && !$this->_postPaymentToAccount($paymentId, $storeId, $accountId, $appliedAmount, $when, $customerId, $paymentData['payment_note'])){
@@ -477,7 +494,7 @@ class Online_payments_model extends CI_Model {
 				}
 			}
 		}
-		if($posted && $accountId){
+		if($posted){
 			$this->load->helper('accounts');
 			if(!update_account_balance($accountId)){ $this->db->trans_rollback(); return 0; }
 		}
@@ -495,6 +512,58 @@ class Online_payments_model extends CI_Model {
 		$this->db->from('ac_accounts')->where('id',$accountId)->where('store_id',(int)$storeId)->where('status',1);
 		if($this->db->field_exists('delete_bit','ac_accounts')) $this->db->where('delete_bit',0);
 		return $this->db->count_all_results() ? $accountId : 0;
+	}
+
+	/** An active, store-owned destination is required before online checkout can start. */
+	public function onlinePaymentAccountReady($storeId){
+		return $this->_onlinePaymentAccountId((int)$storeId) > 0
+			&& $this->db->table_exists('ac_transactions')
+			&& $this->db->field_exists('account_id','db_salespayments');
+	}
+
+	/** True while a verified payment still lacks its matching Sales/Finance entry. */
+	public function hasUnpostedVerifiedLines($storeId, $orderId){
+		if(!$this->available()) return false;
+		return $this->db->where('store_id',(int)$storeId)->where('online_order_id',(int)$orderId)
+			->where('status',self::VERIFIED)->where('salespayment_id IS NULL',null,false)
+			->count_all_results('db_online_order_payments') > 0;
+	}
+
+	/** Repair legacy WhatsApp sales links and confirmed payments when an order list is opened. */
+	public function reconcileStoreOrders($storeId, $limit = 50, $actorUserId = null){
+		$storeId = (int)$storeId;
+		$limit = max(1, min(200, (int)$limit));
+		if($storeId <= 0 || !$this->db->table_exists('db_online_orders')) return array('sales'=>0, 'payments'=>0, 'failed'=>0);
+		$this->load->model('storefront_model');
+		$counts = array('sales'=>0, 'payments'=>0, 'failed'=>0);
+
+		// Manually entered WhatsApp orders belong in Sales even before payment.
+		if($this->db->field_exists('sales_id','db_online_orders')){
+			$orphans = $this->db->where('store_id',$storeId)->group_start()
+				->where('sales_id',0)->or_where('sales_id IS NULL',null,false)->group_end()
+				->where('order_status !=','cancelled')->group_start()
+				->where('source_channel','whatsapp')->or_where('payment_status','paid')->group_end()
+				->order_by('id','ASC')->limit($limit)->get('db_online_orders')->result();
+			foreach($orphans as $orphan){
+				if($this->storefront_model->ensureSalesLedger((int)$orphan->id)) $counts['sales']++;
+				else $counts['failed']++;
+			}
+		}
+
+		// Also retry Finance postings for verified payments whose Sales link already
+		// exists. The unique payment-to-sale linkage makes this safe on every visit.
+		if($this->available()){
+			$pending = $this->db->select('online_order_id')->distinct()
+				->where('store_id',$storeId)->where('status',self::VERIFIED)
+				->where('salespayment_id IS NULL',null,false)->order_by('online_order_id','ASC')
+				->limit($limit)->get('db_online_order_payments')->result();
+			foreach($pending as $payment){
+				$result = $this->settleOrder($storeId, (int)$payment->online_order_id, $actorUserId, 'order-list reconciliation');
+				if(!empty($result['ok'])) $counts['payments']++;
+				else $counts['failed']++;
+			}
+		}
+		return $counts;
 	}
 
 	/** Mirror a confirmed sale payment into the selected store account exactly once. */

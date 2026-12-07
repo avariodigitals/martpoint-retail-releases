@@ -700,28 +700,34 @@ class Paystack_model extends CI_Model {
 	public function paystack_settlement_status_map($store_id, $subaccountId, array $transactions)
 	{
 		$references = array();
+		$identityToReferences = array();
 		$firstDate = null;
-		$lastDate = null;
 		foreach($transactions as $transaction){
 			if(!is_array($transaction)) continue;
 			$reference = trim((string)($transaction['reference'] ?? ''));
-			if($reference !== '') $references[$reference] = true;
+			$transactionId = trim((string)($transaction['id'] ?? ''));
+			if($reference !== ''){
+				$references[$reference] = true;
+				$identityToReferences['reference:'.$reference] = $reference;
+			}
+			if($transactionId !== '' && $reference !== '') $identityToReferences['id:'.$transactionId] = $reference;
 			$rawDate = (string)(($transaction['paid_at'] ?? '') ?: ($transaction['created_at'] ?? ''));
 			if($rawDate === '') continue;
 			try { $date = new DateTimeImmutable($rawDate, new DateTimeZone('UTC')); }
 			catch(Throwable $e) { continue; }
 			$timestamp = $date->getTimestamp();
 			$firstDate = $firstDate === null ? $timestamp : min($firstDate, $timestamp);
-			$lastDate = $lastDate === null ? $timestamp : max($lastDate, $timestamp);
 		}
 		if(!$references) return array('status'=>true, 'by_reference'=>array());
 		if((int)$subaccountId < 1 || $firstDate === null)
 			return array('status'=>false, 'message'=>'Paystack payout dates could not be confirmed.');
 
-		// A subaccount payout follows the successful charge, so include a small
-		// lead-in and a generous settlement delay window (weekends/holidays/KYC).
+		// Search through today. A fixed 45-day look-ahead drops legitimate payouts
+		// that were delayed by verification, holidays, or provider review; it also
+		// misses a payout completed after that window when an older transaction is
+		// still in the statement filter.
 		$from = gmdate('Y-m-d\\TH:i:s.000\\Z', $firstDate - 86400);
-		$to = gmdate('Y-m-d\\TH:i:s.000\\Z', $lastDate + (45 * 86400));
+		$to = gmdate('Y-m-d\\TH:i:s.000\\Z');
 		$settlementPage = 1;
 		$settlementPageCount = 1;
 		$settlementRecords = array();
@@ -741,22 +747,28 @@ class Paystack_model extends CI_Model {
 		$byReference = array();
 		$remaining = $references;
 		foreach($settlementRecords as $settlementId=>$settlement){
-			$query = array('settlement'=>(int)$settlementId, 'perPage'=>100, 'page'=>1);
-			$result = $this->api_request('GET', '/transaction?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986), null, $store_id);
+			// Use Paystack's dedicated settlement transaction endpoint. It is the
+			// documented source of which transactions were included in a payout.
+			$query = array('perPage'=>100, 'page'=>1);
+			$path = '/settlement/'.rawurlencode((string)$settlementId).'/transactions?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+			$result = $this->api_request('GET', $path, null, $store_id);
 			if(empty($result['status'])) return array('status'=>false, 'message'=>'Transactions in Paystack settlement could not be loaded.');
 			$pageCount = max(1, (int)(((array)($result['raw']['meta'] ?? array()))['pageCount'] ?? 1));
 			for($transactionPage=1; $transactionPage<=$pageCount; $transactionPage++){
-				$pageResult = $transactionPage === 1 ? $result : $this->api_request('GET', '/transaction?'.http_build_query(array('settlement'=>(int)$settlementId, 'perPage'=>100, 'page'=>$transactionPage), '', '&', PHP_QUERY_RFC3986), null, $store_id);
+				$pageResult = $transactionPage === 1 ? $result : $this->api_request('GET', '/settlement/'.rawurlencode((string)$settlementId).'/transactions?'.http_build_query(array('perPage'=>100, 'page'=>$transactionPage), '', '&', PHP_QUERY_RFC3986), null, $store_id);
 				if(empty($pageResult['status'])) return array('status'=>false, 'message'=>'Transactions in Paystack settlement could not be loaded.');
 				foreach((array)($pageResult['data'] ?? array()) as $paidTransaction){
 					$reference = trim((string)($paidTransaction['reference'] ?? ''));
-					if($reference === '' || !isset($remaining[$reference])) continue;
-					$byReference[$reference] = array(
+					$paidId = trim((string)($paidTransaction['id'] ?? ''));
+					$matchedReference = $reference !== '' ? ($identityToReferences['reference:'.$reference] ?? null) : null;
+					if(!$matchedReference && $paidId !== '') $matchedReference = $identityToReferences['id:'.$paidId] ?? null;
+					if(!$matchedReference || !isset($remaining[$matchedReference])) continue;
+					$byReference[$matchedReference] = array(
 						'id'=>(int)$settlementId,
 						'status'=>strtolower((string)($settlement['status'] ?? 'pending')),
-						'settlement_date'=>(string)($settlement['settlement_date'] ?? ''),
+						'settlement_date'=>(string)($settlement['settlement_date'] ?? ($settlement['settled_at'] ?? '')),
 					);
-					unset($remaining[$reference]);
+					unset($remaining[$matchedReference]);
 				}
 				if(!$remaining) break;
 			}
