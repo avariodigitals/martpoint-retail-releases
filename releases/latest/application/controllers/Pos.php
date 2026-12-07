@@ -147,8 +147,8 @@ class Pos extends MY_Controller {
 		// Desktop POS data: products and customers
 		// Show sellable items only: single items AND variant children.
 		// Variant parents (child_bit=0 with children) are containers, not sellable, so they are excluded.
-		// No hard LIMIT — the view filters client-side, so capping here would silently hide
-		// products created on mobile/elsewhere.
+		// The desktop view starts with one bounded page. catalogue_ajax serves further
+		// pages and searches the complete store catalogue without embedding every item.
 		$store_id = get_current_store_id();
 		$data['show_sale_stock_labels'] = 1;
 		if($this->db->table_exists('db_storefront_settings') && $this->db->field_exists('show_sale_stock_labels', 'db_storefront_settings')){
@@ -175,6 +175,7 @@ class Pos extends MY_Controller {
 			$onlinePrice = $itemColumn('online_price', 'NULL');
 			$discountType = $itemColumn('discount_type', "'Percentage'");
 			$discount = $itemColumn('discount', '0');
+		$purchasePrice = $itemColumn('purchase_price', '0');
 			$notForSale = $itemColumn('not_for_sale', '0');
 			$serviceBit = $itemColumn('service_bit', '0');
 			$bundleBit = $itemColumn('is_bundle', '0');
@@ -205,9 +206,10 @@ class Pos extends MY_Controller {
 			$variantCondition = isset($itemFields['parent_id'])
 				? "($childBit = 1 OR (($childBit = 0 OR $childBit IS NULL) AND ($parentId IS NULL OR $parentId = 0) AND NOT EXISTS (SELECT 1 FROM db_items c WHERE c.parent_id = a.id)))"
 				: "($childBit = 1 OR $childBit IS NULL OR $childBit = 0)";
+		$catalogue_page_size = 40;
 			$products_query = $this->db->query("
 				SELECT a.id, a.item_name AS name, $cataloguePrice AS price,
-			       a.sales_price AS wholesale, $mrp AS mrp, $onlinePrice AS online_price, $discountType AS discount_type, $discount AS discount,
+		       a.sales_price AS wholesale, $mrp AS mrp, $onlinePrice AS online_price, $discountType AS discount_type, $discount AS discount, $purchasePrice AS purchase_price,
 			       c.category_name AS category, $categoryImage AS category_image,
 			       a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
 			       COALESCE(a.alert_qty, 0) AS alert_qty,
@@ -234,15 +236,26 @@ class Pos extends MY_Controller {
 			  -- path already skips stock for them, so they must reach the grid.
 			  AND ($notForSale IS NULL OR $notForSale = 0)
 			  AND $variantCondition
-			ORDER BY a.item_name
+				ORDER BY a.item_name, a.id
+		LIMIT " . ($catalogue_page_size + 1) . "
 		", [$store_id]);
-			$products = $products_query ? $products_query->result_array() : [];
-			$data['catalogue_load_failed'] = !$products_query;
-			if (!$products_query) {
-				// Do not guess tax rates or prices to mask a database error.
-				$dbError = $this->db->error();
-				log_message('error', 'POS catalogue failed for store ' . (int)$store_id . ': ' . ($dbError['message'] ?? 'unknown database error'));
-			}
+		$products = $products_query ? $products_query->result_array() : [];
+		$data['catalogue_has_more'] = count($products) > $catalogue_page_size;
+		if ($data['catalogue_has_more']) array_pop($products);
+		$data['catalogue_page_size'] = $catalogue_page_size;
+		$data['catalogue_load_failed'] = !$products_query;
+		if (!$products_query) {
+			// Do not guess tax rates or prices to mask a database error.
+			$dbError = $this->db->error();
+			log_message('error', 'POS catalogue failed for store ' . (int)$store_id . ': ' . ($dbError['message'] ?? 'unknown database error'));
+		}
+		$data['catalogue_categories'] = array();
+		$category_image_expr = isset($categoryFields['category_image']) ? 'MAX(c.category_image)' : "''";
+		$category_query = $this->db->query("SELECT COALESCE(c.category_name,'Uncategorized') AS name, $category_image_expr AS image, COUNT(*) AS count
+			FROM db_items a LEFT JOIN db_category c ON c.id=a.category_id
+			WHERE a.store_id=? AND a.status=1 AND ($notForSale IS NULL OR $notForSale=0) AND $variantCondition
+			GROUP BY COALESCE(c.category_name,'Uncategorized') ORDER BY name", array($store_id));
+		if($category_query) $data['catalogue_categories'] = $category_query->result_array();
 
 		// Walk In must sell from an outlet the operator is allowed to use. Keep the
 		// selection tenant-scoped and server-validated; never accept a warehouse
@@ -327,6 +340,10 @@ class Pos extends MY_Controller {
 		}
 
 		$this->load->model('item_selling_units_model', 'selling_units');
+		if (!empty($products) && $this->db->table_exists('db_promotions')) {
+			$this->load->model('promotions_model');
+			$this->promotions_model->prime_effective_item_cache($store_id, $products);
+		}
 		foreach ($products as &$p) {
 			$p['is_bundle'] = !empty($p['is_bundle']);
 			$p['id'] = (int) $p['id'];
@@ -521,6 +538,195 @@ class Pos extends MY_Controller {
 			&& $this->db->field_exists('vehicle_id', 'db_sales')
 			&& $this->db->table_exists('db_vehicles');
 		$this->load->view('pos_desktop',$data);
+	}
+
+	/** Return one store-scoped page of desktop POS products. */
+	public function catalogue_ajax(){
+		$this->permission_check_with_msg('pos');
+		$store_id = (int)get_current_store_id();
+		$limit = 40;
+		$offset = min(1000000, max(0, (int)$this->input->get('offset', TRUE)));
+		$search = trim((string)$this->input->get('q', TRUE));
+		$search = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
+		$category = trim((string)$this->input->get('category', TRUE));
+		$warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
+		$allowed_warehouse_ids = mp_allowed_warehouse_ids($store_id);
+		if($allowed_warehouse_ids !== null && !in_array($warehouse_id, $allowed_warehouse_ids, true)) $warehouse_id = 0;
+		if($warehouse_id <= 0) $warehouse_id = (int)get_pos_default_warehouse_id($store_id);
+		if($allowed_warehouse_ids !== null && !in_array($warehouse_id, $allowed_warehouse_ids, true)) $warehouse_id = (int)($allowed_warehouse_ids[0] ?? 0);
+		if($warehouse_id <= 0 || !$this->db->where('id',$warehouse_id)->where('store_id',$store_id)->where('status',1)->count_all_results('db_warehouse')){
+			$warehouse_id = (int)get_pos_default_warehouse_id($store_id);
+		}
+
+		$item_fields = array_flip((array)$this->db->list_fields('db_items'));
+		$category_fields = array_flip((array)$this->db->list_fields('db_category'));
+		$item_column = function($name, $fallback) use ($item_fields){
+			return isset($item_fields[$name]) ? 'a.'.$name : $fallback;
+		};
+		$mrp = $item_column('mrp', '0');
+		$catalogue_price = mp_feature_enabled('auto_retail_markup')
+			? "COALESCE(NULLIF($mrp,0), 0)"
+			: "COALESCE(NULLIF(a.sales_price,0), NULLIF($mrp,0), 0)";
+		$online_price = $item_column('online_price', 'NULL');
+		$discount_type = $item_column('discount_type', "'Percentage'");
+		$discount = $item_column('discount', '0');
+		$purchase_price = $item_column('purchase_price', '0');
+		$not_for_sale = $item_column('not_for_sale', '0');
+		$service_bit = $item_column('service_bit', '0');
+		$bundle_bit = $item_column('is_bundle', '0');
+		$child_bit = $item_column('child_bit', '0');
+		$parent_id = $item_column('parent_id', 'NULL');
+		$expire_date = $item_column('expire_date', 'NULL');
+		$batch_lot = $item_column('batch_lot', 'NULL');
+		$weight_enabled = $item_column('weight_pricing_enabled', '0');
+		$weight_base = $item_column('weight_pricing_base_kg', '1');
+		$weight_increment = $item_column('weight_pricing_increment_kg', '0.05');
+		$weight_charge = $item_column('weight_pricing_increment_charge', '0');
+		$category_image = isset($category_fields['category_image']) ? 'c.category_image' : "''";
+		$has_brands = $this->db->table_exists('db_brands') && isset($item_fields['brand_id']);
+		$has_variants = $this->db->table_exists('db_variants') && isset($item_fields['variant_id']);
+		$brand_select = $has_brands ? ', br.brand_name AS brand' : ", '' AS brand";
+		$variant_select = $has_variants ? ', a.variant_id, COALESCE(v.variant_name, v.attribute_value) AS variant_name' : ", '' AS variant_name";
+		$join_brand = $has_brands ? 'LEFT JOIN db_brands br ON br.id=a.brand_id AND br.store_id=a.store_id' : '';
+		$join_variant = $has_variants ? 'LEFT JOIN db_variants v ON v.id=a.variant_id AND v.store_id=a.store_id' : '';
+		$part_no = $item_column('manufacturer_part_no', "''");
+		$oem_ref = $item_column('oem_reference', "''");
+		$xref = $item_column('cross_reference', "''");
+		$variant_condition = isset($item_fields['parent_id'])
+			? "($child_bit = 1 OR (($child_bit = 0 OR $child_bit IS NULL) AND ($parent_id IS NULL OR $parent_id = 0) AND NOT EXISTS (SELECT 1 FROM db_items child WHERE child.parent_id=a.id)))"
+			: "($child_bit = 1 OR $child_bit IS NULL OR $child_bit = 0)";
+
+		$where = "a.store_id=? AND a.status=1 AND ($not_for_sale IS NULL OR $not_for_sale=0) AND $variant_condition";
+		$params = array($store_id);
+		if($category !== '' && $category !== 'All'){
+			$where .= " AND COALESCE(c.category_name,'Uncategorized')=?";
+			$params[] = $category;
+		}
+		if($search !== ''){
+			$like = '%'.$search.'%';
+			$search_fields = array('a.item_name','a.sku','a.item_code','c.category_name');
+			if($has_brands) $search_fields[] = 'br.brand_name';
+			if($has_variants) $search_fields[] = 'COALESCE(v.variant_name,v.attribute_value)';
+			foreach(array($item_fields['manufacturer_part_no'] ?? null, $item_fields['oem_reference'] ?? null, $item_fields['cross_reference'] ?? null) as $optional_field){
+				if($optional_field) $search_fields[] = 'a.'.$optional_field;
+			}
+			$search_sql = array();
+			foreach($search_fields as $field){ $search_sql[] = "$field LIKE ?"; $params[] = $like; }
+			if($this->db->table_exists('db_item_barcodes') && $this->db->field_exists('barcode','db_item_barcodes')){
+				$barcode_scope = $this->db->field_exists('store_id','db_item_barcodes') ? ' AND ib.store_id=a.store_id' : '';
+				if($this->db->field_exists('warehouse_id','db_item_barcodes')){
+					$barcode_scope .= ' AND ib.warehouse_id=?';
+					$params[] = $warehouse_id;
+				}
+				if($this->db->field_exists('status','db_item_barcodes')) $barcode_scope .= ' AND ib.status=1';
+				if($this->db->field_exists('qty','db_item_barcodes')) $barcode_scope .= ' AND ib.qty>0';
+				$search_sql[] = "EXISTS (SELECT 1 FROM db_item_barcodes ib WHERE ib.item_id=a.id$barcode_scope AND (ib.barcode LIKE ? OR ib.barcode=?))";
+				$params[] = $like; $params[] = $search;
+			}
+			if(mp_feature_enabled('multi_unit_selling') && $this->db->table_exists('db_item_selling_units') && $this->db->field_exists('barcode','db_item_selling_units')){
+				$template_filter = $this->db->field_exists('is_template','db_item_selling_units') ? ' AND su.is_template=0' : '';
+				$search_sql[] = "EXISTS (SELECT 1 FROM db_item_selling_units su WHERE su.item_id=a.id AND su.store_id=a.store_id AND su.status=1$template_filter AND su.barcode LIKE ?)";
+				$params[] = $like;
+			}
+			$where .= ' AND ('.implode(' OR ', $search_sql).')';
+		}
+
+		$sql = "SELECT a.id, a.item_name AS name, $catalogue_price AS price,
+			a.sales_price AS wholesale, $mrp AS mrp, $online_price AS online_price, $discount_type AS discount_type, $discount AS discount, $purchase_price AS purchase_price,
+			c.category_name AS category, $category_image AS category_image,
+			a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
+			COALESCE(a.alert_qty,0) AS alert_qty, a.tax_id, a.tax_type,
+			$weight_enabled AS weight_pricing_enabled, $weight_base AS weight_pricing_base_kg,
+			$weight_increment AS weight_pricing_increment_kg, $weight_charge AS weight_pricing_increment_charge,
+			IF(a.tax_id>0,1,0) AS tax, $service_bit AS service_bit, $bundle_bit AS is_bundle,
+			a.item_image AS image, a.item_group, $parent_id AS parent_id,
+			$expire_date AS expire_date, $batch_lot AS batch_lot, b.tax AS tax_value,
+			$part_no AS part_no, $oem_ref AS oem_ref, $xref AS xref$brand_select$variant_select
+			FROM db_items a
+			LEFT JOIN db_tax b ON b.id=a.tax_id
+			LEFT JOIN db_category c ON c.id=a.category_id
+			LEFT JOIN db_units u ON u.id=a.unit_id
+			$join_brand $join_variant
+			WHERE $where ORDER BY a.item_name, a.id LIMIT ".($limit + 1)." OFFSET ".(int)$offset;
+		$query = $this->db->query($sql, $params);
+		if(!$query){
+			$this->output->set_status_header(500)->set_content_type('application/json')->set_output(json_encode(array('status'=>'error','message'=>'Could not load products.')));
+			return;
+		}
+		$products = $query->result_array();
+		$has_more = count($products) > $limit;
+		if($has_more) array_pop($products);
+
+		$this->load->model('expiry_settings_model');
+		$expiry_settings = $this->expiry_settings_model->get_settings($store_id);
+		$stop_expired = (int)($expiry_settings->stop_selling_expired ?? 1);
+		$today = date('Y-m-d');
+		$ids = array_values(array_unique(array_map('intval', array_column($products,'id'))));
+		$stock_map = array();
+		if($ids && $warehouse_id > 0 && $this->db->table_exists('db_warehouseitems')){
+			foreach(array_chunk($ids,500) as $chunk){
+				$marks = implode(',',array_fill(0,count($chunk),'?'));
+				$stock_query = $this->db->query("SELECT item_id, COALESCE(SUM(available_qty),0) AS available_qty FROM db_warehouseitems WHERE store_id=? AND warehouse_id=? AND item_id IN ($marks) GROUP BY item_id", array_merge(array($store_id,$warehouse_id),$chunk));
+				if($stock_query) foreach($stock_query->result() as $row) $stock_map[(int)$row->item_id] = (float)$row->available_qty;
+			}
+		}
+		$this->load->model('Inventory_rotation_model', 'pos_inventory_rotation');
+		$rotation = $this->pos_inventory_rotation->method($store_id);
+		$this->load->model('pos_model', 'pos_model');
+		$batch_map = $ids ? $this->pos_model->pos_batch_candidates($ids,$store_id,$warehouse_id,$stop_expired,$today) : array();
+		$this->load->model('item_selling_units_model', 'selling_units');
+		if($products && $this->db->table_exists('db_promotions')){
+			$this->load->model('promotions_model');
+			$this->promotions_model->prime_effective_item_cache($store_id, $products);
+		}
+		foreach($products as &$p){
+			$p['id']=(int)$p['id']; $p['is_bundle']=!empty($p['is_bundle']);
+			$p['price']=(float)$p['price']; $p['wholesale']=(float)$p['wholesale']; $p['mrp']=(float)($p['mrp']??0);
+			$p['online_price']=(float)($p['online_price']??0); $p['discount']=(float)($p['discount']??0);
+			$p['discount_type']=(string)($p['discount_type']??'Percentage'); $p['original_price']=$p['price'];
+			if($p['discount']>0){
+				$type=strtolower($p['discount_type']);
+				if($type==='finalprice') $p['price']=min($p['price'],max(0,$p['discount']));
+				elseif($type==='percentage') $p['price']=max(0,$p['price']-($p['price']*($p['discount']/100)));
+				else $p['price']=max(0,$p['price']-$p['discount']);
+			}
+			$p['sale_price']=round($p['price'],2); $p['onSale']=$p['sale_price']<$p['original_price'];
+			$p['promo_name']=''; $p['promo_discount']=0;
+			if($this->db->table_exists('db_promotions')){
+				try{
+					if(!isset($this->promotions_model)) $this->load->model('promotions_model');
+					$promo=$this->promotions_model->compute_effective_price($p['id'],$p['price'],$store_id);
+					if(!empty($promo['has_promo'])){
+						$p['price']=(float)$promo['price']; $p['sale_price']=round($p['price'],2);
+						$p['onSale']=$p['sale_price']<$p['original_price']; $p['promo_name']=(string)($promo['promo_name']??'');
+						$p['promo_discount']=(float)($promo['discount_amount']??0);
+					}
+				}catch(Throwable $e){}
+			}
+			$p['tax']=(bool)$p['tax']; $p['tax_value']=(float)($p['tax_value']??0); $p['tax_id']=(int)$p['tax_id'];
+			$p['weight_pricing_enabled']=(bool)($p['weight_pricing_enabled']??0);
+			$p['weight_pricing_base_kg']=(float)($p['weight_pricing_base_kg']??1);
+			$p['weight_pricing_increment_kg']=(float)($p['weight_pricing_increment_kg']??0.05);
+			$p['weight_pricing_increment_charge']=(float)($p['weight_pricing_increment_charge']??0);
+			$p['parent_id']=isset($p['parent_id'])?(int)$p['parent_id']:null; $p['service_bit']=(int)($p['service_bit']??0)===1;
+			$p['stock']=(int)($stock_map[$p['id']]??0); $p['outOfStock']=!$p['service_bit']&&$p['stock']<=0;
+			$p['alert_qty']=(int)($p['alert_qty']??0);
+			if(!empty($batch_map[$p['id']]['has_batches'])){
+				$p['expire_date']=$batch_map[$p['id']]['batch']->expire_date; $p['batch_lot']=$batch_map[$p['id']]['batch']->batch_lot;
+				$p['batch_candidates']=array_map(function($batch){return array('id'=>(int)$batch->id,'batch_lot'=>(string)($batch->batch_lot??''),'barcode'=>(string)($batch->barcode??''),'expire_date'=>$batch->expire_date?:null,'qty'=>(float)$batch->qty);},$batch_map[$p['id']]['candidates']??array());
+			}else $p['batch_candidates']=array();
+			$p['batch_rotation_method']=$rotation;
+			$p['expired']=!empty($p['expire_date'])&&is_valid_date($p['expire_date'])&&$p['expire_date']<$today&&$stop_expired===1;
+			$p['expire_date']=!empty($p['expire_date'])?$p['expire_date']:null; $p['batch_lot']=!empty($p['batch_lot'])?$p['batch_lot']:null;
+			$p['selling_units']=array();
+			if(mp_feature_enabled('multi_unit_selling')&&$this->db->table_exists('db_item_selling_units')){
+				foreach($this->selling_units->get_units($p['id'],$store_id) as $su){
+					$p['selling_units'][]=array('unit_id'=>$su->unit_id,'unit_name'=>$su->unit_name,'unit_shortcode'=>$su->shortcode,'conversion_factor'=>(float)$su->conversion_factor,'selling_price'=>(float)$su->selling_price,'wholesale_price'=>(float)$su->wholesale_price,'barcode'=>$su->barcode,'is_default'=>(bool)$su->is_default);
+				}
+			}
+		}
+		unset($p);
+		$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>'success','products'=>$products,'has_more'=>$has_more,'next_offset'=>$offset+count($products)), JSON_PARTIAL_OUTPUT_ON_ERROR));
 	}
 
 	//adding new item from Modal

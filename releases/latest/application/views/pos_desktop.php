@@ -1752,6 +1752,11 @@ $pos_json = static function ($value) {
       <ul class="category-list restaurant-category-list" id="categoryList" aria-label="Menu categories"></ul>
       <?php endif; ?>
       <div class="products" id="productGrid"></div>
+      <div class="catalogue-pager" id="cataloguePager" style="display:flex;align-items:center;justify-content:center;gap:12px;padding:16px;">
+        <button type="button" id="cataloguePrevious" onclick="changeCataloguePage(-1)" disabled>Previous</button>
+        <span id="cataloguePageLabel" aria-live="polite"></span>
+        <button type="button" id="catalogueNext" onclick="changeCataloguePage(1)" hidden>Next products</button>
+      </div>
     </section>
 
     <aside class="cart">
@@ -2144,6 +2149,15 @@ $pos_json = static function ($value) {
   <script src="<?= rtrim($theme_link, '/') ?>/js/mp-offline-db.js?v=4"></script>
   <script>
     const products = <?= $pos_json($products ?? []) ?>;
+    const catalogueCategories = <?= $pos_json($catalogue_categories ?? []) ?>;
+    let activeProductIds = products.map(p => Number(p.id));
+    let cataloguePageSize = <?= (int)($catalogue_page_size ?? 40) ?>;
+    let catalogueOffset = 0;
+    let catalogueHasMore = <?= !empty($catalogue_has_more) ? 'true' : 'false' ?>;
+    let catalogueLoading = false;
+    let catalogueRequestId = 0;
+    let catalogueAbortController = null;
+    let catalogueSearchTimer = null;
     const baseUrl = <?= $pos_json(rtrim(base_url(), '/')) ?>;
     const POS_DECIMALS = <?= (int)decimals() ?>;
     const POS_QTY_DECIMALS = <?= max(0, min(4, (int)qty_decimal())) ?>;
@@ -2503,16 +2517,25 @@ $pos_json = static function ($value) {
           renderCategories();
         }
         renderProducts();
+        if (catalogueSearchTimer) clearTimeout(catalogueSearchTimer);
+        catalogueSearchTimer = setTimeout(() => loadCatalogueAt(0), 250);
       });
       document.getElementById('searchInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          addByBarcode(document.getElementById('searchInput').value);
+          if (catalogueSearchTimer) clearTimeout(catalogueSearchTimer);
+          loadCatalogueAt(0).then(() => addByBarcode(document.getElementById('searchInput').value));
         }
       });
     }
 
     function getCategories() {
+      if (catalogueCategories && catalogueCategories.length) {
+        const total = catalogueCategories.reduce((sum, c) => sum + (Number(c.count) || 0), 0);
+        return [{ name: 'All', image: '', count: total }, ...catalogueCategories.map(c => ({
+          name: c.name || 'Uncategorized', image: c.image || '', count: Number(c.count) || 0
+        }))];
+      }
       const map = {};
       products.forEach(p => {
         const name = p.category || 'Uncategorized';
@@ -2627,7 +2650,7 @@ $pos_json = static function ($value) {
     function setCategory(name) {
       selectedCategory = name;
       renderCategories();
-      renderProducts();
+      loadCatalogueAt(0);
     }
 
     function setPriceType(type) {
@@ -2645,7 +2668,7 @@ $pos_json = static function ($value) {
 
     function getFilteredProducts() {
       const q = searchQuery;
-      return products.filter(p => {
+      return activeProductIds.map(id => products.find(p => Number(p.id) === Number(id))).filter(Boolean).filter(p => {
         const matchesCategory = selectedCategory === 'All' || (p.category || 'Uncategorized') === selectedCategory;
         const matchesSearch = !q ||
           (p.name && p.name.toLowerCase().includes(q)) ||
@@ -2663,7 +2686,72 @@ $pos_json = static function ($value) {
       });
     }
 
+    function updateCataloguePager() {
+      const previous = document.getElementById('cataloguePrevious');
+      const next = document.getElementById('catalogueNext');
+      const label = document.getElementById('cataloguePageLabel');
+      if (!previous || !next || !label) return;
+      previous.disabled = catalogueLoading || catalogueOffset <= 0;
+      next.disabled = catalogueLoading;
+      next.hidden = !catalogueHasMore;
+      label.textContent = catalogueLoading ? 'Loading products…' : ('Page ' + (Math.floor(catalogueOffset / cataloguePageSize) + 1));
+    }
+
+    function loadCatalogueAt(offset) {
+      if (catalogueAbortController) catalogueAbortController.abort();
+      catalogueLoading = true;
+      const requestId = ++catalogueRequestId;
+      catalogueAbortController = new AbortController();
+      updateCataloguePager();
+      const grid = document.getElementById('productGrid');
+      if (grid && activeProductIds.length === 0) grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;color:var(--mp-muted);">Loading products…</div>';
+      const params = new URLSearchParams({
+        q: searchQuery,
+        category: selectedCategory,
+        offset: String(Math.max(0, offset)),
+        warehouse_id: String(WAREHOUSE_ID)
+      });
+      return posFetchJson(baseUrl + '/pos/catalogue_ajax?' + params.toString(), {signal: catalogueAbortController.signal})
+        .then(result => {
+          if (requestId !== catalogueRequestId) return false;
+          if (!result || result.status !== 'success' || !Array.isArray(result.products)) throw new Error((result && result.message) || 'Could not load products.');
+          activeProductIds = [];
+          result.products.forEach(product => {
+            const id = Number(product.id);
+            const existingIndex = products.findIndex(p => Number(p.id) === id);
+            if (existingIndex >= 0) products[existingIndex] = product;
+            else products.push(product);
+            activeProductIds.push(id);
+          });
+          catalogueOffset = Number(offset) || 0;
+          catalogueHasMore = !!result.has_more;
+          renderProducts();
+          return true;
+        })
+        .catch(error => {
+          if (requestId === catalogueRequestId) {
+            if (grid) grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;color:var(--mp-muted);">' + escapeHtml(error.message || 'Could not load products.') + '</div>';
+            showToast('Product catalogue', error.message || 'Could not load products.', 'warning');
+          }
+          return false;
+        })
+        .finally(() => {
+          if (requestId === catalogueRequestId) {
+            catalogueLoading = false;
+            catalogueAbortController = null;
+            updateCataloguePager();
+          }
+        });
+    }
+
+    function changeCataloguePage(direction) {
+      const offset = Math.max(0, catalogueOffset + (Number(direction) * cataloguePageSize));
+      if (direction > 0 && !catalogueHasMore) return;
+      loadCatalogueAt(offset);
+    }
+
     function renderProducts() {
+      updateCataloguePager();
       const grid = document.getElementById('productGrid');
       const filtered = getFilteredProducts();
 
@@ -2904,7 +2992,7 @@ $pos_json = static function ($value) {
       const input = document.getElementById('searchInput');
       if (input) input.value = '';
       searchQuery = '';
-      renderProducts();
+      loadCatalogueAt(0);
     }
 
     function changeQty(index, delta) {

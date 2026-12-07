@@ -96,7 +96,7 @@
           <div class="kpi-value"><?= (int)($stats['total_orders'] ?? 0); ?></div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Revenue</div>
+          <div class="kpi-label">Revenue received</div>
           <div class="kpi-value" title="<?= strip_tags(mp_format_money($stats['total_revenue'] ?? 0)); ?>"><?= mp_format_money_compact($stats['total_revenue'] ?? 0); ?></div>
         </div>
         <div class="kpi-card">
@@ -106,6 +106,10 @@
         <div class="kpi-card">
           <div class="kpi-label">Paid</div>
           <div class="kpi-value"><?= (int)($stats['paid_orders'] ?? 0); ?></div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Outstanding</div>
+          <div class="kpi-value" title="<?= strip_tags(mp_format_money($stats['outstanding_total'] ?? 0)); ?>"><?= mp_format_money_compact($stats['outstanding_total'] ?? 0); ?></div>
         </div>
       </div>
 
@@ -119,7 +123,7 @@
             <a href="<?= base_url('mobile/online_store/order/' . $o->id); ?>" class="list-item">
               <div class="item-main">
                 <div class="item-title">#<?= $o->order_code; ?> — <?= htmlspecialchars($o->customer_name); ?></div>
-                <div class="item-sub"><?= show_date($o->created_at); ?> · <?= store_number_format($o->grand_total); ?></div>
+                <div class="item-sub"><?= (string)($o->source_channel ?? '') === 'whatsapp' ? 'WhatsApp' : 'Website'; ?> · <?= show_date($o->created_at); ?> · <?= store_number_format($o->grand_total); ?></div>
               </div>
               <span class="status status-<?= $o->order_status; ?>"><?= $o->order_status; ?></span>
             </a>

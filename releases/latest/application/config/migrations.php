@@ -764,7 +764,7 @@ return [
 	'4.0.9.326v' => '4.0.9.326_storefront_paystack_fee_and_retry.sql',
 	// Keep the buyer total and payment split unchanged while removing internal platform-fee wording from storefronts.
 	'4.0.9.327v' => '4.0.9.327_storefront_martpoint_pay_presentation.sql',
-	// Show the known platform share as a generic online payment charge and clarify the amount sent to Paystack.
+	// Show the known platform share as a generic online payment charge and use a neutral amount label.
 	'4.0.9.328v' => '4.0.9.328_storefront_online_payment_charge_copy.sql',
 	// Record consent-aware, anonymous storefront page-load reporting and device classification.
 	'4.0.9.329v' => '4.0.9.329_storefront_anonymous_analytics.sql',
@@ -812,4 +812,6 @@ return [
 	'4.0.9.350v' => '4.0.9.350_payment_pricing_and_approval.sql',
 	// Index order payment reconciliation into Sales and Finance account ledgers.
 	'4.0.9.351v' => '4.0.9.351_order_finance_reconciliation.sql',
+	// Code-only POS and online-order workflow refinements; no schema change.
+	'4.0.9.352v' => '4.0.9.352_pos_online_order_workflow_refinements.sql',
 ];

@@ -14,6 +14,22 @@ class Promotions_model extends CI_Model {
 		parent::__construct();
 	}
 
+	/** Seed pricing context from the already paged POS catalogue rows. */
+	public function prime_effective_item_cache($store_id, array $items){
+		$store_id = (int)$store_id;
+		if(!isset($this->effective_item_cache[$store_id])) $this->effective_item_cache[$store_id] = array();
+		foreach($items as $item){
+			$id = (int)(is_array($item) ? ($item['id'] ?? 0) : ($item->id ?? 0));
+			if($id <= 0) continue;
+			$this->effective_item_cache[$store_id][$id] = (object)array(
+				'id' => $id,
+				'category_id' => is_array($item) ? ($item['category_id'] ?? null) : ($item->category_id ?? null),
+				'brand_id' => is_array($item) ? ($item['brand_id'] ?? null) : ($item->brand_id ?? null),
+				'purchase_price' => is_array($item) ? ($item['purchase_price'] ?? 0) : ($item->purchase_price ?? 0),
+			);
+		}
+	}
+
 	private function _get_datatables_query(){
 		$this->db->select('a.*');
 		$this->db->from($this->table);
@@ -238,12 +254,14 @@ class Promotions_model extends CI_Model {
 			return $result;
 		}
 
-		if(!isset($this->effective_item_cache[$store_id])){
-			$this->effective_item_cache[$store_id] = array();
-			$items = $this->db->select('id, category_id, brand_id, purchase_price')->where('store_id',$store_id)->get('db_items')->result();
-			foreach($items as $cachedItem) $this->effective_item_cache[$store_id][(int)$cachedItem->id] = $cachedItem;
+		if(!isset($this->effective_item_cache[$store_id])) $this->effective_item_cache[$store_id] = array();
+		$item_id = (int)$item_id;
+		if(!array_key_exists($item_id, $this->effective_item_cache[$store_id])){
+			$this->effective_item_cache[$store_id][$item_id] = $this->db
+				->select('id, category_id, brand_id, purchase_price')
+				->where('store_id',$store_id)->where('id',$item_id)->get('db_items')->row();
 		}
-		$item = $this->effective_item_cache[$store_id][(int)$item_id] ?? null;
+		$item = $this->effective_item_cache[$store_id][$item_id];
 		if(!$item){ return $result; }
 
 		// Find active promotions that apply to this item

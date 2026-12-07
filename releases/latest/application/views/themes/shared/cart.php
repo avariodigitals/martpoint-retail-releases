@@ -780,14 +780,14 @@ function updateShipSummary(subtotal){
     const showPaystackProcessingNote=selectedPayment==='paystack';
     note.style.display = quotePending || showPaystackProcessingNote ? 'block' : 'none';
     note.textContent = quotePending && showPaystackProcessingNote
-      ? 'The store will confirm the delivery fee after your order. Paystack will show its processing fee before you confirm payment.'
+      ? 'The store will confirm the delivery fee after your order. Payment provider will show its processing fee before you confirm payment.'
       : quotePending
         ? 'The store will confirm the delivery fee after your order. It is not included in this payment total.'
         : showPaystackProcessingNote
-          ? 'Paystack will show any processing fee before you confirm payment.'
+          ? 'Payment provider will show any processing fee before you confirm payment.'
           : '';
   }
-  if(totalLbl) totalLbl.textContent = selectedPayment==='paystack' ? 'Amount sent to Paystack' : (MP_CART_REVIEW_ONLY || quotePending ? 'Items total' : 'Total');
+  if(totalLbl) totalLbl.textContent = selectedPayment==='paystack' ? 'Amount' : (MP_CART_REVIEW_ONLY || quotePending ? 'Items total' : 'Total');
   const dRow=document.getElementById('summary-discount-row');
   if(dRow){
     if(appliedCoupon && couponDiscountPreview>0){

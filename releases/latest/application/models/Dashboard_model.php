@@ -1556,7 +1556,8 @@ class Dashboard_model extends CI_Model
 
 	/**
 	 * Get invoice count for a date range with comparison vs previous period.
-	 * Only counts Final sales (actual invoices), not quotes/holds.
+	 * Count every Final invoice, including unpaid and partially paid invoices.
+	 * Revenue remains separately limited to money actually received.
 	 */
 	public function get_invoices_by_range($range, $warehouse_id = ''){
 		$store_id = get_current_store_id();
@@ -1564,7 +1565,6 @@ class Dashboard_model extends CI_Model
 
 		$this->db->from("db_sales");
 		$this->db->where("sales_status", "Final");
-		$this->db->where($this->dashboardHasReceivedSales(), null, false);
 		$this->db->where("store_id", $store_id);
 		if(!empty($warehouse_id)){ $this->db->where("warehouse_id", $warehouse_id); }
 		$this->apply_range_where('sales_date', $range);
@@ -1572,7 +1572,6 @@ class Dashboard_model extends CI_Model
 
 		$this->db->from("db_sales");
 		$this->db->where("sales_status", "Final");
-		$this->db->where($this->dashboardHasReceivedSales(), null, false);
 		$this->db->where("store_id", $store_id);
 		if(!empty($warehouse_id)){ $this->db->where("warehouse_id", $warehouse_id); }
 		if($info['prev_from'] === $info['prev_to']){

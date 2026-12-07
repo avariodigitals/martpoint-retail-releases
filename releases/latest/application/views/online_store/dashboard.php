@@ -43,12 +43,12 @@
 <div class="mp-page-head">
   <div>
     <h2><?= htmlspecialchars($page_title); ?></h2>
-    <div class="mp-page-sub">Today's online store performance at a glance</div>
+    <div class="mp-page-sub">Website and WhatsApp orders at a glance</div>
   </div>
   <a href="<?= base_url('online_store/analytics'); ?>" class="mp-qa-btn blue"><i class="fa fa-bar-chart"></i> View Analytics</a>
 </div>
 
-<div class="mp-kpi-grid">
+<div class="mp-kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))!important;">
   <div class="mp-kpi-card sales">
     <div class="mp-kpi-icon"><i class="fa fa-shopping-cart"></i></div>
     <div class="mp-kpi-label">Today's Orders</div>
@@ -56,7 +56,7 @@
   </div>
   <div class="mp-kpi-card profit">
     <div class="mp-kpi-icon"><i class="fa fa-money"></i></div>
-    <div class="mp-kpi-label">Today's Revenue</div>
+    <div class="mp-kpi-label">Today's Revenue Received</div>
     <div class="mp-kpi-value"><?= store_number_format($stats['total_revenue']); ?></div>
   </div>
   <div class="mp-kpi-card debt">
@@ -68,6 +68,11 @@
     <div class="mp-kpi-icon"><i class="fa fa-check-circle"></i></div>
     <div class="mp-kpi-label">Paid Orders</div>
     <div class="mp-kpi-value"><?= (int)$stats['paid_orders']; ?></div>
+  </div>
+  <div class="mp-kpi-card debt">
+    <div class="mp-kpi-icon"><i class="fa fa-hourglass-half"></i></div>
+    <div class="mp-kpi-label">Outstanding</div>
+    <div class="mp-kpi-value"><?= store_number_format($stats['outstanding_total'] ?? 0); ?></div>
   </div>
 </div>
 
@@ -104,20 +109,21 @@
       <div class="mp-dt-scroll">
         <table class="os-mini-table">
           <thead>
-            <tr><th>Order #</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th></tr>
+            <tr><th>Order #</th><th>Customer</th><th>Channel</th><th>Total</th><th>Status</th><th>Date</th></tr>
           </thead>
           <tbody>
             <?php foreach($recent_orders as $o): ?>
             <tr>
               <td><a href="<?= base_url('online_store/order/'.$o->id); ?>"><?= htmlspecialchars($o->order_code); ?></a></td>
               <td><?= htmlspecialchars($o->customer_name); ?></td>
+              <td><?= (string)($o->source_channel ?? '') === 'whatsapp' ? 'WhatsApp' : 'Website'; ?></td>
               <td class="amt"><?= store_number_format($o->grand_total); ?></td>
               <td><span class="os-status-pill <?= htmlspecialchars($o->order_status); ?>"><?= ucfirst($o->order_status); ?></span></td>
               <td><?= show_date($o->created_at); ?></td>
             </tr>
             <?php endforeach; ?>
             <?php if(empty($recent_orders)): ?>
-            <tr><td colspan="5" class="mp-empty-state">No orders yet.</td></tr>
+            <tr><td colspan="6" class="mp-empty-state">No orders yet.</td></tr>
             <?php endif; ?>
           </tbody>
         </table>

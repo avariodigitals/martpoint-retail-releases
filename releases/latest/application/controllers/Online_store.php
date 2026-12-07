@@ -681,8 +681,7 @@ class Online_store extends MY_Controller {
 		// step. Repair them when opened, matching website orders and keeping the
 		// operation idempotent so an existing invoice is never duplicated.
 		if((string)($order->source_channel ?? '') === 'whatsapp'
-			&& (string)$order->order_status !== 'cancelled'
-			&& (int)($order->sales_id ?? 0) <= 0){
+			&& (string)$order->order_status !== 'cancelled'){
 			if($this->storefront_model->ensureSalesLedger((int)$order->id)){
 				$order = $this->storefront_model->getOrder($orderId) ?: $order;
 			} else {
@@ -1786,6 +1785,7 @@ class Online_store extends MY_Controller {
 			'order_status'       => 'pending',
 			'payment_status'     => 'unpaid',
 			'source_channel'     => 'whatsapp',
+			'status'             => 1,
 			'channel_user_id'    => $customerPhone,
 			'confirmation_token' => $token,
 			'token_expires_at'   => date('Y-m-d H:i:s', strtotime('+15 minutes')),

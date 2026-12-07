@@ -1068,17 +1068,53 @@ class Storefront_model extends CI_Model {
 		$order = $this->getOrder((int)$orderId);
 		if(!$order || !$this->db->field_exists('sales_id', 'db_online_orders')
 			|| !$this->db->field_exists('online_order_id', 'db_sales')) return false;
-		if((int)$order->sales_id > 0) return (int)$order->sales_id;
+		$customerId = (int)($order->customer_id ?? 0);
+		if($customerId <= 0 && $this->db->table_exists('db_customers')){
+			$phone = trim((string)($order->customer_phone ?? ''));
+			$email = trim((string)($order->customer_email ?? ''));
+			if($phone !== '' || $email !== ''){
+				// An unpaid online invoice must be tied to a customer so the general
+				// dashboard's Outstanding Debts and customer account both include it.
+				$this->load->model('customers_model');
+				$customerId = (int)$this->customers_model->getOrCreateStorefrontCustomer(
+					(int)$order->store_id,
+					trim((string)($order->customer_name ?? '')) ?: 'Online Customer',
+					$phone,
+					$email,
+					true
+				);
+				if($customerId > 0 && $this->db->field_exists('customer_id', 'db_online_orders')){
+					$this->db->where('id', (int)$orderId)->where('store_id', (int)$order->store_id)
+						->where('(customer_id IS NULL OR customer_id = 0)', null, false)
+						->update('db_online_orders', ['customer_id' => $customerId]);
+				}
+			}
+		}
+		if((int)$order->sales_id > 0){
+			if($customerId > 0 && $this->db->field_exists('customer_id', 'db_sales')){
+				$this->db->where('id', (int)$order->sales_id)->where('store_id', (int)$order->store_id)
+					->where('(customer_id IS NULL OR customer_id = 0)', null, false)
+					->update('db_sales', ['customer_id' => $customerId]);
+			}
+			return (int)$order->sales_id;
+		}
 		$this->db->trans_begin();
 		$locked = $this->db->query('SELECT * FROM db_online_orders WHERE id = ? AND store_id = ? FOR UPDATE', [(int)$orderId, (int)$order->store_id])->row();
 		if(!$locked){ $this->db->trans_rollback(); return false; }
 		$linked = $this->db->where('store_id', (int)$locked->store_id)->where('online_order_id', (int)$orderId)->get('db_sales')->row();
 		if($linked){
-			$this->db->where('id', (int)$orderId)->update('db_online_orders', ['sales_id' => (int)$linked->id]);
+			$linkData = ['sales_id' => (int)$linked->id];
+			if($customerId > 0 && $this->db->field_exists('customer_id', 'db_sales')){
+				$this->db->where('id', (int)$linked->id)->where('store_id', (int)$locked->store_id)
+					->where('(customer_id IS NULL OR customer_id = 0)', null, false)
+					->update('db_sales', ['customer_id' => $customerId]);
+			}
+			if($customerId > 0 && $this->db->field_exists('customer_id', 'db_online_orders')) $linkData['customer_id'] = $customerId;
+			$this->db->where('id', (int)$orderId)->update('db_online_orders', $linkData);
 			$this->db->trans_commit(); return (int)$linked->id;
 		}
 		$saleCode = substr((string)$locked->order_code, 0, 50);
-		$customerId = (int)($locked->customer_id ?? 0);
+		if($customerId <= 0) $customerId = (int)($locked->customer_id ?? 0);
 		$sale = [
 			'store_id' => (int)$locked->store_id, 'warehouse_id' => (int)($locked->warehouse_id ?? 0),
 			'online_order_id' => (int)$orderId, 'restaurant_order_key' => $locked->idempotency_key ?? null,
@@ -2333,29 +2369,57 @@ class Storefront_model extends CI_Model {
 	}
 
 	public function getTodaysOrderStats($storeId = null){
-		$storeId = $storeId ?: get_current_store_id();
 		$today = date('Y-m-d');
+		return $this->getOrderDashboardStats($today, $today, $storeId);
+	}
+
+	/** Dashboard order totals separate money received from balances still due. */
+	public function getOrderDashboardStats($from, $to, $storeId = null){
+		$storeId = $storeId ?: get_current_store_id();
 		$stats = [
 			'total_orders' => 0,
 			'total_revenue' => 0,
 			'pending_orders' => 0,
-			'paid_orders' => 0
+			'paid_orders' => 0,
+			'outstanding_total' => 0
 		];
 		if(empty($storeId)) return $stats;
-
-		$q = $this->db->query("SELECT 
-			COUNT(*) as total_orders,
-			COALESCE(SUM(grand_total),0) as total_revenue,
-			SUM(CASE WHEN order_status='pending' THEN 1 ELSE 0 END) as pending_orders,
-			SUM(CASE WHEN payment_status='paid' THEN 1 ELSE 0 END) as paid_orders
-			FROM db_online_orders 
-			WHERE store_id=$storeId AND DATE(created_at)='$today' AND status=1");
+		$from = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$from) ? $from : date('Y-m-d');
+		$to = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$to) ? $to : $from;
+		$paymentJoin = '';
+		$verifiedAmount = '0';
+		if($this->db->table_exists('db_online_order_payments')
+			&& $this->db->field_exists('status', 'db_online_order_payments')
+			&& $this->db->field_exists('amount', 'db_online_order_payments')){
+			$paymentJoin = " LEFT JOIN (
+				SELECT store_id, online_order_id, SUM(amount) AS verified_amount
+				FROM db_online_order_payments WHERE status='verified'
+				GROUP BY store_id, online_order_id
+			) op ON op.store_id=o.store_id AND op.online_order_id=o.id";
+			$verifiedAmount = 'COALESCE(op.verified_amount,0)';
+		}
+		$receivedExpr = "CASE
+			WHEN o.payment_status='paid' THEN COALESCE(o.grand_total,0)
+			WHEN o.payment_status='partially_paid' THEN LEAST(COALESCE(o.grand_total,0), {$verifiedAmount})
+			ELSE 0 END";
+		$dueExpr = "CASE
+			WHEN o.order_status='cancelled' OR o.payment_status IN ('paid','refunded') THEN 0
+			ELSE GREATEST(COALESCE(o.grand_total,0)-{$receivedExpr},0) END";
+		$q = $this->db->query("SELECT
+			SUM(CASE WHEN DATE(o.created_at) BETWEEN ? AND ? THEN 1 ELSE 0 END) AS total_orders,
+			COALESCE(SUM(CASE WHEN DATE(o.created_at) BETWEEN ? AND ? THEN {$receivedExpr} ELSE 0 END),0) AS total_revenue,
+			SUM(CASE WHEN DATE(o.created_at) BETWEEN ? AND ? AND o.order_status='pending' THEN 1 ELSE 0 END) AS pending_orders,
+			SUM(CASE WHEN DATE(o.created_at) BETWEEN ? AND ? AND o.payment_status='paid' THEN 1 ELSE 0 END) AS paid_orders,
+			COALESCE(SUM({$dueExpr}),0) AS outstanding_total
+			FROM db_online_orders o{$paymentJoin}
+			WHERE o.store_id=? AND o.status=1", [$from,$to,$from,$to,$from,$to,$from,$to,(int)$storeId]);
 		if($q->num_rows() > 0){
 			$row = $q->row();
 			$stats['total_orders'] = (int)$row->total_orders;
 			$stats['total_revenue'] = (float)$row->total_revenue;
 			$stats['pending_orders'] = (int)$row->pending_orders;
 			$stats['paid_orders'] = (int)$row->paid_orders;
+			$stats['outstanding_total'] = (float)$row->outstanding_total;
 		}
 		return $stats;
 	}

@@ -7193,13 +7193,7 @@ class Mobile extends MY_Controller {
 				$data['from'] = $from;
 				$data['to'] = $to;
 
-				$stats = $this->db->query("SELECT COUNT(*) as total_orders, COALESCE(SUM(grand_total),0) as total_revenue, SUM(CASE WHEN order_status='pending' THEN 1 ELSE 0 END) as pending_orders, SUM(CASE WHEN payment_status='paid' THEN 1 ELSE 0 END) as paid_orders FROM db_online_orders WHERE store_id=? AND status=1 AND DATE(created_at) BETWEEN ? AND ?", [$store_id, $from, $to])->row();
-				$data['stats'] = [
-					'total_orders' => (int)$stats->total_orders,
-					'total_revenue' => (float)$stats->total_revenue,
-					'pending_orders' => (int)$stats->pending_orders,
-					'paid_orders' => (int)$stats->paid_orders,
-				];
+				$data['stats'] = $this->storefront_model->getOrderDashboardStats($from, $to, (int)$store_id);
 				$data['recent_orders'] = $this->db->where('store_id', $store_id)->where('status', 1)->where('DATE(created_at) >=', $from)->where('DATE(created_at) <=', $to)->order_by('id', 'desc')->limit(10)->get('db_online_orders')->result();
 				$data['top_products'] = $this->storefront_model->getTopOnlineProducts(null, 5);
 				$view = 'mobile/online_store/dashboard';
@@ -7356,6 +7350,17 @@ class Mobile extends MY_Controller {
 				$order_id = (int)$id;
 				$order = $order_id ? $this->storefront_model->getOrder($order_id) : null;
 				if(!$order || (int)$order->store_id !== (int)$store_id){ show_404(); exit; }
+				// Reconcile older manual WhatsApp orders when opened on mobile too.
+				// This links the order to Sales and gives unpaid balances a customer
+				// account so both dashboards can report the amount outstanding.
+				if((string)($order->source_channel ?? '') === 'whatsapp'
+					&& (string)$order->order_status !== 'cancelled'){
+					if($this->storefront_model->ensureSalesLedger((int)$order->id)){
+						$order = $this->storefront_model->getOrder($order_id) ?: $order;
+					} else {
+						log_message('error', 'WhatsApp order '.$order_id.' could not be reconciled to the sales ledger from mobile.');
+					}
+				}
 				$data['order'] = $order;
 				$data['can_edit'] = !empty($data['can_edit_orders']);
 				$this->load->model('online_payments_model', 'onlinepay');

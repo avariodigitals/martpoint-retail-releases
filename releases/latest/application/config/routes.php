@@ -58,6 +58,7 @@ $route['size-request/(:any)'] = 'size_request/index/$1';
 $route['size-request/(:any)/submit'] = 'size_request/submit/$1';
 $route['invoice/pay/([a-f0-9]{64})'] = 'paystack/invoice/$1';
 $route['invoice/pay/([a-f0-9]{64})/checkout'] = 'paystack/invoice_checkout/$1';
+$route['pos/catalogue_ajax'] = 'pos/catalogue_ajax';
 
 /* Online Storefront Routes */
 $route['store'] = 'storefront/index';
