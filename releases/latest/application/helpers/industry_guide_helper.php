@@ -14,7 +14,7 @@ if (!function_exists('mp_industry_guide')) {
             'supermarket' => array('Supermarket & Mini Mart Guide', 'Barcode sales, purchasing, stock accountability and owner visibility.', 'supermarket-mini-mart-customer-guide.html', 'fa-shopping-basket'),
             'mini_mart' => array('Supermarket & Mini Mart Guide', 'Barcode sales, purchasing, stock accountability and owner visibility.', 'supermarket-mini-mart-customer-guide.html', 'fa-shopping-basket'),
             'grocery_store' => array('Supermarket & Mini Mart Guide', 'Barcode sales, purchasing, stock accountability and owner visibility.', 'supermarket-mini-mart-customer-guide.html', 'fa-shopping-basket'),
-            'physiotherapy_rehabilitation' => array('Zonat PhysioSpace — Walkthrough', 'Patient journeys, therapy, bed accounts and procurement.', 'physio-workspace-zonat-physiospace.html', 'fa-heartbeat', 'physio-workspace-zonat-physiospace.pdf'),
+            'physiotherapy_rehabilitation' => array('Zonat PhysioSpace — Walkthrough', 'Patient intake, session packages, wards, beds and billing.', 'physio-workspace-zonat-physiospace.html', 'fa-heartbeat', 'physio-workspace-zonat-physiospace.pdf'),
             'oil_processing_plant' => array('Processing Plant Use Case', 'Zonat Processing LTD: materials, runs, quotations and invoices.', 'oil-processing-plant-zonat.html', 'fa-industry'),
             'fashion' => array('Fashion Use Case', 'A boutique day from opening to customer support.', 'fashion-scenario.html', 'fa-female'),
             'boutique' => array('Fashion Use Case', 'A boutique day from opening to customer support.', 'fashion-scenario.html', 'fa-female'),

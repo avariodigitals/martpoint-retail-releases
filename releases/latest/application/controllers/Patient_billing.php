@@ -97,6 +97,39 @@ class Patient_billing extends MY_Controller {
 		$this->load->view('mp_layout', $data);
 	}
 
+	/** SMILE / patient coupon redemption report for Physio bills. */
+	public function coupon_usage(){
+		$from = $this->input->get('from', TRUE) ?: date('Y-m-01');
+		$to = $this->input->get('to', TRUE) ?: date('Y-m-d');
+		$storeId = (int)get_current_store_id();
+		$rows = array();
+		$totals = array('uses'=>0, 'discount'=>0.0);
+		if($this->db->table_exists('db_customer_coupons') && $this->db->field_exists('coupon_id','db_sales')){
+			$rows = $this->db->select('s.id AS sales_id,s.sales_code,s.sales_date,s.coupon_amt,c.code,c.name AS coupon_name,cu.customer_name,p.patient_code',false)
+				->from('db_sales s')->join('db_customer_coupons c','c.id=s.coupon_id AND c.store_id=s.store_id')
+				->join('db_customers cu','cu.id=s.customer_id AND cu.store_id=s.store_id','left')
+				->join('db_patients p','p.customer_id=s.customer_id AND p.store_id=s.store_id','left')
+				->where('s.store_id',$storeId)->where('s.sales_status','Final')->where('s.sales_date >=',$from)->where('s.sales_date <=',$to)
+				->where('s.coupon_amt >',0)->where('(s.plan_id IS NOT NULL OR s.encounter_id IS NOT NULL)',null,false)
+				->order_by('s.sales_date','DESC')->order_by('s.id','DESC')->get()->result();
+			foreach($rows as $row){ $totals['uses']++; $totals['discount'] += (float)$row->coupon_amt; }
+		}
+		if($this->db->table_exists('db_promotion_usage') && $this->db->table_exists('db_promotions')){
+			$promos = $this->db->select('s.id AS sales_id,s.sales_code,s.sales_date,s.coupon_amt,prom.promotion_code AS code,prom.promotion_name AS coupon_name,cu.customer_name,pt.patient_code',false)
+				->from('db_promotion_usage u')->join('db_promotions prom','prom.id=u.promotion_id AND prom.store_id=u.store_id')
+				->join('db_sales s','s.id=u.sales_id AND s.store_id=u.store_id')->join('db_customers cu','cu.id=s.customer_id AND cu.store_id=s.store_id','left')
+				->join('db_patients pt','pt.customer_id=s.customer_id AND pt.store_id=s.store_id','left')
+				->where('u.store_id',$storeId)->where('s.sales_status','Final')->where('s.sales_date >=',$from)->where('s.sales_date <=',$to)
+				->where('s.coupon_amt >',0)->where('(s.plan_id IS NOT NULL OR s.encounter_id IS NOT NULL)',null,false)
+				->order_by('s.sales_date','DESC')->order_by('s.id','DESC')->get()->result();
+			foreach($promos as $row){ $rows[] = $row; $totals['uses']++; $totals['discount'] += (float)$row->coupon_amt; }
+			usort($rows,function($a,$b){ return strcmp($b->sales_date,$a->sales_date) ?: ((int)$b->sales_id <=> (int)$a->sales_id); });
+		}
+		$data = array_merge($this->data,array('page_title'=>'Patient Coupon Usage','rows'=>$rows,'totals'=>$totals,'from'=>$from,'to'=>$to));
+		$data['content'] = $this->load->view('patient_billing/coupon_usage',$data,TRUE);
+		$this->load->view('mp_layout',$data);
+	}
+
 	/** CSV of every bill in the chosen window — same rows the desk is looking at. */
 	public function export(){
 		$storeId = get_current_store_id();
@@ -236,7 +269,7 @@ class Patient_billing extends MY_Controller {
 	public function request_discount($salesId = 0){
 		if(!physio_can('patient_billing_add')){ $this->_json(array('status' => 'error', 'message' => 'Access denied')); return; }
 		$res = $this->billing->requestDiscount((int)$salesId, (float)$this->input->post('amount'),
-			trim($this->input->post('reason', TRUE) ?: ''));
+			trim($this->input->post('reason', TRUE) ?: ''), trim($this->input->post('coupon_code', TRUE) ?: ''));
 		$this->_json($res['ok']
 			? array('status' => 'success', 'message' => 'Discount approval requested', 'log_id' => $res['log_id'])
 			: array('status' => 'error', 'message' => $res['error']));

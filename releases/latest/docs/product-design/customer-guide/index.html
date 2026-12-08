@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
   <link rel="stylesheet" href="../martpoint-brand.css">
   <style>
-    .guide-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:14px; margin-top:20px; }
+    .guide-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; margin-top:20px; }
     .guide-card { display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; padding:22px 14px; border:1px solid var(--mp-border); border-radius:var(--radius); background:#fff; text-decoration:none; color:var(--mp-ink); box-shadow:var(--shadow-sm); transition:transform .15s; page-break-inside:avoid; }
     .guide-card:hover { transform:translateY(-2px); }
     .guide-card .icon { width:54px; height:54px; border-radius:50%; background:rgba(0,87,255,0.08); color:var(--mp-primary); display:flex; align-items:center; justify-content:center; font-size:1.4rem; }
@@ -16,6 +16,8 @@
     .guide-card p { font-size:0.8rem; color:var(--mp-muted); margin:0; }
     .guide-card[data-industry] { display:none; }
     .back-link { display:inline-flex; align-items:center; gap:8px; color:var(--mp-primary); font-weight:600; text-decoration:none; margin-bottom:16px; }
+    @media (max-width: 760px) { .guide-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; } .guide-card { padding:16px 12px; } .guide-card h3 { font-size:.95rem; line-height:1.3; overflow-wrap:anywhere; } .guide-card p { font-size:.82rem; line-height:1.45; } }
+    @media (max-width: 520px) { .guide-grid { grid-template-columns:minmax(0, 1fr); } .guide-card { flex-direction:row; text-align:left; align-items:center; gap:12px; padding:14px; } .guide-card .icon { width:44px; height:44px; flex:0 0 44px; } .guide-card h3 { margin:0; } .guide-card p { margin:4px 0 0; } }
   </style>
 </head>
 <body>
@@ -139,7 +141,7 @@
       <a href="./printing-shop-guide.html" data-industry="printing" class="guide-card no-break">
         <div class="icon"><i class="fa fa-print"></i></div><h3>Printing Shop Guide</h3><p>Customer records, quotations, invoices, payments and confirmed order workflows.</p>
       </a>
-      <a href="./travel-agency-discovery-guide.html" class="guide-card no-break">
+      <a href="./travel-agency-discovery-guide.html" data-industry="travel_agency" class="guide-card no-break">
         <div class="icon"><i class="fa fa-suitcase"></i></div><h3>Travel Agency Discovery Guide</h3><p>Scope customer, quote and invoice workflows; verify booking needs before any sale.</p>
       </a>
       <a href="./butchery-frozen-customer-guide.html" data-industry="butcher" class="guide-card no-break">

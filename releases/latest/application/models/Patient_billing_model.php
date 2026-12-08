@@ -689,14 +689,44 @@ class Patient_billing_model extends CI_Model {
 	 * Request a bill discount — posts a persistent md_discount approval log
 	 * bound to the bill's current fingerprint version.
 	 */
-	public function requestDiscount($salesId, $discountAmt, $reason){
+	public function requestDiscount($salesId, $discountAmt, $reason, $couponCode = ''){
 		$sale = $this->getBill($salesId);
 		if(!$sale) return array('ok' => false, 'error' => 'Bill not found');
 		if(!$reason) return array('ok' => false, 'error' => 'A reason is required');
-		$discountAmt = round((float)$discountAmt, 2);
+		$coupon = null;
+		$promotion = null;
+		$couponCode = strtoupper(trim((string)$couponCode));
+		if($couponCode !== ''){
+			$coupon = $this->db->where('store_id',get_current_store_id())->where('customer_id',(int)$sale->customer_id)
+				->where('UPPER(code)',$couponCode)->where('status',1)->where('expire_date >=',date('Y-m-d'))
+				->get('db_customer_coupons')->row();
+			if($coupon){
+				$used = $this->db->where('store_id',get_current_store_id())->where('coupon_id',(int)$coupon->id)->where('coupon_amt >',0)->count_all_results('db_sales');
+				if($used) return array('ok'=>false,'error'=>'This coupon has already been used');
+				$value = (float)$coupon->value;
+				$type = (string)$coupon->type;
+			} else {
+				$promotion = $this->db->where('store_id',get_current_store_id())->where('status',1)->where('UPPER(promotion_code)',$couponCode)
+					->where('start_date <=',date('Y-m-d'))->where('end_date >=',date('Y-m-d'))->get('db_promotions')->row();
+				if(!$promotion) return array('ok'=>false,'error'=>'Coupon code is invalid, inactive, or expired');
+				if((string)$promotion->applies_to !== 'all') return array('ok'=>false,'error'=>'This code is not configured for patient bills; set it to apply to all');
+				$this->load->model('Promotions_model','promotions_m');
+				$eligibility = $this->promotions_m->check_promotion_eligibility($promotion,(int)$sale->customer_id,(float)$sale->subtotal);
+				if(!$eligibility['ok']) return array('ok'=>false,'error'=>$eligibility['message']);
+				$value = (float)$promotion->discount_value;
+				$type = (string)$promotion->discount_type;
+			}
+			$discountAmt = (strcasecmp($type,'Percentage') === 0) ? round((float)$sale->subtotal * $value / 100,2) : round($value,2);
+			if($discountAmt > (float)$sale->subtotal - (float)$sale->paid_amount) return array('ok'=>false,'error'=>'Coupon discount exceeds the outstanding bill balance');
+		} else {
+			$discountAmt = round((float)$discountAmt, 2);
+		}
 		if($discountAmt <= 0 || $discountAmt > $sale->grand_total){
 			return array('ok' => false, 'error' => 'Invalid discount amount');
 		}
+		$newValue = array('discount' => $discountAmt);
+		if($coupon) $newValue = array_merge($newValue,array('coupon_id'=>(int)$coupon->id,'coupon_code'=>(string)$coupon->code,'coupon_name'=>(string)$coupon->name));
+		if($promotion) $newValue = array_merge($newValue,array('promotion_id'=>(int)$promotion->id,'coupon_code'=>(string)$promotion->promotion_code,'coupon_name'=>(string)$promotion->promotion_name));
 		$logId = $this->al->log(array(
 			'action_type'         => 'request',
 			'approval_type'       => 'md_discount',
@@ -704,7 +734,7 @@ class Patient_billing_model extends CI_Model {
 			'requesting_user_name'=> $this->session->userdata('display_name') ?: $this->session->userdata('inv_username'),
 			'reason'              => $reason,
 			'previous_value'      => json_encode(array('grand_total' => $sale->grand_total, 'discount' => $sale->tot_discount_to_all_amt)),
-			'new_value'           => json_encode(array('discount' => $discountAmt)),
+			'new_value'           => json_encode($newValue),
 			'amount'              => $discountAmt,
 			'target_module'       => 'patient_bill',
 			'target_id'           => $salesId,
@@ -772,14 +802,38 @@ class Patient_billing_model extends CI_Model {
 		$newVal = json_decode($log->new_value, true);
 		$discount = (float)($newVal['discount'] ?? 0);
 		if($discount <= 0){ $this->db->trans_rollback(); return array('ok' => false, 'error' => 'Approved log carries no discount'); }
+		$couponId = (int)($newVal['coupon_id'] ?? 0);
+		$promotionId = (int)($newVal['promotion_id'] ?? 0);
+		if($couponId){
+			$coupon = $this->db->query('SELECT * FROM db_customer_coupons WHERE id = ? AND store_id = ? AND customer_id = ? AND status = 1 AND expire_date >= ? FOR UPDATE',
+				array($couponId,(int)$storeId,(int)$sale->customer_id,date('Y-m-d')))->row();
+			$used = $this->db->where('store_id',(int)$storeId)->where('coupon_id',$couponId)->where('coupon_amt >',0)->where('id !=',(int)$salesId)->count_all_results('db_sales');
+			if(!$coupon || $used){ $this->db->trans_rollback(); return array('ok'=>false,'error'=>'Coupon is no longer available for this bill'); }
+		}
+		if($promotionId){
+			$this->load->model('Promotions_model','promotions_m');
+			$claim = $this->promotions_m->claim_redemption($promotionId,(int)$sale->customer_id,(float)$sale->subtotal,(int)$storeId);
+			$promo = $claim['promo'] ?? null;
+			if(!$claim['ok'] || !$promo || (int)$promo->status !== 1 || (string)$promo->applies_to !== 'all'
+				|| (string)$promo->start_date > date('Y-m-d') || (string)$promo->end_date < date('Y-m-d')){
+				$this->db->trans_rollback();
+				return array('ok'=>false,'error'=>!empty($claim['message']) ? $claim['message'] : 'Promotion is no longer available for patient bills');
+			}
+		}
 
 		$newGrand = round($sale->subtotal - $discount, 2);
-		$this->db->where('id', $salesId)->update('db_sales', array(
+		$billUpdate = array(
 			'discount_to_all_type'    => 'Fixed',
 			'discount_to_all_input'   => $discount,
 			'tot_discount_to_all_amt' => $discount,
 			'grand_total'             => $newGrand,
-		));
+		);
+		if($couponId) $billUpdate['coupon_id'] = $couponId;
+		if($couponId || $promotionId) $billUpdate['coupon_amt'] = $discount;
+		$this->db->where('id', $salesId)->update('db_sales', $billUpdate);
+		if($promotionId){
+			$this->promotions_m->record_usage($promotionId,(int)$sale->customer_id,(int)$salesId,(int)$storeId);
+		}
 		// Mark the log applied + supersede any other live requests for the bill.
 		$this->db->where('id', $log->id)->update('db_approval_logs', array('status' => 'applied', 'applied_at' => date('Y-m-d H:i:s')));
 		$this->al->supersedeTarget('patient_bill', $salesId);

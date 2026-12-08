@@ -832,4 +832,6 @@ return [
 	'4.0.9.360v' => '4.0.9.360_order_payment_dismissal_delivery.sql',
 	// Pass the ward ID through the Physio ward-save action so existing wards can be edited.
 	'4.0.9.361v' => '4.0.9.361_physio_ward_edit_route.sql',
+	// Add the Physio daily clinical/financial summary and permission-gated marketing navigation.
+	'4.0.9.362v' => '4.0.9.362_physio_dashboard_and_marketing_navigation.sql',
 ];

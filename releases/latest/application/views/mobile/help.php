@@ -15,7 +15,7 @@
     :root { --mp-primary: #0057FF; --mp-primary-dark: #0044CC; --mp-bg: #F1F5F9; --mp-surface: #FFFFFF; --mp-text: #0F172A; --mp-muted: #64748B; --mp-border: #E2E8F0; --mp-success: #10B981; --mp-danger: #EF4444; --mp-warning: #F59E0B; --safe-bottom: env(safe-area-inset-bottom, 0px); }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
-    #app { max-width: 430px; margin: 0 auto; background: var(--mp-surface); min-height: 100vh; position: relative; }
+    #app { width: 100%; max-width: 520px; margin: 0 auto; background: var(--mp-surface); min-height: 100vh; position: relative; }
     .screen { padding: 12px 16px 120px; }
     .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding-top: 8px; }
     .topbar .back { color: var(--mp-primary); font-size: 20px; text-decoration: none; }
@@ -29,7 +29,7 @@
     .folder-card .icon { width: 52px; height: 52px; border-radius: 14px; background: rgba(0,87,255,0.08); color: var(--mp-primary); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
     .folder-card .text { flex: 1; min-width: 0; }
     .folder-card .title { font-weight: 700; font-size: 17px; margin-bottom: 2px; }
-    .folder-card .desc { font-size: 13px; color: var(--mp-muted); }
+    .folder-card .desc { font-size: 13px; color: var(--mp-muted); line-height: 1.45; }
     .folder-card .arrow { color: var(--mp-muted); font-size: 16px; }
     .folder-card.locked { opacity: 0.65; background: #FAFAF9; cursor: default; }
     .folder-card.locked .icon { background: #E7E5E4; color: #78716C; }
@@ -40,6 +40,19 @@
     .support-banner .title { font-weight: 600; font-size: 15px; }
     .support-banner .desc { font-size: 13px; color: var(--mp-muted); }
     .support-banner a { color: var(--mp-primary); font-weight: 600; text-decoration: none; }
+    @media (min-width: 700px) {
+      #app { max-width: 960px; }
+      .screen { padding: 28px 32px 120px; }
+      .folder-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+      .folder-section { grid-column: 1 / -1; }
+      .folder-card { align-items: flex-start; }
+    }
+    @media (max-width: 380px) {
+      .screen { padding-left: 12px; padding-right: 12px; }
+      .folder-card { gap: 11px; padding: 14px 12px; }
+      .folder-card .icon { width: 44px; height: 44px; border-radius: 12px; font-size: 19px; }
+      .folder-card .title { font-size: 15px; line-height: 1.35; }
+    }
   </style>
 </head>
 <body>
@@ -71,7 +84,7 @@
           <div class="arrow"><i class="fa fa-external-link"></i></div>
         </a><?php endif; ?>
         <?php endif; ?>
-        <h2 class="folder-section">Standard guides</h2>
+        <h2 class="folder-section">Shared guides</h2>
         <a href="<?= base_url('docs/product-design/customer-guide/index.html?industry='.rawurlencode($industry_type)); ?>" target="_blank" rel="noopener" class="folder-card">
           <div class="icon"><i class="fa fa-users"></i></div>
           <div class="text">
@@ -97,6 +110,16 @@
           <div class="text"><div class="title">Purchasing Guide</div><div class="desc">Suppliers, purchase records and payments</div></div>
           <div class="arrow"><i class="fa fa-external-link"></i></div>
         </a>
+        <a href="<?= base_url('docs/product-design/customer-guide/sales.html'); ?>" target="_blank" rel="noopener" class="folder-card">
+          <div class="icon"><i class="fa fa-shopping-cart"></i></div>
+          <div class="text"><div class="title">Sales</div><div class="desc">Create a sale, take payment, and manage receipts or returns.</div></div>
+          <div class="arrow"><i class="fa fa-external-link"></i></div>
+        </a>
+        <a href="<?= base_url('docs/product-design/customer-guide/products.html'); ?>" target="_blank" rel="noopener" class="folder-card">
+          <div class="icon"><i class="fa fa-cubes"></i></div>
+          <div class="text"><div class="title">Products &amp; Catalogue</div><div class="desc">Add products and maintain prices, stock, and variants.</div></div>
+          <div class="arrow"><i class="fa fa-external-link"></i></div>
+        </a>
         <a href="<?= base_url('docs/product-design/customer-guide/shipping-creation-guide.html'); ?>" target="_blank" rel="noopener" class="folder-card">
           <div class="icon"><i class="fa fa-truck"></i></div>
           <div class="text"><div class="title">Shipping Creation Guide</div><div class="desc">Online delivery methods and in-store shipping fees</div></div>
@@ -105,6 +128,11 @@
         <a href="<?= base_url('docs/product-design/customer-guide/reports.html'); ?>" target="_blank" rel="noopener" class="folder-card">
           <div class="icon"><i class="fa fa-pie-chart"></i></div>
           <div class="text"><div class="title">Reports Guide</div><div class="desc">Review activity and balances</div></div>
+          <div class="arrow"><i class="fa fa-external-link"></i></div>
+        </a>
+        <a href="<?= base_url('docs/product-design/customer-guide/services.html'); ?>" target="_blank" rel="noopener" class="folder-card">
+          <div class="icon"><i class="fa fa-stethoscope"></i></div>
+          <div class="text"><div class="title">Services</div><div class="desc">Create service items and sellable packages.</div></div>
           <div class="arrow"><i class="fa fa-external-link"></i></div>
         </a>
         <?php else: ?>

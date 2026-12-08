@@ -1382,6 +1382,65 @@ class Dashboard_model extends CI_Model
 		return $summary;
 	}
 
+	/** Clinical activity and cash overview for a physiotherapy workspace. */
+	public function get_physio_daily_summary($date = null, $date_to = null){
+		$storeId = (int)get_current_store_id();
+		$date = $date ?: date('Y-m-d');
+		$date_to = $date_to ?: $date;
+		$range = ($date !== $date_to);
+		$whereDate = function($field) use ($date, $date_to, $range){
+			if($range){ $this->db->where($field.' >=', $date, false)->where($field.' <=', $date_to, false); }
+			else { $this->db->where($field, $date, false); }
+		};
+		$out = array(
+			'date'=>$date, 'date_to'=>$date_to, 'is_range'=>$range,
+			'date_label'=>$range ? show_date($date).' — '.show_date($date_to) : show_date($date),
+			'appointments'=>array('total'=>0,'confirmed'=>0,'completed'=>0,'cancelled'=>0,'no_show'=>0,'pending'=>0),
+			'sessions'=>array('total'=>0,'open'=>0,'completed'=>0,'scheduled'=>0,'checked_in'=>0,'in_progress'=>0,'interrupted'=>0,'cancelled'=>0,'no_show'=>0),
+			'visits'=>array('total'=>0,'completed'=>0,'in_progress'=>0,'open'=>0,'patients'=>0),
+			'new_patients'=>0, 'revenue'=>0.0, 'expenses'=>0.0, 'net_position'=>0.0, 'has_data'=>false
+		);
+		if($this->db->table_exists('db_appointments')){
+			$whereDate('DATE(scheduled_at)');
+			$this->db->select("COUNT(*) total, SUM(status='confirmed' OR status='checked_in') confirmed, SUM(status='completed') completed, SUM(status='cancelled') cancelled, SUM(status='no_show') no_show, SUM(status IN ('requested','proposed')) pending", false)
+				->where('store_id',$storeId);
+			$r = $this->db->get('db_appointments')->row();
+			foreach(array('total','confirmed','completed','cancelled','no_show','pending') as $k) $out['appointments'][$k] = (int)($r->$k ?? 0);
+		}
+		if($this->db->table_exists('db_encounters')){
+			$whereDate('DATE(checkin_at)');
+			$r = $this->db->select("COUNT(*) total, COUNT(DISTINCT patient_id) patients, SUM(status='completed') completed, SUM(status='in_progress') in_progress, SUM(status='open') open", false)
+				->where('store_id',$storeId)->get('db_encounters')->row();
+			foreach(array('total','patients','completed','in_progress','open') as $k) $out['visits'][$k] = (int)($r->$k ?? 0);
+		}
+		if($this->db->table_exists('db_treatment_sessions')){
+			$whereDate('DATE(scheduled_at)');
+			$rows = $this->db->select('status, COUNT(*) AS n', false)->where('store_id',$storeId)
+				->group_by('status')->get('db_treatment_sessions')->result();
+			foreach($rows as $row){
+				$status = (string)$row->status;
+				if(array_key_exists($status, $out['sessions'])) $out['sessions'][$status] = (int)$row->n;
+				$out['sessions']['total'] += (int)$row->n;
+			}
+			$out['sessions']['open'] = $out['sessions']['scheduled'] + $out['sessions']['checked_in'] + $out['sessions']['in_progress'] + $out['sessions']['interrupted'];
+		}
+		if($this->db->table_exists('db_patients')){
+			$whereDate('created_date');
+			$out['new_patients'] = (int)$this->db->where('store_id',$storeId)->count_all_results('db_patients');
+		}
+		$this->db->select('COALESCE(SUM(grand_total),0) total')->from('db_sales');
+		$whereDate('sales_date');
+		$r = $this->db->where('store_id',$storeId)->where('sales_status','Final')->get()->row();
+		$out['revenue'] = (float)($r->total ?? 0);
+		$this->db->select('COALESCE(SUM(expense_amt),0) total')->from('db_expense');
+		$whereDate('expense_date');
+		$r = $this->db->where('store_id',$storeId)->get()->row();
+		$out['expenses'] = (float)($r->total ?? 0);
+		$out['net_position'] = $out['revenue'] - $out['expenses'];
+		$out['has_data'] = $out['appointments']['total'] || $out['sessions']['total'] || $out['visits']['total'] || $out['new_patients'] || $out['revenue'] || $out['expenses'];
+		return $out;
+	}
+
 	// ============================================================
 	// RANGE-AWARE KPI METHODS (for dashboard date filter)
 	// ============================================================

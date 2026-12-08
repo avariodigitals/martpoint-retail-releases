@@ -880,26 +880,29 @@ class Dashboard extends MY_Controller {
 
 		$this->load->model('dashboard_model');
 
+		if(!function_exists('physio_enabled')) $this->load->helper('physio');
+		$isPhysio = function_exists('physio_enabled') && physio_enabled();
 		$date = $this->input->get('date');
 		$date_from = $this->input->get('date_from');
 		$date_to = $this->input->get('date_to');
 
 		// Support single date legacy param OR range params
 		if(!empty($date_from) && !empty($date_to)){
-			$summary = $this->dashboard_model->get_daily_summary($date_from, $date_to);
+			$summary = $isPhysio ? $this->dashboard_model->get_physio_daily_summary($date_from, $date_to) : $this->dashboard_model->get_daily_summary($date_from, $date_to);
 			$selected_date = $date_from;
 			$selected_date_to = $date_to;
 		} else {
 			if(empty($date)){
 				$date = date('Y-m-d');
 			}
-			$summary = $this->dashboard_model->get_daily_summary($date);
+			$summary = $isPhysio ? $this->dashboard_model->get_physio_daily_summary($date) : $this->dashboard_model->get_daily_summary($date);
 			$selected_date = $date;
 			$selected_date_to = $date;
 		}
 
 		$data = $this->data;
 		$data['summary'] = $summary;
+		$data['is_physio_summary'] = $isPhysio;
 		$data['selected_date'] = $selected_date;
 		$data['selected_date_to'] = $selected_date_to;
 		$data['store_name'] = $this->db->select('store_name')->where('id',get_current_store_id())->get('db_store')->row()->store_name;
@@ -912,9 +915,9 @@ class Dashboard extends MY_Controller {
 
 		$force_mobile = (is_mobile() || $this->input->get('mobile') === '1');
 		if($force_mobile){
-			$this->load->view('mobile/daily_summary', $data);
+			$this->load->view($isPhysio ? 'mobile/physio_daily_summary' : 'mobile/daily_summary', $data);
 		} else {
-			$data['content'] = $this->load->view('daily_summary', $data, TRUE);
+			$data['content'] = $this->load->view($isPhysio ? 'physio_daily_summary' : 'daily_summary', $data, TRUE);
 			$this->load->view('mp_layout', $data);
 		}
 	}
@@ -929,15 +932,17 @@ class Dashboard extends MY_Controller {
 		}
 
 		$this->load->model('dashboard_model');
+		if(!function_exists('physio_enabled')) $this->load->helper('physio');
+		$isPhysio = function_exists('physio_enabled') && physio_enabled();
 		$date = $this->input->get('date');
 		$date_from = $this->input->get('date_from');
 		$date_to = $this->input->get('date_to');
 
 		if(!empty($date_from) && !empty($date_to)){
-			$summary = $this->dashboard_model->get_daily_summary($date_from, $date_to);
+			$summary = $isPhysio ? $this->dashboard_model->get_physio_daily_summary($date_from, $date_to) : $this->dashboard_model->get_daily_summary($date_from, $date_to);
 		} else {
 			if(empty($date)){ $date = date('Y-m-d'); }
-			$summary = $this->dashboard_model->get_daily_summary($date);
+			$summary = $isPhysio ? $this->dashboard_model->get_physio_daily_summary($date) : $this->dashboard_model->get_daily_summary($date);
 		}
 
 		header('Content-Type: application/json');

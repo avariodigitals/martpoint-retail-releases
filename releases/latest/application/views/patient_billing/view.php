@@ -158,11 +158,12 @@ $waiverApplied = $waiver && $waiver->status === 'applied';
 <div class="pb-box">
   <h4>Approvals — changes supersede prior approval</h4>
   <table class="pb-table">
-    <tr><th>#</th><th>Type</th><th>Amount</th><th>Requested by</th><th>Status</th><th>Approved by</th><th></th></tr>
-    <?php foreach($approvals as $a): $nvA = json_decode((string)$a->new_value, true); $isWaiver = is_array($nvA) && !empty($nvA['waiver']); ?>
+    <tr><th>#</th><th>Type</th><th>Amount</th><th>Coupon</th><th>Requested by</th><th>Status</th><th>Approved by</th><th></th></tr>
+    <?php foreach($approvals as $a): $nvA = json_decode((string)$a->new_value, true); $isWaiver = is_array($nvA) && !empty($nvA['waiver']); $couponCodeA = is_array($nvA) ? (string)($nvA['coupon_code'] ?? '') : ''; ?>
     <tr><td><?= (int)$a->id; ?></td>
       <td><?= $isWaiver ? '<b style="color:#92400E;">Waiver</b>' : htmlspecialchars($a->approval_type); ?></td>
       <td><?= $a->amount ? $CI->currency($a->amount) : '—'; ?></td>
+      <?php if($couponCodeA !== ''): ?><td>Coupon <b><?=htmlspecialchars($couponCodeA,ENT_QUOTES,'UTF-8');?></b></td><?php else: ?><td></td><?php endif; ?>
       <td><?= htmlspecialchars($a->requesting_user_name); ?></td>
       <td><span class="pb-badge ap-<?= $a->status; ?>"><?= strtoupper($a->status); ?></span></td>
       <td><?= htmlspecialchars($a->approving_user_name ?: '—'); ?></td>
@@ -177,7 +178,7 @@ $waiverApplied = $waiver && $waiver->status === 'applied';
       </td>
     </tr>
     <?php endforeach; ?>
-    <?php if(empty($approvals)): ?><tr><td colspan="7" style="color:var(--mp-muted);">No approvals on this bill.</td></tr><?php endif; ?>
+    <?php if(empty($approvals)): ?><tr><td colspan="8" style="color:var(--mp-muted);">No approvals on this bill.</td></tr><?php endif; ?>
   </table>
 </div>
 
@@ -194,15 +195,19 @@ function pay(){
     done, 'json');
 }
 function reqDiscount(){
-  cqPrompt({ title:'Request a discount', message:'How much should come off this bill?', placeholder:'Discount amount', required:true, okText:'Continue' })
-    .then(function(a){
-      if(a === null) return;
-      return cqPrompt({ title:'Reason for the discount', message:'The approver sees this, and it stays on the bill record.', placeholder:'Reason', multiline:true, required:true, okText:'Send Request' })
-        .then(function(r){
-          if(r === null) return;
-          $.post('<?= base_url('patient_billing/request_discount/'); ?>'+SID, Object.assign({amount:a, reason:r}, CSRF), done, 'json');
-        });
-    });
+  cqPrompt({ title:'Coupon or promotion code (optional)', message:'Enter a patient coupon or a clinic-wide promotion code such as SMILE. It will still need approval. Leave blank for a manual discount.', placeholder:'Code', okText:'Continue' })
+	.then(function(code){
+	  if(code === null) return;
+	  var amountStep = code.trim() ? Promise.resolve('0') : cqPrompt({ title:'Request a discount', message:'How much should come off this bill?', placeholder:'Discount amount', required:true, okText:'Continue' });
+	  return amountStep.then(function(a){
+		if(a === null) return;
+		return cqPrompt({ title:'Reason for the discount', message:'The approver sees this, and it stays on the bill record.', placeholder:'Reason', multiline:true, required:true, okText:'Send Request' })
+		  .then(function(r){
+			if(r === null) return;
+			$.post('<?= base_url('patient_billing/request_discount/'); ?>'+SID, Object.assign({amount:a, coupon_code:code.trim(), reason:r}, CSRF), done, 'json');
+		  });
+	  });
+	});
 }
 function approveDisc(id){
   cqPrompt({ title:'Approve discount', message:'Confirm with your approval PIN or password.', placeholder:'Approval PIN or password', required:true, okText:'Approve' })

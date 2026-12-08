@@ -386,6 +386,7 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
       <?= $nav('Visitors Log','visitors','fa-id-badge',physio_can_any(array('visitors_view','visitors_manage')),'patient_registry'); ?>
       <?= $nav('Physiotherapy','sessions','fa-stethoscope', $canSessions,'treatment_plans'); ?>
       <?= $nav('Patient accounts', $canBilling ? 'patient_billing' : 'patient_funds','fa-file-text-o', $canFunding); ?>
+      <?php if($canBilling): ?><?= $nav('Coupon usage report','patient_billing/coupon_usage','fa-ticket',$canBilling); ?><?php endif; ?>
       <?= $nav('Investigations','investigations','fa-flask',physio_can('investigations_view'),'clinical_assessments'); ?>
       <?= $nav('Documents & consent','patient_docs','fa-file-text-o',physio_can('patient_docs_view'),'patient_documents'); ?>
       <?= $nav('Referral partners','referrals','fa-share-alt',physio_can_any(array('referrals_view','referrals_manage'))); ?>
@@ -453,6 +454,46 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
     <?php if($workspaceItems !== ''): ?>
     <div class="physio-nav-label">Workspaces</div>
     <nav class="physio-nav-list" aria-label="Business workspaces"><?= $workspaceItems; ?></nav>
+    <?php endif; ?>
+    <?php
+      // Keep the shared Marketing workspace reachable from Physio as well as
+      // the retail shell. Each destination retains its controller permission
+      // and feature gate; the group itself appears only when it has a link.
+      $canMarketingOverview = $CI->permissions('discountCouponView') || $CI->permissions('customerCouponView')
+        || $CI->permissions('discountCouponAdd') || $CI->permissions('customerCouponAdd')
+        || $CI->permissions('loyalty_view') || $CI->permissions('gift_cards_view')
+        || $CI->permissions('store_credit_view') || $CI->permissions('customers_view')
+        || $CI->permissions('send_email') || $CI->permissions('send_sms');
+      $marketingItems = array(
+        array('Marketing Overview','marketing','fa-bullhorn',$canMarketingOverview),
+        array('Client Segments','marketing/segments','fa-users',$CI->permissions('customers_view')),
+        array('Create Customer Coupon','customer_coupon/generate','fa-plus-square',$CI->permissions('customerCouponAdd')),
+        array('Customer Coupons','customer_coupon','fa-ticket',$CI->permissions('customerCouponView')),
+        array('Create Discount Coupon','discount_coupon/add','fa-plus-square',$CI->permissions('discountCouponAdd')),
+        array('Discount Coupons','discount_coupon/view','fa-tags',$CI->permissions('discountCouponView')),
+        array('Promotions','promotions','fa-bullhorn',$CI->permissions('promotions_manage')),
+        array('Add Promotion','promotions/add','fa-plus',$CI->permissions('promotions_manage')),
+        array('Loyalty Dashboard','loyalty','fa-star',$CI->permissions('loyalty_view'),'loyalty'),
+        array('Loyalty Settings','loyalty/settings','fa-cog',$CI->permissions('loyalty_edit'),'loyalty'),
+        array('Customer Tiers','loyalty/tiers','fa-sitemap',$CI->permissions('loyalty_view'),'loyalty'),
+        array('Points History','loyalty/points_history','fa-history',$CI->permissions('loyalty_view'),'loyalty'),
+        array('Bonus Rules','loyalty/bonus_rules','fa-bolt',$CI->permissions('loyalty_view'),'loyalty'),
+        array('Referral Program','loyalty/referral_program','fa-share-alt',$CI->permissions('loyalty_view'),'loyalty'),
+        array('Gift Cards','gift_cards','fa-credit-card',$CI->permissions('gift_cards_view'),'gift_cards'),
+        array('Store Credit','store_credit','fa-credit-card',$CI->permissions('store_credit_view'),'store_credit'),
+        array('Campaigns','marketing/campaigns','fa-envelope',$CI->permissions('send_email') || $CI->permissions('send_sms')),
+      );
+      $marketingNav = '';
+      foreach($marketingItems as $item){ $marketingNav .= $nav($item[0],$item[1],$item[2],$item[3],$item[4] ?? null); }
+    ?>
+    <?php if($marketingNav !== ''): ?>
+    <div class="physio-nav-label">Growth</div>
+    <nav class="physio-nav-list" aria-label="Marketing and customer programs">
+      <div class="physio-nav-group<?= strpos($marketingNav,'physio-nav-link active') !== false ? ' open' : ''; ?>">
+        <div class="physio-nav-group-toggle" onclick="this.parentNode.classList.toggle('open')" role="button" tabindex="0"><i class="fa fa-bullhorn" aria-hidden="true"></i><span>Marketing</span><i class="fa fa-chevron-right physio-nav-chevron" aria-hidden="true"></i></div>
+        <nav class="physio-nav-submenu" aria-label="Marketing links"><?= $marketingNav; ?></nav>
+      </div>
+    </nav>
     <?php endif; ?>
     <?php
       /**

@@ -1,0 +1,28 @@
+<?php $CI =& get_instance(); $s = $summary; ?>
+<style>
+.physio-summary{max-width:1180px}.ps-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;margin-bottom:20px}.ps-head h2{margin:0;font-size:24px}.ps-muted{color:#64748b}.ps-filter{display:flex;gap:8px;align-items:end}.ps-filter label{display:grid;gap:4px;font-size:12px;color:#64748b}.ps-filter input,.ps-filter button{height:40px;padding:8px 11px;border:1px solid #dbe4df;border-radius:8px;background:#fff}.ps-filter button{background:#176753;color:white;border:0;font-weight:700}.ps-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}.ps-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px}.ps-card small{display:block;color:#64748b;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.05em}.ps-card strong{display:block;margin-top:8px;font-size:25px;color:#123f35}.ps-card p{margin:4px 0 0;color:#64748b;font-size:12px}.ps-section{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin-bottom:16px}.ps-section h3{margin:0 0 14px;font-size:16px}.ps-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.ps-stat{padding:12px;background:#f7faf8;border-radius:9px}.ps-stat strong{display:block;font-size:20px;color:#176753}.ps-stat span{font-size:12px;color:#64748b}.ps-empty{padding:30px;text-align:center;color:#64748b;background:white;border-radius:12px}@media(max-width:800px){.ps-head{align-items:start;flex-direction:column}.ps-grid{grid-template-columns:repeat(2,1fr)}.ps-filter{flex-wrap:wrap}.ps-stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div class="physio-summary">
+  <div class="mp-page-head ps-head"><div><h2>Daily Practice Summary</h2><div class="mp-page-sub"><?=htmlspecialchars($store_name,ENT_QUOTES,'UTF-8');?> — <?=htmlspecialchars($s['date_label'],ENT_QUOTES,'UTF-8');?></div></div>
+    <form class="ps-filter" method="get" action="<?=base_url('dashboard/daily_summary');?>"><label>From<input type="date" name="date_from" value="<?=htmlspecialchars($selected_date);?>"></label><label>To<input type="date" name="date_to" value="<?=htmlspecialchars($selected_date_to);?>"></label><button type="submit">View</button></form>
+  </div>
+  <?php if(!$s['has_data']): ?><div class="ps-empty">No appointments, visits, patient registrations or financial activity recorded for this period.</div><?php else: ?>
+  <div class="ps-grid">
+    <div class="ps-card"><small>Open Sessions</small><strong><?=$s['sessions']['open'];?></strong><p><?=$s['sessions']['scheduled'];?> scheduled · <?=$s['sessions']['in_progress'];?> in progress</p></div>
+    <div class="ps-card"><small>Completed Sessions</small><strong><?=$s['sessions']['completed'];?></strong><p><?=$s['sessions']['total'];?> sessions scheduled in period</p></div>
+    <div class="ps-card"><small>Appointments</small><strong><?=$s['appointments']['total'];?></strong><p><?=$s['appointments']['confirmed'];?> confirmed · <?=$s['appointments']['completed'];?> completed</p></div>
+    <div class="ps-card"><small>Patient Visits</small><strong><?=$s['visits']['total'];?></strong><p><?=$s['visits']['patients'];?> unique patients</p></div>
+    <div class="ps-card"><small>New Patients</small><strong><?=$s['new_patients'];?></strong><p>Added to the patient register</p></div>
+    <div class="ps-card"><small>Patient Revenue</small><strong><?=$CI->currency($s['revenue']);?></strong><p>Recorded completed sales</p></div>
+    <div class="ps-card"><small>Expenses</small><strong><?=$CI->currency($s['expenses']);?></strong><p>Recorded in this period</p></div>
+    <div class="ps-card"><small>Net Position</small><strong><?=$CI->currency($s['net_position']);?></strong><p>Revenue less expenses</p></div>
+  </div>
+  <div class="ps-section"><h3>Treatment session status</h3><div class="ps-stats">
+    <div class="ps-stat"><strong><?=$s['sessions']['scheduled'];?></strong><span>Scheduled</span></div><div class="ps-stat"><strong><?=$s['sessions']['checked_in'];?></strong><span>Checked in</span></div><div class="ps-stat"><strong><?=$s['sessions']['in_progress'];?></strong><span>In progress</span></div><div class="ps-stat"><strong><?=$s['sessions']['interrupted'];?></strong><span>Interrupted</span></div><div class="ps-stat"><strong><?=$s['sessions']['completed'];?></strong><span>Completed</span></div><div class="ps-stat"><strong><?=$s['sessions']['no_show'];?></strong><span>No shows</span></div><div class="ps-stat"><strong><?=$s['sessions']['cancelled'];?></strong><span>Cancelled</span></div>
+  </div></div>
+  <div class="ps-section"><h3>Appointment outcomes</h3><div class="ps-stats">
+    <div class="ps-stat"><strong><?=$s['appointments']['confirmed'];?></strong><span>Confirmed / checked in</span></div><div class="ps-stat"><strong><?=$s['appointments']['completed'];?></strong><span>Completed</span></div><div class="ps-stat"><strong><?=$s['appointments']['pending'];?></strong><span>Awaiting confirmation</span></div><div class="ps-stat"><strong><?=$s['appointments']['no_show'];?></strong><span>No shows</span></div><div class="ps-stat"><strong><?=$s['appointments']['cancelled'];?></strong><span>Cancelled</span></div>
+  </div></div>
+  <div class="ps-section"><h3>Visit progress</h3><div class="ps-stats"><div class="ps-stat"><strong><?=$s['visits']['completed'];?></strong><span>Completed visits</span></div><div class="ps-stat"><strong><?=$s['visits']['in_progress'];?></strong><span>In progress</span></div><div class="ps-stat"><strong><?=$s['visits']['open'];?></strong><span>Open visits</span></div></div></div>
+  <?php endif; ?>
+</div>

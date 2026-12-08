@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.361",
-    "previous_version": "4.0.9.360",
+    "version": "4.0.9.362",
+    "previous_version": "4.0.9.361",
     "release_date": "2026-12-08",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -720,9 +720,14 @@
             "size": 3248
         },
         {
+            "path": "application/views/patient_billing/coupon_usage.php",
+            "hash": "d3dbea5e9d420a19b455d7fe921c212ab9a461db365e754f22d188a8ce21013b",
+            "size": 3224
+        },
+        {
             "path": "application/views/patient_billing/view.php",
-            "hash": "bddb4addb7c9a5c450c5d9e9cd99bab45b9f7a78163dd117f69c420a659f18f1",
-            "size": 15355
+            "hash": "66e1794a1234cdc862b0f3dd321dd1730a4222e96bf4d8fd72d4ad9a535f804a",
+            "size": 15967
         },
         {
             "path": "application/views/patient_billing/invoice_pos.php",
@@ -3521,8 +3526,8 @@
         },
         {
             "path": "application/views/mobile/help.php",
-            "hash": "c57588a0bd437ad8f6aa747a53f01020c83c2bc5ffef0efdd5373995f780964f",
-            "size": 10459
+            "hash": "472f4303dbb0d1b566dc8bd5b9bde50423be4db552f6764bbf35ae5a0a423e26",
+            "size": 12406
         },
         {
             "path": "application/views/mobile/plant_tax_rates.php",
@@ -3558,6 +3563,11 @@
             "path": "application/views/mobile/op_treatment_notes.php",
             "hash": "94636050e1cf5fe0c6432fdb9595f935fea5a1fbb3ec25a4e75b8ff683fbf5cc",
             "size": 8277
+        },
+        {
+            "path": "application/views/mobile/physio_daily_summary.php",
+            "hash": "8bc1ee58693f0fb2baa8b45010108a99bddb36748d1834ef4ee62fa964d015fe",
+            "size": 5846
         },
         {
             "path": "application/views/mobile/oil_gas.php",
@@ -6321,8 +6331,8 @@
         },
         {
             "path": "application/views/help.php",
-            "hash": "0bcbd2bea2451c50de66abb9546a90aee72c82f236bf100c34cb8a44bd95a537",
-            "size": 7939
+            "hash": "574cd5c96edd9e1a47077be8e795464adfdc04d73c8dc2ca147bd95b608d6b71",
+            "size": 8811
         },
         {
             "path": "application/views/payment_financial_overview.php",
@@ -6378,6 +6388,11 @@
             "path": "application/views/paypal_test/index.php",
             "hash": "2d3d153cec1286b3dd830a8e57107e4bf8613e78d86bdb44a9b700d305c2c734",
             "size": 656
+        },
+        {
+            "path": "application/views/physio_daily_summary.php",
+            "hash": "f9469de99fcef3b3f3c043a388735765a4b41ab35734bcb3a72af3dd5937a222",
+            "size": 5635
         },
         {
             "path": "application/views/courses/form.php",
@@ -7221,8 +7236,8 @@
         },
         {
             "path": "application/views/physio_layout.php",
-            "hash": "98e409098ff524a8871abc8adc7d95f13453db8b6ca404a3ee5e925321935e0b",
-            "size": 59239
+            "hash": "5de01882ae6ae6a4d34da0a0ad97082b9adb730fb66f343ef6968e0d9c320728",
+            "size": 62783
         },
         {
             "path": "application/config/assist_ai.php",
@@ -7281,8 +7296,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "f85dd6f821296f17b2c248b7cab21cdb02e513e60fb81ea3856a842eea94ddaf",
-            "size": 56765
+            "hash": "d12de7c3cdb706a3ff4aafa8137b8cae0a309013acd82351c881833d49238228",
+            "size": 56936
         },
         {
             "path": "application/config/routes.php",
@@ -7761,8 +7776,8 @@
         },
         {
             "path": "application/models/Patient_billing_model.php",
-            "hash": "6cb614394b84bc68597fef93356c0d5a6315eaa90666aad2ba18e5c65307db20",
-            "size": 42742
+            "hash": "211b81ff46d71fb793857f391393e0c0dc7be9f7bbe6b6ff439dac9de7b5c05c",
+            "size": 46617
         },
         {
             "path": "application/models/Treatment_notes_model.php",
@@ -8056,8 +8071,8 @@
         },
         {
             "path": "application/models/Dashboard_model.php",
-            "hash": "39f1f49d054a47d363d83556776b34952a47fe762932e89449dd64d628ac045f",
-            "size": 63265
+            "hash": "8b0b3ed7c525d2ae29720c0109918023d1b4b57729549fc6d0ba6b9b1dc0c93f",
+            "size": 66984
         },
         {
             "path": "application/models/Membership_model.php",
@@ -8771,8 +8786,8 @@
         },
         {
             "path": "application/controllers/Dashboard.php",
-            "hash": "c47a9320420295e1d35959df88a1d64a4b007c49a79cf0505480e2eaea244518",
-            "size": 69003
+            "hash": "f5d17237de843001ee2d57b980d339b1320fd7cd5c2103d9337f99bead6bb517",
+            "size": 69723
         },
         {
             "path": "application/controllers/Feedback.php",
@@ -9271,8 +9286,8 @@
         },
         {
             "path": "application/controllers/Patient_billing.php",
-            "hash": "4ac6755422142060962c66c9a3e05393797f34a47cc8f01a2c0bd46fd5698b13",
-            "size": 18649
+            "hash": "ce8653525f9d1e0a489a983bfea5b0af6ed3dd9f0f581e3548a286b207af6690",
+            "size": 21459
         },
         {
             "path": "application/controllers/Publicpdf.php",
@@ -13876,7 +13891,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "6a51f03f5c7a0272eaa85b0462760c3682ac8e101db8bc724e323f5349526909",
+            "hash": "039cc1605c1d59e1dbba7c0e9caac3059a94f81e8a7b782614377f1e41c119da",
             "size": 138085
         },
         {
@@ -14041,8 +14056,8 @@
         },
         {
             "path": "application/helpers/industry_guide_helper.php",
-            "hash": "f671c6595168861c4c454b8ce07071f1e2f71a4378c5e258e9e80d399670db83",
-            "size": 4413
+            "hash": "afebec334c7c9a802c5224d0a7e47aef90146bb6e632ac19cb382632bcabd0e0",
+            "size": 4415
         },
         {
             "path": "application/helpers/building_content_helper.php",
@@ -20551,8 +20566,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/physio-workspace-zonat-physiospace.html",
-            "hash": "6d89cf4b184dcf2048867a769dcd09552ec85173db14a05c31a7e59d50c92bd6",
-            "size": 45714
+            "hash": "e4c92324861685a64abf592cc90a189311665a071598ac53fd45d2ec5fec0e35",
+            "size": 49729
         },
         {
             "path": "docs/product-design/customer-guide/user-manual.html",
@@ -20601,8 +20616,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/physio-workspace-zonat-physiospace.pdf",
-            "hash": "eace45148da092b4c3edc5216d39c2da70b67d6c82bdbe18e935a5e4a1745beb",
-            "size": 665284
+            "hash": "55e74c23b1090e3c239329bec549c2a26f1045ef324d46372247c76848995558",
+            "size": 198454
         },
         {
             "path": "docs/product-design/customer-guide/supermarket-mini-mart-customer-guide.html",
@@ -20646,8 +20661,8 @@
         },
         {
             "path": "docs/product-design/customer-guide/index.html",
-            "hash": "8fcb13a16fdea621c48af05d388b4f40aa4450e2429fa09ede1120c2aa94e84d",
-            "size": 10458
+            "hash": "d54b588f5953e8d1fd8c730f6b0d95abe025f95e39445c5ffa2c19b028c8ea05",
+            "size": 11085
         },
         {
             "path": "docs/product-design/customer-guide/tyre-shop-customer-guide.html",
@@ -21068,7 +21083,8 @@
         "4.0.9.358_clinic_visitors.sql",
         "4.0.9.359_order_payment_dismissal_responsiveness.sql",
         "4.0.9.360_order_payment_dismissal_delivery.sql",
-        "4.0.9.361_physio_ward_edit_route.sql"
+        "4.0.9.361_physio_ward_edit_route.sql",
+        "4.0.9.362_physio_dashboard_and_marketing_navigation.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21077,6 +21093,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "1591e97914d2aac7b6a67a3b1953d07720f07db6b8a1afc18201e3a91b9fb4692db8db7388580079c9a057b939ecfc76852937e8710ed904c83a807af2699709",
-    "changelog": "Release 4.0.9.361"
+    "signature": "f79fc0900c6686640fce15e1cb42b5c4eae3ef3f34dd692811f2a5efa16415b6e2e108ebecea3d7c3648129d5cb770d24031bf8b429700be7011e3b73dcaee03",
+    "changelog": "Release 4.0.9.362"
 }
