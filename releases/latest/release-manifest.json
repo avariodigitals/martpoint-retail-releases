@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.360",
-    "previous_version": "4.0.9.359",
+    "version": "4.0.9.361",
+    "previous_version": "4.0.9.360",
     "release_date": "2026-12-08",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -551,8 +551,8 @@
         },
         {
             "path": "application/views/inpatient/billing_setup.php",
-            "hash": "a5448d6d3078a6b3d817c1a9da69c56e679aea3f52a85453df3191ac5de6fb78",
-            "size": 22588
+            "hash": "835e9c072feb69b18c9e8e928d57a5c6a4fff2d7b6d01cc2a8d0b1c90ff7ea39",
+            "size": 24851
         },
         {
             "path": "application/views/inpatient/debt_reminders.php",
@@ -566,8 +566,8 @@
         },
         {
             "path": "application/views/inpatient/beds.php",
-            "hash": "9608f6f5c461fe3522e90bd15dd9179d6dcd066dbd40827def66a9022bc7fa6d",
-            "size": 16609
+            "hash": "7244a1c86e9bf566b85f50696cefed928c553e62ef9039a50a3c20c4dd261092",
+            "size": 18173
         },
         {
             "path": "application/views/report-purchase-payments.php",
@@ -7281,8 +7281,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "c156ec98faacc477b033e2744c9d07cd016614c8f02527f0b482b1a7f173da73",
-            "size": 56618
+            "hash": "f85dd6f821296f17b2c248b7cab21cdb02e513e60fb81ea3856a842eea94ddaf",
+            "size": 56765
         },
         {
             "path": "application/config/routes.php",
@@ -8001,8 +8001,8 @@
         },
         {
             "path": "application/models/Inpatient_model.php",
-            "hash": "bc220274409b0f4d290df49315f283b5f2fd2403702dcf2e5a134d325bebdce5",
-            "size": 83815
+            "hash": "7fa0da0b884212ba7f6c498fc6c35e7f13c6a9009bd005a823f9c142430cb134",
+            "size": 85090
         },
         {
             "path": "application/models/Nigeriabulksms_model.php",
@@ -9346,8 +9346,8 @@
         },
         {
             "path": "application/controllers/Inpatient.php",
-            "hash": "a76e028548074d6a4d91a575e5ffd304fa9745522a2c9e146f58a7111fda10af",
-            "size": 23769
+            "hash": "872ef23343d98f053a8db321e0428fd862642289fcca3820be5d2f774126309c",
+            "size": 23816
         },
         {
             "path": "application/libraries/Messaging_pricing.php",
@@ -13876,7 +13876,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "9e18b42f9fa0c623e47ebd37b338ec22e527d9dfdf56b0b2d4d5e6791b683250",
+            "hash": "6a51f03f5c7a0272eaa85b0462760c3682ac8e101db8bc724e323f5349526909",
             "size": 138085
         },
         {
@@ -21067,7 +21067,8 @@
         "4.0.9.357_hide_industry_guide_from_central_menus.sql",
         "4.0.9.358_clinic_visitors.sql",
         "4.0.9.359_order_payment_dismissal_responsiveness.sql",
-        "4.0.9.360_order_payment_dismissal_delivery.sql"
+        "4.0.9.360_order_payment_dismissal_delivery.sql",
+        "4.0.9.361_physio_ward_edit_route.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21076,6 +21077,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "a8e32c8ac332336fb9cb437ab65b8a9815a64d2923128a9439bc5e1548188c226dae28e56fbe81feb745f659d4c17f796e7df61796aa459fe02c530765443d02",
-    "changelog": "Release 4.0.9.360"
+    "signature": "1591e97914d2aac7b6a67a3b1953d07720f07db6b8a1afc18201e3a91b9fb4692db8db7388580079c9a057b939ecfc76852937e8710ed904c83a807af2699709",
+    "changelog": "Release 4.0.9.361"
 }

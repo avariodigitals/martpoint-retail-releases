@@ -278,7 +278,8 @@ class Inpatient extends MY_Controller {
 
 	public function save_ward(){
 		if(!physio_can('beds_manage')){ $this->_deny(); return; }
-		$this->_result($this->ipd->saveWard($this->input->post('name', TRUE), $this->input->post('branch_id')), 'Ward saved');
+		$this->_result($this->ipd->saveWard($this->input->post('name', TRUE), $this->input->post('branch_id'),
+			(int)$this->input->post('ward_id') ?: null), 'Ward saved');
 	}
 	public function save_bed(){
 		if(!physio_can('beds_manage')){ $this->_deny(); return; }

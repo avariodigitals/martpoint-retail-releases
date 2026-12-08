@@ -830,4 +830,6 @@ return [
 	'4.0.9.359v' => '4.0.9.359_order_payment_dismissal_responsiveness.sql',
 	// Ensure Central overlays always include the desktop/mobile payment-dismiss flow and its server handler.
 	'4.0.9.360v' => '4.0.9.360_order_payment_dismissal_delivery.sql',
+	// Pass the ward ID through the Physio ward-save action so existing wards can be edited.
+	'4.0.9.361v' => '4.0.9.361_physio_ward_edit_route.sql',
 ];

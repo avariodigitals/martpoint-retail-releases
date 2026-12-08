@@ -58,10 +58,21 @@ class Inpatient_model extends CI_Model {
 	// ------------------------------------------------------------------
 	// Wards & beds
 	// ------------------------------------------------------------------
-	public function saveWard($name, $branchId = null){
+	public function saveWard($name, $branchId = null, $id = null){
 		$storeId = get_current_store_id();
 		$name = trim((string)$name);
 		if($name === '') return array('ok' => false, 'error' => 'Ward name is required');
+		if($id){
+			$ward = $this->db->where('id',(int)$id)->where('store_id',$storeId)->get('db_wards')->row();
+			if(!$ward) return array('ok'=>false,'error'=>'Ward not found');
+			$duplicate = $this->db->where('store_id',$storeId)->where('name',$name)->where('id !=',(int)$id)
+				->count_all_results('db_wards');
+			if($duplicate) return array('ok'=>false,'error'=>'A ward with this name already exists');
+			$updated = $this->db->where('id',(int)$id)->where('store_id',$storeId)->update('db_wards',array('name'=>$name));
+			return $updated
+				? array('ok'=>true,'ward_id'=>(int)$id)
+				: array('ok'=>false,'error'=>'Ward could not be updated');
+		}
 		$this->db->insert('db_wards', array(
 			'store_id' => $storeId, 'branch_id' => $branchId ?: null, 'name' => $name,
 			'created_date' => date('Y-m-d'), 'created_time' => date('H:i:s'),
@@ -227,9 +238,22 @@ class Inpatient_model extends CI_Model {
 			'room_label'=>$label,'capacity'=>max(1,(int)$capacity),
 			'notes'=>$notes ? trim((string)$notes) : null);
 		if($id){
+			$existing = $this->db->where('id',(int)$id)->where('store_id',$storeId)->get('db_rooms')->row();
+			if(!$existing) return array('ok'=>false,'error'=>'Room not found');
+			$this->db->trans_begin();
 			$this->db->where('id',(int)$id)->where('store_id',$storeId)->update('db_rooms',$data);
-			return $this->db->affected_rows() >= 0 ? array('ok'=>true,'room_id'=>(int)$id)
-				: array('ok'=>false,'error'=>'Room could not be updated');
+			// Beds stay linked to the room. If the room is moved to another ward,
+			// keep the denormalized bed ward IDs aligned with the room's new ward.
+			if((int)$existing->ward_id !== (int)$wardId){
+				$this->db->where('room_id',(int)$id)->where('store_id',$storeId)
+					->update('db_beds',array('ward_id'=>(int)$wardId));
+			}
+			if($this->db->trans_status() === false){
+				$this->db->trans_rollback();
+				return array('ok'=>false,'error'=>'Room could not be updated');
+			}
+			$this->db->trans_commit();
+			return array('ok'=>true,'room_id'=>(int)$id);
 		}
 		$data += array('status'=>'active','created_date'=>date('Y-m-d'),'created_time'=>date('H:i:s'),
 			'created_by'=>$this->session->userdata('inv_username'));

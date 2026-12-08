@@ -46,7 +46,10 @@ $roomsByWard = array();
 foreach($rooms as $rm){ $roomsByWard[$rm->ward_id][] = $rm; }
 foreach($wards as $w): ?>
 <div class="ib-box">
-  <h4><?= htmlspecialchars($w->name); ?></h4>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+    <h4 id="ib_ward_title_<?= (int)$w->id; ?>"><?= htmlspecialchars($w->name); ?></h4>
+    <?php if($can['manage']): ?><button type="button" class="mp-qa-btn" onclick="ibEditWard(<?= (int)$w->id; ?>)">Edit ward</button><?php endif; ?>
+  </div>
   <div class="ib-grid">
     <?php foreach(($byWard[$w->id] ?? array()) as $b): ?>
     <div class="ib-bed ib-<?= htmlspecialchars($b->status); ?>">
@@ -79,11 +82,13 @@ foreach($wards as $w): ?>
 
 <?php if($can['manage']): ?>
 <div class="ib-box">
-  <h4>Add ward</h4>
-  <form style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap" onsubmit="return ibPost(event,'inpatient/save_ward','Ward saved')">
+  <h4 id="ib_ward_form_title">Add ward</h4>
+  <form id="ib_ward_form" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap" onsubmit="return ibPost(event,'inpatient/save_ward','Ward saved')">
     <input type="hidden" name="<?= htmlspecialchars($CI->security->get_csrf_token_name(), ENT_QUOTES, 'UTF-8'); ?>" value="<?= htmlspecialchars($CI->security->get_csrf_hash(), ENT_QUOTES, 'UTF-8'); ?>">
+    <input type="hidden" name="ward_id" value="">
     <div class="ib-field"><label>Ward (physical area)</label><input class="ib-inp" name="name" placeholder="e.g. Maternity Wing" required></div>
-    <button class="mp-qa-btn">Add ward</button>
+    <button class="mp-qa-btn" id="ib_ward_submit">Add ward</button>
+    <button type="button" class="mp-qa-btn" id="ib_ward_cancel" style="display:none" onclick="ibCancelWardEdit()">Cancel edit</button>
   </form>
 </div>
 
@@ -157,6 +162,26 @@ foreach($wards as $w): ?>
 </div>
 <script>
 var BEDS = {};
+var WARDS = {};
+<?php foreach($wards as $w): ?>
+WARDS[<?= (int)$w->id; ?>] = {name: <?= json_encode((string)$w->name); ?>};
+<?php endforeach; ?>
+function ibEditWard(id){
+  var w = WARDS[id], form = document.getElementById('ib_ward_form'); if(!w || !form) return;
+  form.querySelector('[name="ward_id"]').value = id;
+  form.querySelector('[name="name"]').value = w.name || '';
+  document.getElementById('ib_ward_form_title').textContent = 'Edit ward';
+  document.getElementById('ib_ward_submit').textContent = 'Save changes';
+  document.getElementById('ib_ward_cancel').style.display = '';
+  form.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function ibCancelWardEdit(){
+  var form = document.getElementById('ib_ward_form'); if(!form) return;
+  form.reset(); form.querySelector('[name="ward_id"]').value = '';
+  document.getElementById('ib_ward_form_title').textContent = 'Add ward';
+  document.getElementById('ib_ward_submit').textContent = 'Add ward';
+  document.getElementById('ib_ward_cancel').style.display = 'none';
+}
 <?php foreach($beds as $b): ?>
 BEDS[<?= (int)$b->id; ?>] = {label: <?= json_encode((string)$b->bed_label); ?>, room_id: <?= (int)($b->room_id ?: 0); ?>, daily_rate: <?= $b->daily_rate !== null ? json_encode((string)$b->daily_rate) : 'null'; ?>};
 <?php endforeach; ?>

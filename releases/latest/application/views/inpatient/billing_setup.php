@@ -135,7 +135,7 @@
     <h4>Rooms</h4>
     <p class="bs-lead">Each room sits in a ward and belongs to a category. Beds are then placed in rooms.</p>
     <table class="bs-table">
-      <tr><th>Ward</th><th>Room</th><th>Category</th><th>Beds</th><th>Status</th></tr>
+      <tr><th>Ward</th><th>Room</th><th>Category</th><th>Beds</th><th>Status</th><?php if($can['rooms']): ?><th>Actions</th><?php endif; ?></tr>
       <?php foreach($rooms as $rm): ?>
       <tr>
         <td><?= htmlspecialchars($rm->ward_name ?? '—'); ?></td>
@@ -143,11 +143,13 @@
         <td><?= htmlspecialchars($rm->class_name ?? '—'); ?></td>
         <td><?= (int)$rm->bed_count; ?> / <?= (int)$rm->capacity; ?></td>
         <td><?= htmlspecialchars($rm->status); ?></td>
+        <?php if($can['rooms']): ?><td><button type="button" class="mp-qa-btn" onclick="bsRoomEdit(<?= (int)$rm->id; ?>)">Edit</button></td><?php endif; ?>
       </tr>
       <?php endforeach; ?>
-      <?php if(empty($rooms)): ?><tr><td colspan="5" class="bs-muted">No rooms yet — add one below, or organise beds from the Bed Board.</td></tr><?php endif; ?>
+      <?php if(empty($rooms)): ?><tr><td colspan="<?= $can['rooms'] ? 6 : 5; ?>" class="bs-muted">No rooms yet — add one below, or organise beds from the Bed Board.</td></tr><?php endif; ?>
     </table>
     <?php if($can['rooms']): ?>
+    <form id="bsRoomFormEl" onsubmit="return false"></form>
     <div class="bs-form">
       <div class="bs-field"><label>Ward</label>
         <select class="bs-inp" name="ward_id" form="bsRoomFormEl">
@@ -161,8 +163,11 @@
       </div>
       <div class="bs-field"><label>Room name</label><input class="bs-inp" name="room_label" form="bsRoomFormEl" placeholder="e.g. Room 12"></div>
       <div class="bs-field"><label>Beds</label><input class="bs-inp" name="capacity" form="bsRoomFormEl" value="1" style="width:70px"></div>
+      <input type="hidden" name="room_id" form="bsRoomFormEl" value="">
+      <input type="hidden" name="notes" form="bsRoomFormEl" value="">
       <div class="bs-field" style="justify-content:flex-end"><label>&nbsp;</label>
-        <button class="mp-qa-btn green" onclick="bsRoomSubmit()">Add room</button>
+        <button type="button" class="mp-qa-btn green" id="bs_room_submit" onclick="bsRoomSubmit()">Add room</button>
+        <button type="button" class="mp-qa-btn" id="bs_room_cancel" style="display:none" onclick="bsRoomReset()">Cancel edit</button>
       </div>
     </div>
     <?php endif; ?>
@@ -276,11 +281,31 @@ function bsRateSubmit(){
 }
 function bsRoomSubmit(){
   var g = function(n){ var el = document.querySelector('[name="'+n+'"][form="bsRoomFormEl"]'); return el ? el.value : ''; };
-  var data = {ward_id:g('ward_id'), room_class_id:g('room_class_id'), room_label:g('room_label'), capacity:g('capacity')};
+  var data = {ward_id:g('ward_id'), room_class_id:g('room_class_id'), room_label:g('room_label'), capacity:g('capacity'), room_id:g('room_id'), notes:g('notes')};
   if(!data.room_label){ bsToast('Enter a room name','error'); return; }
   bsPost('<?= base_url('inpatient/save_room'); ?>', data)
     .then(function(d){ bsToast(d.message||'', d.status==='success'?'success':'error');
       if(d.status==='success') setTimeout(function(){ location.reload(); }, 600); });
+}
+var ROOMS = {};
+<?php foreach($rooms as $rm): ?>
+ROOMS[<?= (int)$rm->id; ?>] = {ward_id: <?= (int)$rm->ward_id; ?>, room_class_id: <?= (int)$rm->room_class_id; ?>, room_label: <?= json_encode((string)$rm->room_label); ?>, capacity: <?= (int)$rm->capacity; ?>, notes: <?= json_encode((string)($rm->notes ?? '')); ?>};
+<?php endforeach; ?>
+function bsRoomEdit(id){
+  var r = ROOMS[id]; if(!r) return;
+  ['ward_id','room_class_id','room_label','capacity','notes'].forEach(function(n){ var el=document.querySelector('[name="'+n+'"][form="bsRoomFormEl"]'); if(el) el.value=(r[n] === undefined || r[n] === null) ? '' : r[n]; });
+  document.querySelector('[name="room_id"][form="bsRoomFormEl"]').value = id;
+  document.getElementById('bs_room_submit').textContent = 'Save room changes';
+  document.getElementById('bs_room_cancel').style.display = '';
+  document.querySelector('[name="room_label"][form="bsRoomFormEl"]').focus();
+}
+function bsRoomReset(){
+  ['room_id','notes'].forEach(function(n){ var el=document.querySelector('[name="'+n+'"][form="bsRoomFormEl"]'); if(el) el.value=''; });
+  ['ward_id','room_class_id'].forEach(function(n){ var el=document.querySelector('[name="'+n+'"][form="bsRoomFormEl"]'); if(el && el.options.length) el.selectedIndex=0; });
+  var name=document.querySelector('[name="room_label"][form="bsRoomFormEl"]'); if(name) name.value='';
+  var capacity=document.querySelector('[name="capacity"][form="bsRoomFormEl"]'); if(capacity) capacity.value='1';
+  document.getElementById('bs_room_submit').textContent='Add room';
+  document.getElementById('bs_room_cancel').style.display='none';
 }
 function bsSeedClasses(){
   bsPost('<?= base_url('inpatient/seed_room_classes'); ?>', {})
