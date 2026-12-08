@@ -818,4 +818,10 @@ return [
 	'4.0.9.353v' => '4.0.9.353_sales_invoice_cancellation.sql',
 	// Improve manual WhatsApp order reconciliation and online payment posting across desktop and mobile.
 	'4.0.9.354v' => '4.0.9.354_whatsapp_order_sales_and_payment_reconciliation.sql',
+	// Make pending online-order payment confirmation and dismissal report request failures on desktop.
+	'4.0.9.355v' => '4.0.9.355_order_payment_action_feedback.sql',
+	// Hide the industry-specific retail guide link from Central navigation while retaining it for fleets.
+	'4.0.9.356v' => '4.0.9.356_hide_retail_guide_from_central_menu.sql',
+	// Remove the industry guide from all Central desktop and mobile menu paths.
+	'4.0.9.357v' => '4.0.9.357_hide_industry_guide_from_central_menus.sql',
 ];

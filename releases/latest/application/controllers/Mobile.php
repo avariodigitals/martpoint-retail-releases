@@ -5392,7 +5392,7 @@ class Mobile extends MY_Controller {
 		}
 		$this->load->helper('industry_guide');
 		$more_industry_guide = mp_industry_guide();
-		if($more_industry_guide){
+		if($more_industry_guide && !(function_exists('mp_is_central') && mp_is_central())){
 			array_unshift($menu_groups['Help'], ['title' => $more_industry_guide['title'],
 				'desc' => 'Step-by-step industry walkthrough', 'icon' => 'fa-book',
 				'url' => 'docs/product-design/customer-guide/'.$more_industry_guide['file'],

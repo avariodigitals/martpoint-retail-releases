@@ -152,7 +152,7 @@ $mp_icons = [
         <?php endif; ?>
       <?php endif; ?>
       <?php endif; ?>
-      <?php if($sidebar_industry_guide && !$is_oil_processing): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= htmlspecialchars($sidebar_industry_guide['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php endif; ?>
+      <?php if($sidebar_industry_guide && !$is_oil_processing && !$is_central_install): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= htmlspecialchars($sidebar_industry_guide['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php endif; ?>
     </div>
 
     <?php
@@ -930,7 +930,7 @@ $mp_icons = [
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#0057FF;"><i class="fa fa-question-circle"></i></span> Help <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
         <a href="<?= base_url('dashboard/help'); ?>" class="mp-nav-item help-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Help Center</a>
-        <?php if($sidebar_industry_guide): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Industry Guide</a><?php endif; ?>
+        <?php if($sidebar_industry_guide && !$is_central_install): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Industry Guide</a><?php endif; ?>
         <a href="<?= base_url('docs/product-design/customer-guide/index.html?industry='.rawurlencode($industry)); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Customer Guide</a>
         <a href="<?= base_url('dashboard/support'); ?>" class="mp-nav-item support-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Support</a>
         <a href="<?= base_url('support/chat'); ?>" class="mp-nav-item support-chat-active-li"><span class="mp-nav-icon"><i class="fa fa-comment"></i></span> Live Chat</a>

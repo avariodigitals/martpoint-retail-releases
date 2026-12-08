@@ -1,0 +1,2 @@
+-- Code-only navigation adjustment. Suppress the industry guide in every
+-- Central desktop and mobile menu while preserving fleet navigation.

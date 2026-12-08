@@ -1,0 +1,2 @@
+-- Code-only navigation adjustment. Keep the fleet industry guide while
+-- removing the retail guide link from Central's shared navigation.

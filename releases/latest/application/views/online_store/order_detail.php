@@ -231,8 +231,8 @@
             </div>
             <?php if((string)$mline->status === 'pending' && !empty($can_record_money)): ?>
             <div style="display:flex;gap:8px;margin-top:6px;">
-              <button type="button" class="btn btn-sm btn-success" onclick="decideMoney(<?= (int)$mline->id; ?>,'verified')">I have seen this money</button>
-              <button type="button" class="btn btn-sm btn-default" onclick="decideMoney(<?= (int)$mline->id; ?>,'rejected')">Dismiss</button>
+              <button type="button" class="btn btn-sm btn-success" onclick="decideMoney(<?= (int)$mline->id; ?>,'verified',this)">I have seen this money</button>
+              <button type="button" class="btn btn-sm btn-default" onclick="decideMoney(<?= (int)$mline->id; ?>,'rejected',this)">Dismiss</button>
             </div>
             <?php endif; ?>
           </li>
@@ -569,23 +569,30 @@ function recordMoney(){
     if(button){button.disabled=false;button.textContent=button.dataset.originalText;}
   });
 }
-function decideMoney(paymentId, decision){
+function decideMoney(paymentId, decision, button){
   var verifying = decision === 'verified';
-  window.mpConfirmAsync(verifying
+  var confirmAction = window.mpConfirmAsync ? window.mpConfirmAsync(verifying
     ? 'Only confirm this if you have looked and the money is really in.'
     : 'Dismissing keeps this money off the books, and the customer still owes it.',
     {title: verifying ? 'Confirm this payment' : 'Dismiss this payment',
      okText: verifying ? 'Confirm it' : 'Dismiss it', danger: !verifying}
-  ).then(function(ok){
+  ) : Promise.resolve(window.confirm(verifying
+    ? 'Confirm only if you have checked and the money is really in.'
+    : 'Dismiss this payment entry? The customer will still owe this amount.'));
+  confirmAction.then(function(ok){
     if(!ok){ return; }
-    $.post('<?= base_url('online_store/decide_order_payment'); ?>', {
+    if(button){ button.disabled=true; button.dataset.originalText=button.textContent.trim(); button.textContent='Saving…'; }
+    $.ajax({url:'<?= base_url('online_store/decide_order_payment'); ?>',method:'POST',dataType:'json',data:{
       payment_id: paymentId,
       decision: decision,
       '<?= $this->security->get_csrf_token_name(); ?>': '<?= $this->security->get_csrf_hash(); ?>'
-    }, function(res){
-      if(res.status === 'success'){ cqSuccess(res.message); setTimeout(function(){ location.reload(); }, 1200); }
-      else { cqError(res.message); }
-    }, 'json');
+    }}).done(function(res){
+      if(res && res.status === 'success'){ cqSuccess(res.message || 'Payment entry updated.'); setTimeout(function(){ location.reload(); }, 1000); }
+      else { cqError((res && res.message) || 'The payment entry could not be updated.'); if(button){button.disabled=false;button.textContent=button.dataset.originalText;} }
+    }).fail(function(xhr){
+      var message=window.mpAjaxError ? window.mpAjaxError(xhr,'The payment entry could not be updated. Please try again.') : 'The payment entry could not be updated. Please try again.';
+      cqError(message); if(button){button.disabled=false;button.textContent=button.dataset.originalText;}
+    });
   });
 }
 $(function(){ $('#money_channel').on('change', moneyChannelHint); moneyChannelHint(); });
