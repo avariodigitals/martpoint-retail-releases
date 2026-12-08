@@ -470,28 +470,31 @@ class Monnify_model extends CI_Model {
 
 		$confirmed_ref = array(
 			'confirmation_status' => 1,
+			'status' => 1,
 			'payment_reference' => $payment_reference,
 			'confirmed_by' => 'Monnify Webhook',
 			'confirmed_date' => date('Y-m-d H:i:s')
 		);
 
-		$this->db->where('sales_id', (int)$payment->sales_id)
-				  ->where('store_id', $payment->store_id)
+		$this->db->where('store_id', (int)$payment->store_id)
 				  ->where('LOWER(payment_type)', 'moniepoint')
+				  ->where('payment_reference', $payment_reference)
 				  ->where('confirmation_status', 0)
 				  ->update('db_salespayments', $confirmed_ref);
 
 		// Fallback: sale saved after the transfer account was generated — the POS
 		// auto-fills the reference input, so match on it before amount.
 		if($this->db->affected_rows() == 0) {
-			$this->db->where('store_id', $payment->store_id)
+			$this->db->where('sales_id', (int)$payment->sales_id)
+					  ->where('store_id', $payment->store_id)
 					  ->where('LOWER(payment_type)', 'moniepoint')
 					  ->where('confirmation_status', 0)
 					  ->where('payment_reference', $payment_reference)
 					  ->update('db_salespayments', $confirmed_ref);
 		}
 		if($this->db->affected_rows() == 0) {
-			$sp_match = $this->db->where('store_id', $payment->store_id)
+			$sp_match = $this->db->where('sales_id', (int)$payment->sales_id)
+					  ->where('store_id', $payment->store_id)
 					  ->where('LOWER(payment_type)', 'moniepoint')
 					  ->where('confirmation_status', 0)
 					  ->where('payment', $payment->amount)
@@ -516,6 +519,27 @@ class Monnify_model extends CI_Model {
 		}
 
 		if(empty($payment->sales_id)) { return false; }
+
+		$matched = $this->db->where('store_id',(int)$payment->store_id)
+			->where('sales_id',(int)$payment->sales_id)
+			->where('LOWER(payment_type)','moniepoint')
+			->where('payment_reference',$payment_reference)
+			->where('status',1)->where('confirmation_status',1)
+			->order_by('id','DESC')->get('db_salespayments')->row();
+		if(!$matched){
+			// Older POS checkouts may not have stored the provider reference on the
+			// payment row. Only use an exact amount match for the linked sale.
+			$matched = $this->db->where('store_id',(int)$payment->store_id)
+				->where('sales_id',(int)$payment->sales_id)
+				->where('LOWER(payment_type)','moniepoint')
+				->where('payment',(float)$payment->amount)
+				->where('status',1)->where('confirmation_status',1)
+				->order_by('id','DESC')->get('db_salespayments')->row();
+		}
+		if($matched){
+			$this->load->model('Online_invoice_payment_allocator','online_invoice_allocator');
+			if(!$this->online_invoice_allocator->postConfirmedPayment($matched,(int)$payment->store_id)) return false;
+		}
 
 		$this->load->model('sales_model');
 		$sales = $this->db->where('id', $payment->sales_id)->get('db_sales')->row();

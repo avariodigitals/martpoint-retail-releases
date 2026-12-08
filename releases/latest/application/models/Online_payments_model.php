@@ -291,17 +291,23 @@ class Online_payments_model extends CI_Model {
 		}
 		$this->load->model('storefront_model');
 		$order = $this->storefront_model->getOrder((int)$line->online_order_id);
-		$settle = $order ? $this->settleOrder($storeId, (int)$line->online_order_id, (int)$actorUserId)
-			: ['state' => 'missing', 'applied' => 0, 'due' => 0];
+		// Dismissing a claim does not change confirmed money, so it must not run
+		// the paid-order settlement/reconciliation path. Only confirmation can
+		// change the amount due or the sales ledger.
+		$settle = ($order && $decision === self::VERIFIED)
+			? $this->settleOrder($storeId, (int)$line->online_order_id, (int)$actorUserId)
+			: ['state' => 'unchanged', 'applied' => 0, 'due' => 0];
 
 		$this->load->helper('custom');
 		mp_audit_log('Online orders', $decision === self::VERIFIED ? 'payment_confirmed' : 'payment_rejected',
 			(string)$line->online_order_id,
 			($decision === self::VERIFIED ? 'Confirmed' : 'Dismissed') . ' ' . strtolower($this->channelLabel($line->provider))
 			. ' of ' . $this->_money($line->amount, $storeId)
-			. ' on order ' . ($order->order_code ?? '') . '. ' . $this->_stateSentence($settle));
+			. ' on order ' . ($order->order_code ?? '')
+			. ($decision === self::VERIFIED ? '. ' . $this->_stateSentence($settle) : '. Not added to confirmed money.'));
 		return ['ok' => true, 'message' => ($decision === self::VERIFIED
-				? 'Payment confirmed. ' : 'Payment dismissed. ') . $this->_stateSentence($settle),
+				? 'Payment confirmed. ' . $this->_stateSentence($settle)
+				: 'Payment entry dismissed. It was not added to the confirmed total.'),
 			'settle' => $settle];
 	}
 

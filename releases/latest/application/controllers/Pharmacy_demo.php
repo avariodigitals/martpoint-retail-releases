@@ -61,8 +61,12 @@ class Pharmacy_demo extends CI_Controller {
     }
 
     private function _customerForRequest($storeId, $name, $phone, $email = '') {
-        $customer = $this->db->where('store_id', (int)$storeId)->where('mobile', $phone)->where('delete_bit', 0)->get('db_customers')->row();
-        if ($customer) return $customer;
+        $this->load->model('customers_model', 'customer_identity');
+		$matches = $this->customer_identity->find_duplicate_customers((int)$storeId, array(
+			'customer_name' => $name, 'mobile' => $phone, 'email' => $email,
+		));
+		if(count($matches) === 1 && $matches[0]['confidence'] === 'strong') return $matches[0]['customer'];
+		if($matches) return null;
         $count = $this->db->select('COALESCE(MAX(count_id),0)+1 AS next_id')->where('store_id', (int)$storeId)->get('db_customers')->row();
         $this->db->insert('db_customers', array_filter([
             'store_id' => (int)$storeId, 'count_id' => (int)($count->next_id ?? 1),

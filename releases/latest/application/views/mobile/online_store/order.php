@@ -321,8 +321,12 @@
         showToast(message, true);
         if(button){ button.disabled=false; button.textContent=button.dataset.originalText || 'Try again'; }
       };
-      xhr.onerror = xhr.ontimeout = function(){
+      xhr.onerror = function(){
         showToast('Could not reach the server. Check your connection and try again.', true);
+        if(button){ button.disabled=false; button.textContent=button.dataset.originalText || 'Try again'; }
+      };
+      xhr.ontimeout = function(){
+        showToast('The server did not respond in time. Refresh this order to check whether it changed before retrying.', true);
         if(button){ button.disabled=false; button.textContent=button.dataset.originalText || 'Try again'; }
       };
       xhr.send(body.toString());

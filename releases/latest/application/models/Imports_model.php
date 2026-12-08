@@ -25,7 +25,10 @@ class Imports_model extends CI_Model {
 		'db_customer_notes', 'db_opening_positions', 'db_opening_position_items',
 		'db_document_versions', 'db_patient_events');
 
-	public function __construct(){ parent::__construct(); }
+	public function __construct(){
+		parent::__construct();
+		$this->load->model('customers_model', 'customer_identity');
+	}
 
 	private function _store(){ return (int)get_current_store_id(); }
 
@@ -158,8 +161,8 @@ class Imports_model extends CI_Model {
 		if($batch->status === 'rolled_back') return array('ok' => true, 'replayed' => true);
 		if($batch->mode === 'dry_run') return array('ok' => false, 'error' => 'Dry-run batches write nothing to roll back');
 
-		// 'conflict' rows also created targets — flagging a dupe never skips
-		// the insert, so rollback must remove them too.
+		// Remove any targets created by inserted rows and legacy conflicts.
+		// New patient-match conflicts have no targets and are safe to ignore.
 		$rows = $this->db->where('batch_id', (int)$batchId)->where('store_id', $storeId)
 			->where_in('action', array('inserted','conflict'))->order_by('id', 'desc')
 			->get('db_migration_rows')->result();
@@ -384,9 +387,9 @@ class Imports_model extends CI_Model {
 	 * Smart Hospital extractor (pending source SQL) produces this shape:
 	 *   legacy_id (required), name, phone, email, gender, dob (Y-m-d),
 	 *   address, deceased (0/1), deceased_date, deceased_notes, inactive (0/1)
-	 * Rules: preserve legacy id in legacy_ids_json, preserve deceased/
-	 * inactive status, NEVER auto-merge on shared phone (record conflict
-	 * and still insert — review decides), NEVER send a portal invitation.
+	 * Rules: preserve legacy id in legacy_ids_json and deceased/inactive
+	 * status; skip reliable existing matches, hold ambiguous phone matches
+	 * for review, and NEVER send a portal invitation.
 	 */
 	public function importPatient($batchId, array $row){
 		$storeId = $this->_store();
@@ -400,19 +403,23 @@ class Imports_model extends CI_Model {
 			return array('ok' => true, 'skipped' => true);
 		}
 
-		$phone = trim((string)($row['phone'] ?? ''));
-		$dupeHint = null;
-		if($phone !== ''){
-			$dupe = $this->db->select('p.id')->from('db_patients p')
-				->join('db_customers c', 'c.id = p.customer_id AND c.store_id = p.store_id')
-				->where('p.store_id', $storeId)->where('c.mobile', $phone)->limit(1)
-				->get()->row();
-			if($dupe) $dupeHint = 'shared phone ' . $phone . ' with patient #' . $dupe->id;
+		$match = $this->findExistingPatient($storeId, $row);
+		if($match && ($match['action'] ?? '') !== 'link_customer'){
+			$action = !empty($match['ambiguous']) ? 'conflict' : 'skipped';
+			$this->record($batchId, $src, $sid, $action, array(), $match['hint']);
+			return array('ok' => true, 'skipped' => true, 'conflict' => $action === 'conflict',
+				'patient_id' => $match['patient_id'] ?? null, 'reason' => $match['hint']);
 		}
+		$existingCustomerId = ($match && ($match['action'] ?? '') === 'link_customer') ? (int)$match['customer_id'] : 0;
+
+		$phone = trim((string)($row['phone'] ?? ''));
 
 		$this->db->trans_begin();
 		// Customer shell (the retail identity the patient links to).
-		$this->db->insert('db_customers', array(
+		if($existingCustomerId){
+			$customerId = $existingCustomerId;
+		} else {
+			$this->db->insert('db_customers', array(
 			'store_id'      => $storeId,
 			'customer_name' => substr(trim($row['name']), 0, 150),
 			'mobile'        => $phone ?: null,
@@ -421,9 +428,10 @@ class Imports_model extends CI_Model {
 			'created_date'  => date('Y-m-d'), 'created_time' => date('H:i:s'),
 			'created_by'    => 'import:' . $batchId, 'status' => 1,
 			'system_ip'     => 'import', 'system_name' => 'migration',
-		));
-		$customerId = (int)$this->db->insert_id();
-		if(!$customerId){ $this->db->trans_rollback(); return array('ok' => false, 'error' => 'Customer insert failed'); }
+			));
+			$customerId = (int)$this->db->insert_id();
+			if(!$customerId){ $this->db->trans_rollback(); return array('ok' => false, 'error' => 'Customer insert failed'); }
+		}
 
 		$legacy = array('smarthospital4' => $sid);
 		foreach((array)($row['legacy_extra'] ?? array()) as $k => $v){
@@ -459,10 +467,9 @@ class Imports_model extends CI_Model {
 		$this->db->where('id', $patientId)->update('db_patients', array(
 			'patient_code' => 'PT-' . str_pad($patientId, 5, '0', STR_PAD_LEFT),
 		));
-		$targets = array(
-			array('table' => 'db_customers', 'id' => $customerId),
-			array('table' => 'db_patients', 'id' => $patientId),
-		);
+		$targets = array();
+		if(!$existingCustomerId) $targets[] = array('table' => 'db_customers', 'id' => $customerId);
+		$targets[] = array('table' => 'db_patients', 'id' => $patientId);
 		// General source notes (allergies, WhatsApp, age-at-registration)
 		// live on the customer notes trail — never in deceased_notes.
 		if($notes !== ''){
@@ -477,10 +484,89 @@ class Imports_model extends CI_Model {
 			if($noteId) $targets[] = array('table' => 'db_customer_notes', 'id' => $noteId);
 		}
 
-		$action = $dupeHint ? 'conflict' : 'inserted';
-		$this->record($batchId, $src, $sid, $action, $targets, $dupeHint);
+		$this->record($batchId, $src, $sid, 'inserted', $targets);
 		$this->db->trans_commit();
 		return array('ok' => true, 'patient_id' => $patientId, 'customer_id' => $customerId,
-			'conflict' => (bool)$dupeHint);
+			'conflict' => false);
+	}
+
+	/**
+	 * Match imports against every patient already in this store. Exact name
+	 * plus DOB (or exact name plus phone when DOB is absent) is a safe skip.
+	 * A phone-only match is ambiguous because families may share a number, so
+	 * it is held for review and never creates another record automatically.
+	 */
+	public function findExistingPatient($storeId, array $row){
+		$name = strtolower(preg_replace('/\s+/', ' ', trim((string)($row['name'] ?? ''))));
+		$dob = !empty($row['dob']) ? substr((string)$row['dob'], 0, 10) : '';
+		$phone = preg_replace('/\D+/', '', (string)($row['phone'] ?? ''));
+		if($name === '' || ($dob === '' && $phone === '')) return null;
+
+		$normalizedMobile = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.mobile, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '')";
+		$conditions = array();
+		if($dob !== ''){
+			$conditions[] = '(LOWER(TRIM(c.customer_name)) = ' . $this->db->escape($name)
+				. ' AND p.dob = ' . $this->db->escape($dob) . ')';
+		}
+		if($phone !== '') $conditions[] = '(' . $normalizedMobile . ' = ' . $this->db->escape($phone) . ')';
+		$rows = $this->db->select('p.id, p.dob, c.customer_name, c.mobile')
+			->from('db_patients p')
+			->join('db_customers c', 'c.id = p.customer_id AND c.store_id = p.store_id', 'left')
+			->where('p.store_id', (int)$storeId)
+			->where('(' . implode(' OR ', $conditions) . ')', null, false)
+			->get()->result();
+		$identityMatches = array();
+		$phoneMatches = array();
+		foreach($rows as $existing){
+			$existingName = strtolower(preg_replace('/\s+/', ' ', trim((string)$existing->customer_name)));
+			$existingPhone = preg_replace('/\D+/', '', (string)$existing->mobile);
+			$sameName = $name !== '' && $name === $existingName;
+			$sameDob = $dob !== '' && $dob === (string)$existing->dob;
+			$samePhone = $phone !== '' && $phone === $existingPhone;
+			if($sameName && (($dob !== '' && $sameDob) || ($dob === '' && $samePhone))){
+				$identityMatches[] = $existing;
+			} elseif($samePhone){
+				$phoneMatches[] = $existing;
+			}
+		}
+
+		if(count($identityMatches) === 1){
+			return array('patient_id' => (int)$identityMatches[0]->id,
+				'hint' => 'Matched existing patient by name' . ($dob ? ' and date of birth' : ' and phone') . '; skipped to prevent a duplicate');
+		}
+		if(count($identityMatches) > 1){
+			return array('ambiguous' => true, 'hint' => 'Multiple existing patients match this name and date of birth; review before importing');
+		}
+		if($phoneMatches){
+			$ids = implode(', ', array_map(function($p){ return '#' . (int)$p->id; }, $phoneMatches));
+			return array('ambiguous' => true, 'patient_id' => (int)$phoneMatches[0]->id,
+				'hint' => 'Phone matches existing patient ' . $ids . '; possible shared number, skipped for review');
+		}
+
+		// A matching customer may exist without a patient-registry row. Link the
+		// imported patient to that customer instead of creating a second contact.
+		$customerMatches = $this->customer_identity->find_duplicate_customers($storeId, array(
+			'customer_name' => $row['name'] ?? '',
+			'mobile' => $row['phone'] ?? '',
+			'phone' => $row['alternate_phone'] ?? '',
+			'email' => $row['email'] ?? '',
+			'birthday' => $row['dob'] ?? '',
+		));
+		if($customerMatches){
+			if(count($customerMatches) !== 1 || $customerMatches[0]['confidence'] !== 'strong'){
+				$ids = implode(', ', array_map(function($m){ return '#' . (int)$m['customer']->id; }, $customerMatches));
+				return array('ambiguous' => true, 'hint' => 'Contact matches existing customer ' . $ids . '; review before importing this patient');
+			}
+			$customer = $customerMatches[0]['customer'];
+			$linkedPatient = $this->db->select('id')->where('store_id', (int)$storeId)
+				->where('customer_id', (int)$customer->id)->limit(1)->get('db_patients')->row();
+			if($linkedPatient){
+				return array('patient_id' => (int)$linkedPatient->id,
+					'hint' => 'Matched existing customer and patient #' . (int)$linkedPatient->id . '; skipped to prevent a duplicate');
+			}
+			return array('action' => 'link_customer', 'customer_id' => (int)$customer->id,
+				'hint' => 'Matched existing customer #' . (int)$customer->id . '; patient will be linked to that customer');
+		}
+		return null;
 	}
 }

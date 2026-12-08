@@ -586,11 +586,13 @@ function decideMoney(paymentId, decision, button){
       payment_id: paymentId,
       decision: decision,
       '<?= $this->security->get_csrf_token_name(); ?>': '<?= $this->security->get_csrf_hash(); ?>'
-    }}).done(function(res){
+    }, timeout:30000}).done(function(res){
       if(res && res.status === 'success'){ cqSuccess(res.message || 'Payment entry updated.'); setTimeout(function(){ location.reload(); }, 1000); }
       else { cqError((res && res.message) || 'The payment entry could not be updated.'); if(button){button.disabled=false;button.textContent=button.dataset.originalText;} }
-    }).fail(function(xhr){
-      var message=window.mpAjaxError ? window.mpAjaxError(xhr,'The payment entry could not be updated. Please try again.') : 'The payment entry could not be updated. Please try again.';
+    }).fail(function(xhr, textStatus){
+      var message = textStatus === 'timeout'
+        ? 'The server did not respond in time. Refresh this order to check whether the payment entry changed before retrying.'
+        : (window.mpAjaxError ? window.mpAjaxError(xhr,'The payment entry could not be updated. Please try again.') : 'The payment entry could not be updated. Please try again.');
       cqError(message); if(button){button.disabled=false;button.textContent=button.dataset.originalText;}
     });
   });

@@ -28,6 +28,80 @@ class Customers_model extends CI_Model {
 		parent::__construct();
 	}
 
+	/**
+	 * Shared, store-scoped customer identity check used by retail, clinic,
+	 * service, trade and other workspaces that keep people in db_customers.
+	 * Contact-only matches are marked ambiguous; callers must not merge or
+	 * update those automatically because households can share a phone/email.
+	 */
+	public function find_duplicate_customers($storeId, array $identity, $excludeId = 0){
+		$name = strtolower(preg_replace('/\\s+/', ' ', trim((string)($identity['customer_name'] ?? $identity['name'] ?? ''))));
+		$email = strtolower(trim((string)($identity['email'] ?? '')));
+		$mobile = preg_replace('/\\D+/', '', (string)($identity['mobile'] ?? ''));
+		$phone = preg_replace('/\\D+/', '', (string)($identity['phone'] ?? ''));
+		$birthday = trim((string)($identity['birthday'] ?? $identity['dob'] ?? ''));
+		$birthday = $birthday !== '' ? substr($birthday, 0, 10) : '';
+		$conditions = array();
+		if($email !== '') $conditions[] = 'LOWER(TRIM(c.email)) = ' . $this->db->escape($email);
+		if($mobile !== ''){
+			$normalizedMobile = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.mobile, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '')";
+			$conditions[] = $normalizedMobile . ' = ' . $this->db->escape($mobile);
+		}
+		if($phone !== '' && $this->db->field_exists('phone', 'db_customers')){
+			$normalizedPhone = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '')";
+			$conditions[] = $normalizedPhone . ' = ' . $this->db->escape($phone);
+		}
+		if($name !== '' && $birthday !== '' && $this->db->field_exists('birthday', 'db_customers')){
+			$conditions[] = '(LOWER(TRIM(c.customer_name)) = ' . $this->db->escape($name)
+				. ' AND c.birthday = ' . $this->db->escape($birthday) . ')';
+		}
+		if(!$conditions || !$this->db->table_exists('db_customers')) return array();
+
+		$select = array('c.id', 'c.customer_name', 'c.mobile', 'c.email');
+		$select[] = $this->db->field_exists('phone', 'db_customers') ? 'c.phone' : 'NULL AS phone';
+		foreach(array('customer_code','birthday','status','delete_bit') as $field){
+			$select[] = $this->db->field_exists($field, 'db_customers') ? 'c.'.$field : 'NULL AS '.$field;
+		}
+		$query = $this->db->select(implode(',', $select))
+			->from('db_customers c')->where('c.store_id', (int)$storeId)
+			->where('(' . implode(' OR ', $conditions) . ')', null, false);
+		if($excludeId) $query->where('c.id !=', (int)$excludeId);
+		$rows = $query->get()->result();
+		$matches = array();
+		foreach($rows as $row){
+			$rowName = strtolower(preg_replace('/\\s+/', ' ', trim((string)$row->customer_name)));
+			$rowEmail = strtolower(trim((string)$row->email));
+			$rowMobile = preg_replace('/\\D+/', '', (string)$row->mobile);
+			$rowPhone = preg_replace('/\\D+/', '', (string)$row->phone);
+			$rowBirthday = substr((string)$row->birthday, 0, 10);
+			$sameName = $name !== '' && $name === $rowName;
+			$sameEmail = $email !== '' && $email === $rowEmail;
+			$sameMobile = ($mobile !== '' && $mobile === $rowMobile) || ($phone !== '' && $phone === $rowPhone);
+			$sameBirthday = $birthday !== '' && $birthday === $rowBirthday;
+			$birthdayConflict = $birthday !== '' && $rowBirthday !== '' && !$sameBirthday;
+			$strong = ($sameName && ($sameBirthday || (($sameEmail || $sameMobile) && !$birthdayConflict)))
+				|| ($sameEmail && $sameName && !$birthdayConflict);
+			$matches[] = array(
+				'customer' => $row,
+				'confidence' => $strong ? 'strong' : 'ambiguous',
+				'match' => $sameBirthday ? 'name and date of birth' : ($sameEmail ? 'email' : 'phone'),
+			);
+		}
+		usort($matches, function($a, $b){
+			return ($a['confidence'] === 'strong' ? 0 : 1) <=> ($b['confidence'] === 'strong' ? 0 : 1);
+		});
+		return $matches;
+	}
+
+	private function duplicate_customer_message(array $matches){
+		$labels = array();
+		foreach(array_slice($matches, 0, 3) as $match){
+			$c = $match['customer'];
+			$labels[] = htmlspecialchars(trim((string)$c->customer_name), ENT_QUOTES, 'UTF-8') . ' (#' . (int)$c->id . ')';
+		}
+		return 'Possible existing customer found: ' . implode(', ', $labels) . '. Search and use the existing record or review it before adding another.';
+	}
+
 	private function _upload_customer_photo(){
 		if(empty($_FILES['photo']['name']) || !$this->db->field_exists('photo', 'db_customers')){
 			return null;
@@ -211,12 +285,10 @@ class Customers_model extends CI_Model {
         try { $pricingAssignment = mp_customer_pricing()->assignment($store_id, (array)$this->input->post(null, TRUE)); }
         catch (RuntimeException $e) { return $e->getMessage(); }
 
-		$this->db->where('mobile', $mobile);
-		$this->db->where('store_id', $store_id);
-		$query2 = $this->db->get('db_customers');
-		if($query2->num_rows()>0 && !empty($mobile)){
-			return "Sorry!This Mobile Number already Exist.";;
-		}
+		$duplicates = $this->find_duplicate_customers($store_id, array(
+			'customer_name' => $customer_name, 'mobile' => $mobile, 'phone' => $phone, 'email' => $email, 'birthday' => $birthday,
+		));
+		if($duplicates) return $this->duplicate_customer_message($duplicates);
 
 		#------------------------------------
 	    $info = array(
@@ -422,6 +494,10 @@ class Customers_model extends CI_Model {
 		$store_id= get_current_store_id();
         try { $pricingAssignment = mp_customer_pricing()->assignment($store_id, (array)$this->input->post(null, TRUE)); }
         catch (RuntimeException $e) { return $e->getMessage(); }
+		$duplicates = $this->find_duplicate_customers($store_id, array(
+			'customer_name' => $customer_name, 'mobile' => $mobile, 'phone' => $phone, 'email' => $email, 'birthday' => $birthday,
+		), (int)$q_id);
+		if($duplicates) return $this->duplicate_customer_message($duplicates);
 		
 			    $info = array(
 			                'customer_name'         => $customer_name,
@@ -1738,20 +1814,22 @@ class Customers_model extends CI_Model {
 		$phone = trim($phone);
 		$email = trim($email);
 
-		// Try to find by phone first, then by email
-		$this->db->where('store_id', $storeId);
-		if(!empty($phone)){
-			$this->db->where('mobile', $phone);
-		} elseif(!empty($email)){
-			$this->db->where('email', $email);
-		} else {
-			return 0;
-		}
+		if(empty($phone) && empty($email)) return 0;
 		$this->db->trans_begin();
 		// Serialize storefront customer-code allocation for this store.
 		$this->db->query('SELECT id FROM db_store WHERE id = ? FOR UPDATE', [(int)$storeId]);
-		if (!$allowExistingMatch) $this->db->where('1=0',null,false);
-		$existing = $this->db->get('db_customers')->row();
+		$matches = $allowExistingMatch ? $this->find_duplicate_customers($storeId, array(
+			'customer_name' => $name, 'mobile' => $phone, 'email' => $email,
+		)) : array();
+		if(count($matches) > 1){
+			$this->db->trans_rollback();
+			return 0; // ambiguous: do not attach the order to an arbitrary person
+		}
+		$existing = $matches ? $matches[0]['customer'] : null;
+		if($matches && $matches[0]['confidence'] !== 'strong'){
+			$this->db->trans_rollback();
+			return 0; // contact-only match needs staff review
+		}
 
 		if($existing){
 			$update = [];

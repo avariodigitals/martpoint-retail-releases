@@ -225,6 +225,7 @@
           ['appointments_view','View'], ['appointments_add','Book'], ['appointments_edit','Edit'], ['appointments_cancel','Cancel'],
           ['appointments_reschedule','Reschedule'],
           ['care_queue_view','Queue View'], ['care_checkin','Check-in'],
+          ['visitors_view','Visitors Log'], ['visitors_manage','Register & Check-in Visitors'],
         ]],
         ['Clinical Records', 'clinical', [
           ['vitals_view','Vitals View'], ['vitals_add','Vitals Record'],

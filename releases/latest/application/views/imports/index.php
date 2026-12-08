@@ -15,7 +15,7 @@ textarea.imp-json{width:100%!important;min-height:110px;font-family:monospace;fo
 
 <div class="mp-page-head">
   <div><h2><?= htmlspecialchars($page_title); ?></h2>
-  <div class="mp-page-sub">Repeatable, resumable, rollbackable migration runs. Source IDs are preserved; nothing is auto-merged; no portal invitations are sent.</div></div>
+  <div class="mp-page-sub">Repeatable, resumable, rollbackable migration runs. Existing patient matches are skipped or flagged for review; no patient is auto-merged and no portal invitations are sent.</div></div>
 </div>
 
 <?php if(empty($source_ready)): ?>
@@ -39,7 +39,7 @@ textarea.imp-json{width:100%!important;min-height:110px;font-family:monospace;fo
 <?php if($can['run']): ?>
 <div class="imp-box">
   <h4>Patient-only import</h4>
-  <p>Imports patient identities and details only. Debts, credits, visits, admissions and documents are excluded.</p>
+  <p>Imports patient identities and details only. Existing patients with the same source ID or matching name and date of birth are skipped. A phone match without a reliable identity match is held for review, so shared family numbers do not silently create or merge records. Debts, credits, visits, admissions and documents are excluded.</p>
   <form onsubmit="return impRun(this);">
     <input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>">
     <div style="display:flex;gap:8px;margin-bottom:8px;">
@@ -53,7 +53,7 @@ textarea.imp-json{width:100%!important;min-height:110px;font-family:monospace;fo
     <label style="display:block;margin-top:8px">Or choose a reviewed patient JSON extract <input type="file" accept=".json,application/json" onchange="impLoadFile(this)"></label>
     <div style="margin-top:8px;">
       <button class="mp-qa-btn blue" type="submit">Run batch</button>
-      <small style="color:var(--mp-muted);">Dry run first. Identity columns map to db_customers + db_patients; legacy IDs are kept in legacy_ids_json and db_migration_rows.</small>
+      <small style="color:var(--mp-muted);">Dry run first to see existing matches and missing fields. Identity columns map to db_customers + db_patients; legacy IDs are kept in legacy_ids_json and db_migration_rows.</small>
     </div>
   </form>
 </div>

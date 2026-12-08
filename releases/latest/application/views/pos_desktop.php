@@ -4529,7 +4529,7 @@ $pos_json = static function ($value) {
             document.getElementById('customerSearchInput').value = '';
             document.getElementById('customerNameDisplay').textContent = label;
             closeAddCustomer();
-            showToast('Customer added', label, 'success');
+            showToast(res.existing ? 'Existing customer selected' : 'Customer added', label, 'success');
             saveBtn.disabled = false;
             saveBtn.textContent = 'Save Customer';
           } else {

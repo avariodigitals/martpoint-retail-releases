@@ -7,6 +7,7 @@ class Size_request extends CI_Controller {
         parent::__construct();
         $this->load->database();
         $this->load->helper(['url','form','business_profile','custom']);
+		$this->load->model('customers_model', 'customer_identity');
     }
 
     private function request_row($token) {
@@ -42,7 +43,17 @@ class Size_request extends CI_Controller {
         $name=trim((string)$this->input->post('customer_name',TRUE));
         $phone=trim((string)$this->input->post('mobile',TRUE));
         $customer=$request->customer_id ? $this->db->where('id',(int)$request->customer_id)->where('store_id',$sid)->get('db_customers')->row() : null;
-        if(!$customer && $phone!=='') $customer=$this->db->where('mobile',$phone)->where('store_id',$sid)->get('db_customers')->row();
+        if(!$customer){
+			$matches = $this->customer_identity->find_duplicate_customers($sid, array(
+				'customer_name' => $name, 'mobile' => $phone,
+				'email' => trim((string)$this->input->post('email',TRUE)),
+			));
+			if(count($matches) === 1 && $matches[0]['confidence'] === 'strong'){
+				$customer = $matches[0]['customer'];
+			} elseif($matches){
+				return $this->render_error($request,$token,'A possible matching customer already exists. Please contact the shop so your measurements can be added to the correct record.');
+			}
+		}
         if(!$customer && ($name==='' || !$phone)) return $this->render_error($request,$token,'Please enter your name and phone number so the tailor can save your measurements.');
         if(!$measurements || $dressName==='') return $this->render_error($request,$token,'Choose a dress type and enter at least one measurement.');
         $this->db->trans_begin();

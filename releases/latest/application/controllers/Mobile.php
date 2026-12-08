@@ -1552,6 +1552,28 @@ class Mobile extends MY_Controller {
 		$this->load->view('mobile/patients', $data);
 	}
 
+	public function visitors(){
+		if(!$this->_physio_gate()) return;
+		if(!physio_can_any(array('visitors_view','visitors_manage'))){ $this->show_access_denied_page(); return; }
+		$this->load->model('Clinic_visitors_model','clinic_visitors');
+		$this->load->model('patients_model','patients_m');
+		$storeId=(int)get_current_store_id();
+		$date=trim((string)$this->input->get('date',TRUE));
+		if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)) $date=date('Y-m-d');
+		$data=$this->data;
+		$data['page_title']='Visitors Log'; $data['store_name']=get_store_name();
+		$admissionFilter=(int)$this->input->get('admission_id');
+		$data['visitors']=$this->clinic_visitors->listForStore($storeId,$admissionFilter ? null : $date,trim((string)$this->input->get('search',TRUE)),$admissionFilter);
+		$data['patients']=$this->patients_m->getPatients($storeId,'active','',500);
+		$data['admissions']=$this->db->select('a.id,a.admission_code,a.patient_id,c.customer_name AS patient_name')->from('db_admissions a')
+			->join('db_patients p','p.id=a.patient_id AND p.store_id=a.store_id')->join('db_customers c','c.id=p.customer_id')
+			->where('a.store_id',$storeId)->where('a.status','active')->order_by('a.admitted_at','DESC')->limit(200)->get()->result();
+		$data['can_manage']=physio_can('visitors_manage'); $data['filter_date']=$date;
+		$data['selected_admission']=(int)$this->input->get('admission_id');
+		$data['search']=trim((string)$this->input->get('search',TRUE));
+		$this->load->view('mobile/visitors',$data);
+	}
+
 	public function patient_form($id = 0)
 	{
 		if(!$this->_physio_gate()) return;
@@ -1588,6 +1610,11 @@ class Mobile extends MY_Controller {
 		$data['patient'] = $patient;
 		$data['episodes'] = $this->patients_m->getEpisodes($patient->id, $store_id);
 		$data['appointments'] = $this->patients_m->getAppointments($patient->id, $store_id);
+		$data['visitor_history']=array();
+		if(physio_can_any(array('visitors_view','visitors_manage')) && $this->db->table_exists('db_clinic_visitors')){
+			$this->load->model('Clinic_visitors_model','clinic_visitors');
+			$data['visitor_history']=$this->clinic_visitors->forPatient($patient->id,$store_id);
+		}
 		$data['can_edit'] = physio_can('patients_edit');
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
@@ -2104,6 +2131,11 @@ class Mobile extends MY_Controller {
 		$data = $this->data;
 		$data['page_title'] = 'Admissions';
 		$data['admissions'] = $this->ipd->admissions('all');
+		$data['admission_visitor_logs']=array();
+		if($this->db->table_exists('db_clinic_visitors') && physio_can_any(array('visitors_view','visitors_manage'))){
+			$this->load->model('Clinic_visitors_model','clinic_visitors');
+			foreach($data['admissions'] as $admission){ $data['admission_visitor_logs'][(int)$admission->id]=$this->clinic_visitors->forAdmission((int)$admission->id,(int)get_current_store_id()); }
+		}
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
 		$this->load->view('mobile/admissions', $data);
@@ -5321,6 +5353,7 @@ class Mobile extends MY_Controller {
 				['title' => mp_label('customer').'s', 'desc' => mp_label('customer').' register & profiles', 'icon' => 'fa-heartbeat', 'url' => 'mobile/patients', 'physio_perm' => 'patients_view', 'color' => 'teal'],
 				['title' => 'Appointments', 'desc' => 'Clinic bookings & arrivals', 'icon' => 'fa-calendar', 'url' => 'mobile/appointments', 'physio_perm' => 'appointments_view', 'color' => 'purple'],
 				['title' => 'Care Queue', 'desc' => 'Check-in & patient flow', 'icon' => 'fa-list-ol', 'url' => 'mobile/care_queue', 'physio_perm' => 'care_queue_view', 'color' => 'teal'],
+				['title' => 'Visitors Log', 'desc' => 'Visitor tickets, inpatient guests & time logs', 'icon' => 'fa-id-badge', 'url' => 'mobile/visitors', 'physio_perm' => 'visitors_view', 'color' => 'blue'],
 				['title' => 'Sessions', 'desc' => 'Treatment session diary', 'icon' => 'fa-clock-o', 'url' => 'mobile/sessions', 'physio_perm' => 'sessions_view', 'color' => 'orange'],
 				['title' => 'Admissions', 'desc' => 'Inpatient stays & beds', 'icon' => 'fa-bed', 'url' => 'mobile/admissions', 'physio_perm' => 'admissions_view', 'color' => 'blue'],
 				['title' => 'Ward Tasks', 'desc' => 'Nursing & porter work', 'icon' => 'fa-tasks', 'url' => 'mobile/ward_tasks', 'physio_perm' => 'nursing_tasks_view', 'color' => 'teal'],

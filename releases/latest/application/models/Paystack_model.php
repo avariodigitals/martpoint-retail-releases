@@ -1117,18 +1117,13 @@ class Paystack_model extends CI_Model {
 				$this->db->where('store_id',$store_id)->where('sales_id',$sales_id)->where('payment_type','Paystack')
 					->where('payment_reference',$reference)->where('confirmation_status',0)->update('db_salespayments',$confirm);
 				if($this->db->affected_rows() < 1){ $this->db->trans_rollback(); return false; }
-				$confirmedRow = $this->db->where('store_id',$store_id)->where('sales_id',$sales_id)
-					->where('payment_type','Paystack')->where('payment_reference',$reference)->get('db_salespayments')->row();
-				if($confirmedRow && !empty($confirmedRow->account_id) && function_exists('insert_account_transaction')){
-					$posted = insert_account_transaction(array(
-						'transaction_type'=>'SALES PAYMENT', 'reference_table_id'=>(int)$confirmedRow->id,
-						'debit_account_id'=>null, 'credit_account_id'=>(int)$confirmedRow->account_id,
-						'debit_amt'=>0, 'credit_amt'=>(float)$confirmedRow->payment,
-						'process'=>'SAVE', 'note'=>(string)($confirmedRow->payment_note ?? 'MartPoint Pay'),
-						'transaction_date'=>$confirmedRow->payment_date, 'payment_code'=>$confirmedRow->payment_code,
-						'customer_id'=>(int)$sale->customer_id, 'supplier_id'=>null
-					));
-					if(!$posted){ $this->db->trans_rollback(); return false; }
+			}
+			$confirmedRow = $this->db->where('store_id',$store_id)->where('sales_id',$sales_id)
+				->where('payment_type','Paystack')->where('payment_reference',$reference)->get('db_salespayments')->row();
+			if($confirmedRow){
+				$this->load->model('Online_invoice_payment_allocator','online_invoice_allocator');
+				if(!$this->online_invoice_allocator->postConfirmedPayment($confirmedRow,$store_id)){
+					$this->db->trans_rollback(); return false;
 				}
 			}
 

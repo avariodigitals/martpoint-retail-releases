@@ -25,6 +25,7 @@ class Printing_model extends CI_Model {
 
     public function __construct() {
         parent::__construct();
+		$this->load->model('customers_model', 'customer_identity');
     }
 
     /* ============================ vocabularies ============================ */
@@ -2342,6 +2343,7 @@ class Printing_model extends CI_Model {
             $customer_id = (int)$lead->converted_customer_id;
         } else {
             $customer_id = $this->find_or_create_customer_from_lead($lead);
+            if ($customer_id === -1) return ['success' => false, 'message' => 'A possible customer match exists. Review the customer record before creating another.'];
             if (!$customer_id) return ['success' => false, 'message' => 'Could not create a customer from this enquiry.'];
         }
 
@@ -2393,16 +2395,13 @@ class Printing_model extends CI_Model {
     /** Find an existing customer by email/phone, else create one, from a lead. */
     private function find_or_create_customer_from_lead($lead) {
         $store_id = (int)$lead->store_id;
-        $existing = null;
-        if (!empty($lead->email)) {
-            $existing = $this->db->where('store_id', $store_id)->where('email', $lead->email)->get('db_customers')->row();
+        $matches = $this->customer_identity->find_duplicate_customers($store_id, array(
+            'customer_name' => $lead->name, 'mobile' => $lead->phone, 'phone' => $lead->phone, 'email' => $lead->email,
+        ));
+        if ($matches){
+            if(count($matches) === 1 && $matches[0]['confidence'] === 'strong') return (int)$matches[0]['customer']->id;
+            return -1;
         }
-        if (!$existing && !empty($lead->phone)) {
-            $existing = $this->db->where('store_id', $store_id)
-                ->where('(mobile = ? OR phone = ?)', null, false)
-                ->get('db_customers')->row();
-        }
-        if ($existing) return (int)$existing->id;
 
         $this->db->insert('db_customers', [
             'store_id' => $store_id,

@@ -1,0 +1,33 @@
+-- Reception visitor register. Visitor activity is deliberately separate from
+-- clinical encounters and appointment history.
+CREATE TABLE IF NOT EXISTS `db_clinic_visitors` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `store_id` INT NOT NULL,
+  `warehouse_id` INT NULL,
+  `patient_id` INT NULL,
+  `admission_id` INT NULL,
+  `ticket_no` VARCHAR(32) NOT NULL,
+  `visitor_name` VARCHAR(160) NOT NULL,
+  `organization_name` VARCHAR(160) NULL,
+  `phone` VARCHAR(40) NULL,
+  `visitor_category` ENUM('general','enquiry','government_official','vendor_delivery','contractor_service','patient_visit','other') NOT NULL DEFAULT 'general',
+  `visit_type` ENUM('walk_in','patient_visit','other') NOT NULL DEFAULT 'walk_in',
+  `purpose` VARCHAR(255) NOT NULL,
+  `person_to_see` VARCHAR(160) NULL,
+  `scheduled_at` DATETIME NULL,
+  `checked_in_at` DATETIME NULL,
+  `checked_out_at` DATETIME NULL,
+  `status` ENUM('scheduled','inside','completed','cancelled') NOT NULL DEFAULT 'scheduled',
+  `notes` TEXT NULL,
+  `created_by` INT NULL,
+  `checked_in_by` INT NULL,
+  `checked_out_by` INT NULL,
+  `created_at` DATETIME NOT NULL,
+  `updated_at` DATETIME NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `db_clinic_visitors_ticket_uq` (`store_id`,`ticket_no`),
+  KEY `db_clinic_visitors_day_idx` (`store_id`,`scheduled_at`,`status`),
+  KEY `db_clinic_visitors_patient_idx` (`store_id`,`patient_id`,`created_at`),
+  KEY `db_clinic_visitors_admission_idx` (`store_id`,`admission_id`,`created_at`),
+  KEY `db_clinic_visitors_inside_idx` (`store_id`,`status`,`checked_in_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

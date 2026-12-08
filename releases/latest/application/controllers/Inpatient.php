@@ -75,6 +75,7 @@ class Inpatient extends MY_Controller {
 		// only the admission-linked invoice; the wallet and total debt are
 		// patient-wide and are labelled as such in the view.
 		$account = $this->ipd->admissionAccount($adm->id);
+		$this->load->model('Clinic_visitors_model','clinic_visitors');
 
 		$canFinance = physio_can('daily_billing_view') || physio_can('patient_funds_view');
 		$wallet = null; $patientDebt = null; $admissionStmt = null; $canReminderEdit = false;
@@ -100,6 +101,7 @@ class Inpatient extends MY_Controller {
 			'leaves'     => $this->ipd->leaveRecords($adm->id),
 			'charges'    => $this->ipd->chargeRegister($adm->id),
 			'discharges' => $this->ipd->discharges($adm->id),
+			'visitor_log' => $this->db->table_exists('db_clinic_visitors') ? $this->clinic_visitors->forAdmission($adm->id,(int)get_current_store_id()) : array(),
 			'referrals'  => $this->ipd->referrals($adm->patient_id),
 			'beds'       => $this->ipd->availableBeds(),
 			'account'    => $account,
@@ -119,6 +121,8 @@ class Inpatient extends MY_Controller {
 				'referral'  => physio_can('referrals_manage'),
 				'finance'   => $canFinance,
 				'reminder'  => $canReminderEdit,
+				'visitors'  => physio_can_any(array('visitors_view','visitors_manage')),
+				'visitors_manage' => physio_can('visitors_manage'),
 			),
 		));
 		$data['content'] = $this->load->view('inpatient/view', $data, TRUE);

@@ -1359,7 +1359,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         }
         $('#customer_id').append(new Option(result.customer_name, result.customer_id, true, true)).trigger('change');
         $('#add_customer_modal').removeClass('active');
-        showToast(result.customer_name + ' added', 'success');
+        showToast(result.existing ? (result.customer_name + ' selected') : (result.customer_name + ' added'), 'success');
       }).fail(function(xhr){
         var message = 'Could not add customer. Please try again.';
         try { var response = JSON.parse(xhr.responseText); if(response.message) message = response.message; } catch(e) {}

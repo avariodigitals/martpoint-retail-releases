@@ -391,6 +391,20 @@ $shownEpisodes = 0;
 <div style="margin-top:14px;"><?= $referral_panel; ?></div>
 <?php endif; ?>
 
+<?php if(!empty($visitor_history)): ?>
+<section style="margin-top:16px;border:1px solid var(--mp-border);border-radius:12px;background:var(--mp-surface);overflow:hidden">
+  <div style="padding:14px 18px;border-bottom:1px solid var(--mp-border);display:flex;align-items:center;gap:9px"><i class="fa fa-id-badge" style="color:var(--mp-primary)"></i><strong>Visitor history</strong><span style="font-size:11px;color:var(--mp-muted)">Non-clinical · family, guests and other visitors</span></div>
+  <div style="padding:4px 18px">
+    <?php foreach($visitor_history as $vh): ?>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 0;border-bottom:1px solid var(--mp-border);font-size:13px">
+        <div><strong><?= htmlspecialchars($vh->visitor_name); ?></strong> <span style="color:var(--mp-muted)">· <?= htmlspecialchars($vh->purpose); ?></span><div style="font-size:11px;color:var(--mp-muted);margin-top:3px"><?= htmlspecialchars(ucwords(str_replace('_',' ',$vh->visitor_category))); ?><?php if($vh->organization_name): ?> · <?= htmlspecialchars($vh->organization_name); ?><?php endif; ?> · Ticket <?= htmlspecialchars($vh->ticket_no); ?> · <?= ucfirst(str_replace('_',' ',$vh->status)); ?><?php if($vh->admission_code): ?> · Admission <a href="<?= base_url('inpatient/view/'.(int)$vh->admission_id); ?>"><?= htmlspecialchars($vh->admission_code); ?></a><?php endif; ?><?php if($vh->person_to_see): ?> · To see <?= htmlspecialchars($vh->person_to_see); ?><?php endif; ?></div></div>
+        <div style="text-align:right;white-space:nowrap;color:var(--mp-muted);font-size:11px"><?= $vh->checked_in_at ? 'In '.date('M j, Y g:i a',strtotime($vh->checked_in_at)) : ($vh->scheduled_at ? date('M j, Y g:i a',strtotime($vh->scheduled_at)) : date('M j, Y',strtotime($vh->created_at))); ?><br><?= $vh->checked_out_at ? 'Out '.date('g:i a',strtotime($vh->checked_out_at)) : 'No checkout yet'; ?></div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php endif; ?>
+
 <?php
 /**
  * Split the event feed into history carried over from the clinic's previous

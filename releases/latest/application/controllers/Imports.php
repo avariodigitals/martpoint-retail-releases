@@ -77,9 +77,21 @@ class Imports extends MY_Controller {
 		if($mode === 'dry_run'){
 			foreach($rows['patients'] as $i => $r){
 				$bad = empty($r['legacy_id']) || empty($r['name']);
+				$action = 'skipped';
+				$hint = 'dry run — no existing match found';
+				if($bad){
+					$action = 'failed'; $hint = 'missing required field';
+				} elseif($this->imports->seen('patients', (string)$r['legacy_id'])){
+					$hint = 'already imported in an earlier batch';
+				} else {
+					$match = $this->imports->findExistingPatient(get_current_store_id(), $r);
+					if($match){
+						$action = !empty($match['ambiguous']) ? 'conflict' : 'skipped';
+						$hint = $match['hint'];
+					}
+				}
 				$this->imports->record($batchId, 'patients', (string)($r['legacy_id'] ?? '?'),
-					$bad ? 'failed' : 'skipped',
-					array(), $bad ? 'missing required field' : 'dry run — would import');
+					$action, array(), $hint);
 				$checkpoint['patients_cursor'] = $i + 1;
 			}
 		} else {

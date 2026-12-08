@@ -55,6 +55,12 @@
         <?= htmlspecialchars(trim(($a->ward_name ?? 'No bed') . ' / ' . ($a->bed_label ?? '—'))); ?> · packages: <?= htmlspecialchars($a->outpatient_decision); ?>
         <?php if($a->reason): ?><br><?= htmlspecialchars($a->reason); ?><?php endif; ?>
       </div>
+      <?php if(isset($admission_visitor_logs[(int)$a->id])): $adGuests=$admission_visitor_logs[(int)$a->id]; ?>
+      <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--mp-border)">
+        <strong style="font-size:12px"><i class="fa fa-id-badge" style="color:var(--mp-teal)"></i> Admission visitors · <?= count($adGuests); ?></strong>
+        <?php if($adGuests): foreach(array_slice($adGuests,0,3) as $guest): ?><div class="ad-meta" style="margin-top:5px"><strong><?= htmlspecialchars($guest->visitor_name); ?></strong> · <?= htmlspecialchars($guest->ticket_no); ?><br><?= htmlspecialchars($guest->purpose); ?> · in <?= $guest->checked_in_at ? date('M j, g:i a',strtotime($guest->checked_in_at)) : '—'; ?> · out <?= $guest->checked_out_at ? date('g:i a',strtotime($guest->checked_out_at)) : '—'; ?></div><?php endforeach; if(count($adGuests)>3): ?><div class="ad-meta">+<?= count($adGuests)-3; ?> more visitor(s)</div><?php endif; else: ?><div class="ad-meta">No visitors logged for this inpatient stay.</div><?php endif; ?>
+        <a style="display:inline-block;margin-top:8px;font-size:12px;color:var(--mp-primary);font-weight:700" href="<?= base_url('mobile/visitors?admission_id='.(int)$a->id); ?>">Open this admission’s visitors log <i class="fa fa-arrow-right"></i></a>
+      </div><?php endif; ?>
     </div>
     <?php endforeach; ?>
   </div>

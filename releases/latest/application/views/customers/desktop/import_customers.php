@@ -50,7 +50,7 @@
           <option value="update">Update the existing customer</option>
           <option value="reject">Reject the row as an error</option>
         </select>
-        <span class="mp-form-hint">Duplicates are matched on mobile number or email.</span>
+        <span class="mp-form-hint">The shared match checks normalized phone, email, and name plus date of birth. Contact-only matches are held for review; the update option only changes one reliable match.</span>
       </div>
     </div>
     <div class="mp-form-actions" style="margin-top:20px;">

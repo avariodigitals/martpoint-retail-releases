@@ -383,6 +383,7 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
       <?= $nav('Patients','patients','fa-address-book-o',physio_can('patients_view'),'patient_registry'); ?>
       <?= $nav('Appointments','appointments','fa-calendar', $canAppointments,'appointments'); ?>
       <?= $nav('Care queue','care_queue','fa-list-ol', $canQueue,'patient_registry'); ?>
+      <?= $nav('Visitors Log','visitors','fa-id-badge',physio_can_any(array('visitors_view','visitors_manage')),'patient_registry'); ?>
       <?= $nav('Physiotherapy','sessions','fa-stethoscope', $canSessions,'treatment_plans'); ?>
       <?= $nav('Patient accounts', $canBilling ? 'patient_billing' : 'patient_funds','fa-file-text-o', $canFunding); ?>
       <?= $nav('Investigations','investigations','fa-flask',physio_can('investigations_view'),'clinical_assessments'); ?>

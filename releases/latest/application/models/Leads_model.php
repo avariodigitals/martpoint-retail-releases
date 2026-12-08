@@ -5,6 +5,7 @@ class Leads_model extends CI_Model {
 
 	public function __construct(){
 		parent::__construct();
+		$this->load->model('customers_model', 'customer_identity');
 	}
 
 	const STATUSES = ['new','contacted','qualified','converted','lost'];
@@ -186,11 +187,17 @@ class Leads_model extends CI_Model {
 			return ['error' => 'Lead already converted', 'customer_id' => (int)$lead->converted_customer_id];
 		}
 
-		// Reuse an existing customer with the same phone if one exists
+		// Reuse a reliable match and stop on ambiguous contact-only matches.
+		$matches = $this->customer_identity->find_duplicate_customers($storeId, array(
+			'customer_name' => $lead->name, 'mobile' => $lead->phone, 'email' => $lead->email,
+		));
 		$customerId = null;
-		if(!empty($lead->phone)){
-			$existing = $this->db->where('store_id', $storeId)->where('mobile', $lead->phone)->get('db_customers')->row();
-			if($existing) $customerId = (int)$existing->id;
+		if($matches){
+			if(count($matches) !== 1 || $matches[0]['confidence'] !== 'strong'){
+				return array('error' => 'Possible matching customer found. Review the existing record before converting this lead.',
+					'customer_id' => (int)$matches[0]['customer']->id);
+			}
+			$customerId = (int)$matches[0]['customer']->id;
 		}
 
 		if(!$customerId){

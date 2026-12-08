@@ -207,6 +207,11 @@ foreach(array('customer_photo','patient_photo','photo','image_path','profile_pic
         <?php endif; ?>
       </div>
 
+      <?php if(!empty($visitor_history)): ?><div class="card">
+        <h3><i class="fa fa-id-badge" style="color:var(--mp-primary)"></i> Visitor history <span style="font-weight:500;text-transform:none;letter-spacing:0">· non-clinical</span></h3>
+        <?php foreach($visitor_history as $vh): ?><div class="row-item"><div><strong><?= htmlspecialchars($vh->visitor_name); ?></strong><div class="r-sub"><?= htmlspecialchars(ucwords(str_replace('_',' ',$vh->visitor_category))); ?><?php if($vh->organization_name): ?> · <?= htmlspecialchars($vh->organization_name); ?><?php endif; ?> · <?= htmlspecialchars($vh->purpose); ?> · <?= htmlspecialchars($vh->ticket_no); ?><?php if($vh->admission_code): ?> · <a href="<?= base_url('mobile/visitors?admission_id='.(int)$vh->admission_id); ?>" style="color:var(--mp-primary)"><?= htmlspecialchars($vh->admission_code); ?></a><?php endif; ?></div><div class="r-sub">In <?= $vh->checked_in_at ? date('M j, Y g:i a',strtotime($vh->checked_in_at)) : '—'; ?> · Out <?= $vh->checked_out_at ? date('g:i a',strtotime($vh->checked_out_at)) : '—'; ?></div></div><span class="badge <?= $vh->status==='inside'?'active':'inactive'; ?>"><?= ucfirst(str_replace('_',' ',$vh->status)); ?></span></div><?php endforeach; ?>
+      </div><?php endif; ?>
+
       <div class="card">
         <h3>Recent Appointments</h3>
         <?php if(empty($appointments)): ?>

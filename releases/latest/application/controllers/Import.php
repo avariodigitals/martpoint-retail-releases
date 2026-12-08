@@ -14,6 +14,7 @@ class Import extends MY_Controller {
 		parent::__construct();
 		$this->load_global();
 		$this->load->model('country_model','country');
+		$this->load->model('customers_model','customer_identity');
 	}
 
 	public function customers(){
@@ -120,6 +121,7 @@ class Import extends MY_Controller {
                     
                     //Save flag
                     $flag='true';
+                    $duplicate_rows=0;
                     $this->db->trans_begin();
                     $i=1;
                     while(($importdata = fgetcsv($file, NULL, ",")) !== FALSE){
@@ -135,16 +137,14 @@ class Import extends MY_Controller {
 
                         $customer_name=$importdata[0];
                         $mobile=trim($importdata[1]);
-
-                        if(!empty($mobile)){
-                            $query2=$this->db->select('id')->from('db_customers')
-                                ->where('mobile', $mobile)->where('store_id', $store_id)->get();
-                            if($query2->num_rows()>0){
-                                $this->db->trans_rollback();
-                                fclose($file);
-                                echo "Import Failed!<br>'".htmlspecialchars($mobile)."' Mobile Number already Exist.<br>Row Number:".$i;
-                                return;
-                            }
+						$matches = $this->customer_identity->find_duplicate_customers($store_id, array(
+							'customer_name' => $customer_name,
+							'mobile' => $mobile,
+							'email' => trim((string)($importdata[2] ?? '')),
+						));
+						if($matches){
+							$duplicate_rows++;
+							continue; // preserve the existing customer; never abort or duplicate the full batch
                         }
 
                         $country_name=trim($importdata[8]);
@@ -240,7 +240,7 @@ class Import extends MY_Controller {
                     }else{
                         $this->db->trans_commit();
                         echo "success";
-                        $this->session->set_flashdata('success', 'Success!! Customers Data Imported Successfully!');
+						$this->session->set_flashdata('success', 'Customer import complete. '.$duplicate_rows.' existing or possible duplicate row(s) were skipped.');
                     }
                     fclose($file);
                 }
@@ -474,24 +474,18 @@ class Import extends MY_Controller {
             $msg = null;
 
             if(empty($errors)){
-                // within-file duplicates
-                if(!empty($data['mobile']) && isset($seen_mobile[$data['mobile']])){
-                    $status='duplicate'; $msg='Mobile repeated from row '.$seen_mobile[$data['mobile']];
-                } elseif(!empty($data['email']) && isset($seen_email[strtolower($data['email'])])){
-                    $status='duplicate'; $msg='Email repeated from row '.$seen_email[strtolower($data['email'])];
+                $mobileKey = preg_replace('/\D+/', '', (string)($data['mobile'] ?? ''));
+                $emailKey = strtolower(trim((string)($data['email'] ?? '')));
+                if($mobileKey !== '' && isset($seen_mobile[$mobileKey])){
+                    $status='duplicate'; $msg='Mobile repeated from row '.$seen_mobile[$mobileKey];
+                } elseif($emailKey !== '' && isset($seen_email[$emailKey])){
+                    $status='duplicate'; $msg='Email repeated from row '.$seen_email[$emailKey];
                 } else {
-                    // duplicates against the live table (store-scoped)
-                    if(!empty($data['mobile'])){
-                        $exists = $this->db->where('store_id',$store_id)->where('mobile',$data['mobile'])
-                            ->where('status',1)->where('delete_bit',0)
-                            ->limit(1)->get('db_customers')->num_rows();
-                        if($exists){ $status='duplicate'; $msg='Mobile already exists'; }
-                    }
-                    if($status==='pending' && !empty($data['email'])){
-                        $exists = $this->db->where('store_id',$store_id)->where('email',$data['email'])
-                            ->where('status',1)->where('delete_bit',0)
-                            ->limit(1)->get('db_customers')->num_rows();
-                        if($exists){ $status='duplicate'; $msg='Email already exists'; }
+                    $matches = $this->customer_identity->find_duplicate_customers($store_id, $data);
+                    if($matches){
+                        $status='duplicate';
+                        $existing = $matches[0]['customer'];
+                        $msg = 'Possible existing customer #'.(int)$existing->id.' by '.$matches[0]['match'];
                     }
                 }
             } else {
@@ -499,8 +493,8 @@ class Import extends MY_Controller {
             }
 
             if($status==='pending'){
-                if(!empty($data['mobile'])) $seen_mobile[$data['mobile']] = $row_no;
-                if(!empty($data['email']))  $seen_email[strtolower($data['email'])] = $row_no;
+                if(!empty($mobileKey)) $seen_mobile[$mobileKey] = $row_no;
+                if(!empty($emailKey))  $seen_email[$emailKey] = $row_no;
             } elseif($status==='error'){ $err_rows++; } else { $dup_rows++; }
 
             $this->db->insert('db_import_rows',array(
@@ -574,22 +568,18 @@ class Import extends MY_Controller {
             $data = json_decode($r->raw_json,true);
             if(!is_array($data)){ $failed='Row '.$r->row_number.' has corrupt data'; break; }
 
-            // Re-check duplicates at apply time — another import may have
-            // created the customer between preview and run.
-            $existing = null;
-            if(!empty($data['mobile'])){
-                $existing = $this->db->where('store_id',$store_id)->where('mobile',$data['mobile'])
-                    ->where('status',1)->where('delete_bit',0)->limit(1)->get('db_customers')->row();
-            }
-            if(!$existing && !empty($data['email'])){
-                $existing = $this->db->where('store_id',$store_id)->where('email',$data['email'])
-                    ->where('status',1)->where('delete_bit',0)->limit(1)->get('db_customers')->row();
-            }
+            // Apply the same shared identity rule used by the live customer
+            // form, POS quick-add and other workspaces. Recheck because a
+            // customer may have been created after preview.
+            $matches = $this->customer_identity->find_duplicate_customers($store_id, $data);
+            $existing = count($matches) === 1 ? $matches[0]['customer'] : null;
+            $safeToUpdate = $existing && $matches[0]['confidence'] === 'strong';
 
-            if($existing){
+            if($matches){
+                $existing = $matches[0]['customer'];
                 if($policy === 'reject'){
                     $this->db->where('id',$r->id)->update('db_import_rows',array('status'=>'error','error_message'=>'Duplicate: matches existing customer #'.$existing->id));
-                } elseif($policy === 'update'){
+                } elseif($policy === 'update' && $safeToUpdate){
                     $upd = array();
                     foreach($this->_customer_update_fields() as $f){
                         if(isset($data[$f]) && $data[$f] !== ''){ $upd[$f] = $data[$f]; }
@@ -601,7 +591,10 @@ class Import extends MY_Controller {
                     }
                     $this->db->where('id',$r->id)->update('db_import_rows',array('status'=>'updated','customer_id'=>$existing->id));
                 } else {
-                    $this->db->where('id',$r->id)->update('db_import_rows',array('status'=>'skipped','error_message'=>'Duplicate: matches existing customer #'.$existing->id,'customer_id'=>$existing->id));
+                    $reason = ($policy === 'update' && !$safeToUpdate)
+                        ? 'Possible match is ambiguous; no update was applied. Review customer #'.$existing->id
+                        : 'Duplicate: matches existing customer #'.$existing->id;
+                    $this->db->where('id',$r->id)->update('db_import_rows',array('status'=>'skipped','error_message'=>$reason,'customer_id'=>$existing->id));
                 }
                 continue;
             }

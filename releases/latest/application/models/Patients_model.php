@@ -11,6 +11,7 @@ class Patients_model extends CI_Model {
 
 	public function __construct(){
 		parent::__construct();
+		$this->load->model('customers_model', 'customer_identity');
 	}
 
 	const GENDERS = ['male','female','other'];
@@ -134,6 +135,24 @@ class Patients_model extends CI_Model {
 			$dups = $this->findDuplicates($storeId, $customer['mobile'] ?? '', $customer['name'] ?? '', $patient['dob'] ?? '');
 			if($dups){
 				return array('error' => 'Possible duplicate patient — confirm this is a different person', 'duplicates' => $dups);
+			}
+			$customerMatches = $this->customer_identity->find_duplicate_customers($storeId, array(
+				'customer_name' => $customer['name'] ?? '', 'mobile' => $customer['mobile'] ?? '',
+				'phone' => $customer['phone'] ?? '', 'email' => $customer['email'] ?? '', 'birthday' => $patient['dob'] ?? '',
+			));
+			if(count($customerMatches) === 1 && $customerMatches[0]['confidence'] === 'strong'){
+				// Keep the shared contact identity and add only the clinical row.
+				$customer['link_customer_id'] = (int)$customerMatches[0]['customer']->id;
+			} elseif($customerMatches){
+				$possible = array();
+				foreach($customerMatches as $match){
+					$c = $match['customer'];
+					$possible[] = (object)array(
+						'id' => (int)$c->id, 'patient_code' => $c->customer_code,
+						'customer_name' => $c->customer_name, 'mobile' => $c->mobile,
+					);
+				}
+				return array('error' => 'Possible matching customer found — review the existing record before creating another', 'duplicates' => $possible);
 			}
 		}
 

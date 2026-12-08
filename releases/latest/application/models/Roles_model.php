@@ -552,7 +552,7 @@ class Roles_model extends CI_Model {
                     'patients_view','patients_add','patients_edit','patients_merge','patients_export',
                     'episodes_view','episodes_add','episodes_edit','episodes_close',
                     'appointments_view','appointments_add','appointments_edit','appointments_cancel','appointments_reschedule',
-                    'care_queue_view','care_checkin',
+			'care_queue_view','care_checkin','visitors_view','visitors_manage',
                     'vitals_view','vitals_add',
                     'encounters_view','encounters_add','encounters_finalize','encounters_amend','encounters_edit_closed',
                     'assessments_view','assessments_add','assessments_finalize',

@@ -56,6 +56,18 @@ $ivDecisionLabel = array(
     <?php if($adm->closed_at): ?><span style="font-size:12px;color:var(--mp-muted)">closed <?= htmlspecialchars($adm->closed_at); ?></span><?php endif; ?></div>
 </div>
 
+<?php if(!empty($can['visitors'])): ?>
+<section class="iv-box" id="admission-visitors">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div><h4 style="margin-bottom:3px!important">Visitors for this admission</h4><div style="font-size:11px;color:var(--mp-muted)">Guest log attached to <?= htmlspecialchars($adm->admission_code); ?>. These entries are not clinical visits.</div></div>
+    <?php if(!empty($can['visitors_manage'])): ?><a class="iv-inp" style="text-decoration:none" href="<?= base_url('visitors?admission_id='.(int)$adm->id); ?>"><i class="fa fa-plus"></i> Register admission visitor</a><?php endif; ?>
+  </div>
+  <?php if(empty($visitor_log)): ?><div style="padding:14px 4px;color:var(--mp-muted);font-size:12px">No visitors logged for this admission yet.</div><?php else: ?>
+  <div style="overflow-x:auto;margin-top:8px"><table class="iv-table"><thead><tr><th>Visitor / ticket</th><th>Reason</th><th>Scheduled</th><th>Arrived</th><th>Departed</th><th>Status</th></tr></thead><tbody>
+  <?php foreach($visitor_log as $v): ?><tr><td><strong><?= htmlspecialchars($v->visitor_name); ?></strong><br><span style="font:11px monospace;color:var(--mp-primary)"><?= htmlspecialchars($v->ticket_no); ?></span><?php if($v->phone): ?><br><span style="color:var(--mp-muted)"><?= htmlspecialchars($v->phone); ?></span><?php endif; ?></td><td><?= htmlspecialchars($v->purpose); ?></td><td><?= $v->scheduled_at ? date('M j, g:i a',strtotime($v->scheduled_at)) : 'Walk-in'; ?></td><td><?= $v->checked_in_at ? date('M j, g:i a',strtotime($v->checked_in_at)) : '—'; ?></td><td><?= $v->checked_out_at ? date('M j, g:i a',strtotime($v->checked_out_at)) : '—'; ?></td><td><?= ucfirst(str_replace('_',' ',$v->status)); ?> · <a href="<?= base_url('visitors/ticket/'.(int)$v->id); ?>" target="_blank">Ticket</a><?php if(!empty($can['visitors_manage']) && in_array($v->status,array('scheduled','inside'),true)): ?><form method="post" action="<?= base_url('visitors/'.($v->status==='inside'?'check_out':'check_in').'/'.(int)$v->id); ?>" style="display:inline;margin-left:6px"><input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>"><input type="hidden" name="return_to" value="admission:<?= (int)$adm->id; ?>"><button class="iv-inp" type="submit"><?= $v->status==='inside'?'Check out':'Check in'; ?></button></form><?php endif; ?></td></tr><?php endforeach; ?></tbody></table></div><?php endif; ?>
+</section>
+<?php endif; ?>
+
 <?php if($adm->status === 'active'): ?>
 <div class="iv-box" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
   <h4 style="margin:0!important">Actions</h4>

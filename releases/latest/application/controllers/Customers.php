@@ -82,6 +82,37 @@ class Customers extends MY_Controller {
 		}
 		
 		$store_id = get_current_store_id();
+		$matches = $this->customers->find_duplicate_customers($store_id, array(
+			'customer_name' => $customer_name,
+			'mobile' => $mobile,
+			'email' => $this->input->post('email', TRUE),
+		));
+		if($matches){
+			$first = $matches[0]['customer'];
+			$strong = count($matches) === 1 && $matches[0]['confidence'] === 'strong';
+			if($strong){
+				echo json_encode(array(
+					'status' => 'success', 'existing' => true,
+					'message' => 'Existing customer selected',
+					'customer_id' => (int)$first->id,
+					'customer_name' => $first->customer_name,
+				));
+			} else {
+				$candidates = array();
+				$labels = array();
+				foreach(array_slice($matches, 0, 5) as $match){
+					$c = $match['customer'];
+					$candidates[] = array('id'=>(int)$c->id,'name'=>$c->customer_name,'mobile'=>$c->mobile,'email'=>$c->email);
+					$labels[] = trim((string)$c->customer_name).' (#'.(int)$c->id.')';
+				}
+				echo json_encode(array(
+					'status' => 'duplicate',
+					'message' => 'Possible matching customer: '.implode(', ', $labels).'. Select the existing record or review it before adding another.',
+				'candidates' => $candidates,
+				));
+			}
+			exit;
+		}
 		
 		// Insert customer
 		$customer_data = [

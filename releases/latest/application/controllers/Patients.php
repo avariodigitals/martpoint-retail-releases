@@ -73,6 +73,8 @@ class Patients extends MY_Controller {
 				? $this->patients->getEpisodeVisits($patient->id, $storeId) : array(),
 			'appointments' => $this->patients->getAppointments($patient->id, $storeId),
 			'events'       => $this->patients->getEvents($patient->id, $storeId),
+			'visitor_history' => physio_can_any(array('visitors_view','visitors_manage')) && $this->db->table_exists('db_clinic_visitors')
+				? $this->loadVisitorHistory($patient->id, $storeId) : array(),
 			'deceased_by'  => $deceasedBy,
 			'can_edit'     => physio_can('patients_edit'),
 			'can_reminder' => physio_can('debt_reminder_manage'),
@@ -104,6 +106,11 @@ class Patients extends MY_Controller {
 		}
 		$data['content'] = $this->load->view('patients/profile', $data, TRUE);
 		$this->load->view('mp_layout', $data);
+	}
+
+	private function loadVisitorHistory($patientId, $storeId){
+		$this->load->model('Clinic_visitors_model','clinic_visitors');
+		return $this->clinic_visitors->forPatient($patientId, $storeId);
 	}
 
 	// ============== SAVE (register / edit) ==============

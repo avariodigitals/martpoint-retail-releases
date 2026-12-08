@@ -162,6 +162,8 @@ class Payaza_model extends CI_Model {
 		$matched=$this->db->where('payment_reference',(string)$reference)->where('store_id',(int)$payment->store_id)
 			->where('sales_id',(int)$payment->sales_id)->where('status',1)->get('db_salespayments')->row();
 		if(!$matched){$this->db->trans_rollback();return false;}
+		$this->load->model('Online_invoice_payment_allocator','online_invoice_allocator');
+		if(!$this->online_invoice_allocator->postConfirmedPayment($matched,(int)$payment->store_id)){$this->db->trans_rollback();return false;}
 		$this->db->where('payment_reference',(string)$reference)->update('db_payaza_payments',array('payment_status'=>'SUCCESS',
 			'transaction_reference'=>(string)($verify['transaction_reference']??''),'updated_at'=>date('Y-m-d H:i:s')));
 		if(!empty($payment->sales_id)){$this->load->model('sales_model');$sale=$this->db->where('id',(int)$payment->sales_id)->get('db_sales')->row();if($sale)$this->sales_model->update_sales_payment_status((int)$payment->sales_id,$sale->customer_id);}

@@ -12,6 +12,7 @@ $activity = isset($clinic_activity) && is_array($clinic_activity) ? $clinic_acti
 
 $workspaces = array();
 if(!empty($clinic_access['queue']))        $workspaces[] = array('Care queue','Check-in, triage, vitals and handover.','care_queue','fa-list-ol');
+if(physio_can_any(array('visitors_view','visitors_manage'))) $workspaces[] = array('Visitors Log','Visitor tickets, scheduled arrivals and time on site.','visitors','fa-id-badge');
 if(!empty($clinic_access['appointments'])) $workspaces[] = array('Appointments & arrivals','Confirm bookings and manage today\'s arrivals.','appointments','fa-calendar');
 if(!empty($clinic_access['patients']))     $workspaces[] = array('Patients','Open the clinical register and patient profiles.','patients','fa-address-book-o');
 if(!empty($clinic_access['sessions']))     $workspaces[] = array('Physiotherapy sessions','Schedule, check in and complete treatment sessions.','sessions','fa-stethoscope');

@@ -46,6 +46,7 @@ class Assist_model extends CI_Model {
 		parent::__construct();
 		$this->load->database();
 		$this->load->model('assist_knowledge_model');
+		$this->load->model('customers_model', 'customer_identity');
 		$this->load->library('assist_brain');
 	}
 
@@ -777,12 +778,17 @@ class Assist_model extends CI_Model {
 				$store_id = get_current_store_id();
 				$mobile = $d['new_customer_phone'] ?? '';
 
-				// Check for duplicate mobile
-				if(!empty($mobile)){
-					$this->db->where('mobile', $mobile);
-					$this->db->where('store_id', $store_id);
-					$existing = $this->db->get('db_customers')->row();
-					if($existing){
+				// Use the shared customer identity check across workspaces.
+				$matches = $this->customer_identity->find_duplicate_customers($store_id, array(
+					'customer_name' => $d['new_customer_name'] ?? '',
+					'mobile' => $mobile,
+					'email' => $d['new_customer_email'] ?? '',
+				));
+				if($matches){
+					$existing = $matches[0]['customer'];
+					if(count($matches) !== 1 || $matches[0]['confidence'] !== 'strong'){
+						return $this->_response('text', 'A contact detail may match customer #'.$existing->id.'. Please review the customer record before continuing.');
+					}
 						$this->_advanceStep('ask_continue_sale', ['customer_id'=>$existing->id, 'customer_name'=>$existing->customer_name], $sessionId);
 						return $this->_conversational('That customer already exists: <strong>'.htmlspecialchars($existing->customer_name).'</strong> (ID: '.$existing->id.'). Would you like to continue with the sale?', [
 							'step'=>'ask_continue_sale',
@@ -791,7 +797,6 @@ class Assist_model extends CI_Model {
 								['label'=>'No, cancel', 'value'=>'no']
 							]
 						]);
-					}
 				}
 
 				$customerData = [
@@ -1200,15 +1205,19 @@ class Assist_model extends CI_Model {
 				$store_id = get_current_store_id();
 				$mobile = $d['new_customer_phone'] ?? '';
 
-				// Check for duplicate mobile
-				if(!empty($mobile)){
-					$this->db->where('mobile', $mobile);
-					$this->db->where('store_id', $store_id);
-					$existing = $this->db->get('db_customers')->row();
-					if($existing){
+				$matches = $this->customer_identity->find_duplicate_customers($store_id, array(
+					'customer_name' => $d['new_customer_name'] ?? '',
+					'mobile' => $mobile,
+					'email' => $d['new_customer_email'] ?? '',
+				));
+				if($matches){
+					$existing = $matches[0]['customer'];
+					if(count($matches) !== 1 || $matches[0]['confidence'] !== 'strong'){
 						$this->_clearConversation($sessionId);
-						return $this->_response('text', 'That customer already exists: <strong>'.htmlspecialchars($existing->customer_name).'</strong> (ID: '.$existing->id.').', ['quick_tasks'=>$this->_getFilteredQuickTasks()]);
+						return $this->_response('text', 'A contact detail may match customer #'.$existing->id.'. Please review the customer record before continuing.', ['quick_tasks'=>$this->_getFilteredQuickTasks()]);
 					}
+					$this->_clearConversation($sessionId);
+					return $this->_response('text', 'That customer may already exist: <strong>'.htmlspecialchars($existing->customer_name).'</strong> (ID: '.$existing->id.').', ['quick_tasks'=>$this->_getFilteredQuickTasks()]);
 				}
 
 				$customerData = [
@@ -3507,14 +3516,12 @@ class Assist_model extends CI_Model {
 		$store_id = get_current_store_id();
 		$mobile = $draft['mobile'] ?? '';
 
-		// Check for duplicate mobile in same store
-		if(!empty($mobile)){
-			$this->db->where('mobile', $mobile);
-			$this->db->where('store_id', $store_id);
-			$existing = $this->db->get('db_customers')->row();
-			if($existing){
-				return $this->_response('text', 'A customer with mobile '.htmlspecialchars($mobile).' already exists: <strong>'.htmlspecialchars($existing->customer_name).'</strong> (ID: '.$existing->id.').');
-			}
+		$matches = $this->customer_identity->find_duplicate_customers($store_id, array(
+			'customer_name' => $draft['customer_name'] ?? '', 'mobile' => $mobile,
+		));
+		if($matches){
+			$existing = $matches[0]['customer'];
+			return $this->_response('text', 'A customer may already exist: <strong>'.htmlspecialchars($existing->customer_name).'</strong> (ID: '.$existing->id.'). Review the record before continuing.');
 		}
 
 		// Build proper customer record matching Customers_model::verify_and_save logic

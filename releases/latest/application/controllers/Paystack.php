@@ -133,6 +133,7 @@ class Paystack extends MY_Controller {
 				'advance_adjusted'=>0, 'cheque_number'=>null, 'cheque_period'=>null,
 				'cheque_status'=>'Pending'
 			);
+			$paymentRow=$this->_snapshotInvoicePaymentRow($paymentRow,$locked);
 			foreach(array_keys($paymentRow) as $column){ if(!$this->db->field_exists($column,'db_salespayments')) unset($paymentRow[$column]); }
 			if(!$this->db->insert('db_salespayments',$paymentRow)) throw new RuntimeException('The checkout was created but its invoice record could not be prepared. Contact the store before paying again.');
 			if(!$this->db->trans_status()) throw new RuntimeException('Invoice checkout could not be saved.');
@@ -170,6 +171,7 @@ class Paystack extends MY_Controller {
 			$init=$this->nomba->init_transaction($due,array('name'=>(string)($customer->customer_name??''),'email'=>$email),array('purpose'=>'fleet_invoice_payment','sales_id'=>(int)$locked->id,'customer_id'=>(int)$locked->customer_id,'store_id'=>$storeId,'invoice_payment_token'=>$token,'callback_url'=>base_url('nomba/callback')),$storeId);
 			if(empty($init['status']))throw new RuntimeException($init['message']??'Nomba could not start checkout.');
 			$ref=(string)$init['payment_reference'];$paymentRow=array('store_id'=>$storeId,'payment_code'=>function_exists('get_init_code')?get_init_code('sales_payment',$storeId):('MP-'.strtoupper(substr($ref,-12))),'count_id'=>function_exists('get_count_id')?get_count_id('db_salespayments',$storeId):0,'sales_id'=>(int)$locked->id,'payment_date'=>date('Y-m-d'),'payment_type'=>'Nomba','payment_mode_id'=>null,'payment'=>$due,'payment_note'=>'Customer invoice payment via Nomba','payment_reference'=>$ref,'confirmation_status'=>0,'created_date'=>date('Y-m-d'),'created_time'=>date('h:i:s a'),'created_by'=>'Nomba','system_ip'=>$this->input->ip_address(),'system_name'=>gethostname()?:'MartPoint','status'=>0,'account_id'=>null,'customer_id'=>(int)$locked->customer_id,'advance_adjusted'=>0,'cheque_number'=>null,'cheque_period'=>null,'cheque_status'=>'Pending');
+			$paymentRow=$this->_snapshotInvoicePaymentRow($paymentRow,$locked);
 			foreach(array_keys($paymentRow) as $column)if(!$this->db->field_exists($column,'db_salespayments'))unset($paymentRow[$column]);
 			if(!$this->db->insert('db_salespayments',$paymentRow))throw new RuntimeException('Nomba started checkout but the invoice payment could not be linked.');
 			if(!$this->nomba->record_sales_payment($ref,$storeId,(int)$locked->id,(int)$locked->customer_id,$due,(float)$init['checkout_amount'],array('purpose'=>'fleet_invoice_payment','invoice_payment_token'=>$token,'checkout_url'=>$init['checkout_url'])))throw new RuntimeException('Nomba payment reference could not be saved.');
@@ -195,6 +197,7 @@ class Paystack extends MY_Controller {
 			$init=$this->payaza->checkout_for_amount($due,array('name'=>(string)($customer->customer_name??''),'email'=>$email,'phone'=>(string)($customer->mobile??'')),$storeId,$existing?(string)$existing->payment_reference:null);
 			if(empty($init['status']))throw new RuntimeException($init['message']??'Payaza could not start checkout.');
 			if(!$existing){$ref=(string)$init['reference'];$paymentRow=array('store_id'=>$storeId,'payment_code'=>function_exists('get_init_code')?get_init_code('sales_payment',$storeId):('MP-'.strtoupper(substr($ref,-12))),'count_id'=>function_exists('get_count_id')?get_count_id('db_salespayments',$storeId):0,'sales_id'=>(int)$locked->id,'payment_date'=>date('Y-m-d'),'payment_type'=>'Payaza','payment_mode_id'=>null,'payment'=>$due,'payment_note'=>'Customer invoice payment via Payaza','payment_reference'=>$ref,'confirmation_status'=>0,'created_date'=>date('Y-m-d'),'created_time'=>date('h:i:s a'),'created_by'=>'Payaza','system_ip'=>$this->input->ip_address(),'system_name'=>gethostname()?:'MartPoint','status'=>0,'account_id'=>null,'customer_id'=>(int)$locked->customer_id,'advance_adjusted'=>0,'cheque_number'=>null,'cheque_period'=>null,'cheque_status'=>'Pending');
+				$paymentRow=$this->_snapshotInvoicePaymentRow($paymentRow,$locked);
 				foreach(array_keys($paymentRow) as $column)if(!$this->db->field_exists($column,'db_salespayments'))unset($paymentRow[$column]);
 				if(!$this->db->insert('db_salespayments',$paymentRow))throw new RuntimeException('Payaza checkout could not be linked to this invoice.');
 				if(!$this->payaza->record_sales_payment($ref,$storeId,(int)$locked->id,(int)$locked->customer_id,$due,(float)$init['amount'],array('purpose'=>'fleet_invoice_payment','invoice_payment_token'=>$token)))throw new RuntimeException('Payaza payment reference could not be saved.');
@@ -251,6 +254,7 @@ class Paystack extends MY_Controller {
 				'created_date'=>date('Y-m-d'),'created_time'=>date('h:i:s a'),'created_by'=>'Monnify','system_ip'=>$this->input->ip_address(),
 				'system_name'=>gethostname() ?: 'MartPoint','status'=>0,'account_id'=>null,'customer_id'=>(int)$locked->customer_id,
 				'advance_adjusted'=>0,'cheque_number'=>null,'cheque_period'=>null,'cheque_status'=>'Pending');
+			$paymentRow=$this->_snapshotInvoicePaymentRow($paymentRow,$locked);
 			foreach(array_keys($paymentRow) as $column){ if(!$this->db->field_exists($column,'db_salespayments')) unset($paymentRow[$column]); }
 			if(!$this->db->insert('db_salespayments',$paymentRow)) throw new RuntimeException('Monnify started checkout but the invoice payment could not be linked. Contact the store before paying again.');
 			$this->db->trans_commit();
@@ -270,6 +274,11 @@ class Paystack extends MY_Controller {
 		return $this->db->select('s.id,s.store_id,s.sales_code,s.sales_date,s.sales_status,s.grand_total,s.customer_id,s.invoice_status,c.customer_name,c.email')
 			->from('db_sales s')->join('db_customers c','c.id=s.customer_id','left')
 			->where('s.invoice_payment_token',$token)->where('s.status',1)->get()->row();
+	}
+
+	private function _snapshotInvoicePaymentRow(array $paymentRow,$sale){
+		$this->load->model('Online_invoice_payment_allocator','invoice_allocator');
+		return $this->invoice_allocator->snapshot($paymentRow,$sale);
 	}
 
 	private function _invoicePageData($invoice, $token)

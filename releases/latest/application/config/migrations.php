@@ -824,4 +824,8 @@ return [
 	'4.0.9.356v' => '4.0.9.356_hide_retail_guide_from_central_menu.sql',
 	// Remove the industry guide from all Central desktop and mobile menu paths.
 	'4.0.9.357v' => '4.0.9.357_hide_industry_guide_from_central_menus.sql',
+	// Track non-clinical guests with visit tickets and admission-linked logs.
+	'4.0.9.358v' => '4.0.9.358_clinic_visitors.sql',
+	// Keep Central and fleet releases version-locked after the payment-action responsiveness fix.
+	'4.0.9.359v' => '4.0.9.359_order_payment_dismissal_responsiveness.sql',
 ];
