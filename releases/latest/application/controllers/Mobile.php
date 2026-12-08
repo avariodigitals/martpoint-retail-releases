@@ -1565,6 +1565,7 @@ class Mobile extends MY_Controller {
 		$admissionFilter=(int)$this->input->get('admission_id');
 		$data['visitors']=$this->clinic_visitors->listForStore($storeId,$admissionFilter ? null : $date,trim((string)$this->input->get('search',TRUE)),$admissionFilter);
 		$data['patients']=$this->patients_m->getPatients($storeId,'active','',500);
+		$data['staff']=$this->clinic_visitors->staffForStore($storeId);
 		$data['admissions']=$this->db->select('a.id,a.admission_code,a.patient_id,c.customer_name AS patient_name')->from('db_admissions a')
 			->join('db_patients p','p.id=a.patient_id AND p.store_id=a.store_id')->join('db_customers c','c.id=p.customer_id')
 			->where('a.store_id',$storeId)->where('a.status','active')->order_by('a.admitted_at','DESC')->limit(200)->get()->result();

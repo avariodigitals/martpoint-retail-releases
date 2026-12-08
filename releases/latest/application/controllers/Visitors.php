@@ -21,6 +21,7 @@ class Visitors extends MY_Controller {
 		$data = array_merge($this->data,array(
 			'page_title'=>'Visitors Log', 'visitors'=>$this->visitors->listForStore($storeId,$admissionFilter ? null : ($date ?: date('Y-m-d')),trim((string)$this->input->get('search',TRUE)),$admissionFilter),
 			'patients'=>$this->db->table_exists('db_patients') ? $this->loadPatients($storeId) : array(),
+			'staff'=>$this->visitors->staffForStore($storeId),
 			'branches'=>physio_branch_ids() ? $this->db->where('store_id',$storeId)->where_in('id',physio_branch_ids())->get('db_warehouse')->result() : array(),
 			'admissions'=>$this->activeAdmissions($storeId), 'selected_admission'=>$admissionFilter,
 			'can_manage'=>physio_can('visitors_manage'),'filter_date'=>$date ?: date('Y-m-d'), 'search'=>trim((string)$this->input->get('search',TRUE)),
@@ -50,6 +51,19 @@ class Visitors extends MY_Controller {
 		$patientId=(int)$this->input->post('patient_id');
 		$admissionId=(int)$this->input->post('admission_id');
 		$scheduled=trim((string)$this->input->post('scheduled_at',TRUE));
+		$personChoice=trim((string)$this->input->post('person_to_see',TRUE));
+		$personToSee=null;
+		if($personChoice === 'other'){
+			$personToSee=trim((string)$this->input->post('person_to_see_other',TRUE)) ?: null;
+		} elseif(preg_match('/^staff:(\d+)$/', $personChoice, $staffMatch)) {
+			$staff=$this->db->select('first_name,last_name,username')->where('id',(int)$staffMatch[1])
+				->where('store_id',$storeId)->where('status',1)->get('db_users')->row();
+			if(!$staff){ $this->session->set_flashdata('error','Choose an active staff member or select Other.'); redirect('visitors'); return; }
+			$personToSee=trim((string)$staff->first_name.' '.(string)$staff->last_name);
+			if($personToSee === '') $personToSee=(string)$staff->username;
+		} elseif($personChoice !== '') {
+			$this->session->set_flashdata('error','Choose a staff member or select Other.'); redirect('visitors'); return;
+		}
 		if($name==='' || $purpose===''){ $this->session->set_flashdata('error','Enter the visitor name and reason for visit.'); redirect('visitors'); return; }
 		$categories=array('general','enquiry','government_official','vendor_delivery','contractor_service','patient_visit','other');
 		if(!in_array($category,$categories,true)) $category='general';
@@ -75,7 +89,7 @@ class Visitors extends MY_Controller {
 		$row=array('store_id'=>$storeId,'warehouse_id'=>$warehouseId ?: null,'patient_id'=>$patientId ?: null,'admission_id'=>$admissionId ?: null,
 			'visitor_name'=>$name,'organization_name'=>trim((string)$this->input->post('organization_name',TRUE)) ?: null,'phone'=>trim((string)$this->input->post('phone',TRUE)) ?: null,
 			'visitor_category'=>$category,'visit_type'=>$category==='patient_visit'?'patient_visit':($dt ? 'other' : 'walk_in'),
-			'purpose'=>$purpose,'person_to_see'=>trim((string)$this->input->post('person_to_see',TRUE)) ?: null,
+			'purpose'=>$purpose,'person_to_see'=>$personToSee,
 			'scheduled_at'=>$dt,'status'=>'scheduled','notes'=>trim((string)$this->input->post('notes',TRUE)) ?: null,
 			'created_by'=>(int)$this->session->userdata('inv_userid'));
 		$id=$this->visitors->create($row);

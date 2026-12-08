@@ -484,6 +484,10 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
       $gSettings .= $group('Features', 'fa-toggle-on', array(
         array('Enabled capabilities', 'business_profile/capabilities', 'fa-toggle-on', $CI->permissions('business_profile')),
       ));
+      $gSettings .= $group('System', 'fa-cog', array(
+        array('License & Usage', 'subscription_license', 'fa-key', $CI->permissions('license_management')),
+        array('System Update', 'system_updates', 'fa-refresh', $CI->permissions('system_updates')),
+      ));
       $gSettings .= $group('Clinical configuration', 'fa-stethoscope', array(
         array('Assessment templates', 'assessment_templates', 'fa-file-text-o', physio_can('assessment_templates_manage')),
         array('Document secret', 'physio_settings/documents', 'fa-lock', physio_can('md_authority') || physio_can('can_approve')),
@@ -524,6 +528,12 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
         // sidebar uses, so behaviour is identical for anyone who had it.
         array('MartPoint Pay', 'paystack/settings', 'fa-credit-card',
               $CI->permissions('paystack_settings')),
+        array('Monnify Settings', 'monnify/settings', 'fa-credit-card',
+              $CI->permissions('monnify_settings')),
+        array('Nomba Settings', 'nomba/settings', 'fa-credit-card',
+              $CI->permissions('nomba_settings')),
+        array('Payaza Settings', 'payaza/settings', 'fa-credit-card',
+              $CI->permissions('payaza_settings')),
         array('Audit trail', 'audit_trail', 'fa-history', $CI->permissions('audit_trail_view')),
       ));
       // Reports over the catalogue and purchase ledger keep the same retail
@@ -747,4 +757,46 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
   <?php if($canAdmission): ?><a href="<?= base_url('mobile/admissions'); ?>"><i class="fa fa-bed"></i><span>Beds</span></a><?php endif; ?>
   <a href="<?= base_url('mobile/more'); ?>"><i class="fa fa-ellipsis-h"></i><span>More</span></a>
 </nav>
+<?php if($this->session->userdata('inv_userid')): ?>
+<script>
+// Keep the Physio workspace on the same automatic update and fleet check-in
+// path as the standard and restaurant shells.
+(function(){
+  var last = parseInt(sessionStorage.getItem('mpAutoUpdateAt') || '0', 10);
+  if (Date.now() - last < 20 * 60 * 1000) return;
+  if (/system_updates/i.test(window.location.pathname)) return;
+  sessionStorage.setItem('mpAutoUpdateAt', String(Date.now()));
+
+  function post(url, data, ok, fail){
+    data = data || {};
+    data[window.csrfName] = window.csrfHash;
+    return $.post(url, data, ok, 'json').fail(fail);
+  }
+  function driveStep(){
+    post('<?= base_url('system_updates/run_step'); ?>', {}, function(res){
+      if (res.status === 'error' || res.failed) {
+        if (window.toastr) toastr.warning('Auto-update paused: ' + (res.message || 'open System Update to resume'), 'MartPoint', {timeOut: 0});
+        return;
+      }
+      if (res.done && (res.step || 0) >= 8) {
+        if (window.toastr) toastr.success('MartPoint updated — reload the page to use the latest version.', 'Update complete', {timeOut: 0});
+        return;
+      }
+      setTimeout(driveStep, 400);
+    }, function(){ setTimeout(driveStep, 5000); });
+  }
+  post('<?= base_url('system_updates/auto_tick'); ?>', {}, function(res){
+    if (!res || !res.status) return;
+    if (res.status === 'update') {
+      if (window.toastr) toastr.info('Updating MartPoint ' + res.from + ' → ' + res.to + ' — please keep this tab open.', 'System update', {timeOut: 0, extendedTimeOut: 0});
+      driveStep();
+    } else if (res.status === 'blocked') {
+      if (window.toastr) toastr.warning(res.message || 'Update blocked by subscription status.', 'MartPoint');
+    } else if (res.status === 'available') {
+      if (window.toastr) toastr.info('Version ' + res.remote_version + ' is available — open System Update to apply it.', 'MartPoint');
+    }
+  }, 'json');
+})();
+</script>
+<?php endif; ?>
       <?php $this->load->view('mp_footer', array('skip_shared_assets' => true)); ?>

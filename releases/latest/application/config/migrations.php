@@ -828,4 +828,6 @@ return [
 	'4.0.9.358v' => '4.0.9.358_clinic_visitors.sql',
 	// Keep Central and fleet releases version-locked after the payment-action responsiveness fix.
 	'4.0.9.359v' => '4.0.9.359_order_payment_dismissal_responsiveness.sql',
+	// Ensure Central overlays always include the desktop/mobile payment-dismiss flow and its server handler.
+	'4.0.9.360v' => '4.0.9.360_order_payment_dismissal_delivery.sql',
 ];

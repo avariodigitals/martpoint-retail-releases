@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.359",
-    "previous_version": "4.0.9.357",
+    "version": "4.0.9.360",
+    "previous_version": "4.0.9.359",
     "release_date": "2026-12-08",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -3566,8 +3566,8 @@
         },
         {
             "path": "application/views/mobile/visitors.php",
-            "hash": "86ed0c5a8ba577f373b17c736efca779eb58ab85554e5aa055c2be3752257bad",
-            "size": 12794
+            "hash": "09aba84d8a4f56c40aa013f19786fa0d262589c8d021310d9cc0d617e8bbd616",
+            "size": 14760
         },
         {
             "path": "application/views/mobile/holds.php",
@@ -5531,8 +5531,8 @@
         },
         {
             "path": "application/views/visitors/index.php",
-            "hash": "d8ec4b404a17995592ee8f375307636cdf88b6e16c7015d9b92d68b051310c78",
-            "size": 10435
+            "hash": "6225e12949490921a4e27bbdc67755355df6dfa91b7c358a02556bf3516c1115",
+            "size": 11362
         },
         {
             "path": "application/views/visitors/ticket.php",
@@ -6246,8 +6246,8 @@
         },
         {
             "path": "application/views/imports/index.php",
-            "hash": "894241f6586f4c308a411c125a527528ee3bebf78d6fe48c2d4e79f0e2f49878",
-            "size": 6646
+            "hash": "487e2a9f8b52e185aca566dcd4d0f3419fb0c1a1050bcb13980c47df66255edc",
+            "size": 7480
         },
         {
             "path": "application/views/sales_payments/list.php",
@@ -7221,8 +7221,8 @@
         },
         {
             "path": "application/views/physio_layout.php",
-            "hash": "4d9a627c4375827caaf0577327842004b9a797dc6a228aba184b8f7cd4a3b2f5",
-            "size": 56631
+            "hash": "98e409098ff524a8871abc8adc7d95f13453db8b6ca404a3ee5e925321935e0b",
+            "size": 59239
         },
         {
             "path": "application/config/assist_ai.php",
@@ -7281,8 +7281,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "2499b1d93bd0e571033043602f47c1b356538e64c92df5fbafb76492049ef5f9",
-            "size": 56444
+            "hash": "c156ec98faacc477b033e2744c9d07cd016614c8f02527f0b482b1a7f173da73",
+            "size": 56618
         },
         {
             "path": "application/config/routes.php",
@@ -8156,8 +8156,8 @@
         },
         {
             "path": "application/models/Clinic_visitors_model.php",
-            "hash": "bf7affc5f9949ad61dc7094dac6345212bfd5e689821a0e861d79bb13f0f0abc",
-            "size": 4223
+            "hash": "9ab6730caa41cadc02701e2d1201f7d11e065de1c3c6539b81e2781d5ceb9b48",
+            "size": 4825
         },
         {
             "path": "application/models/Store_model.php",
@@ -8521,8 +8521,8 @@
         },
         {
             "path": "application/controllers/Visitors.php",
-            "hash": "6ac21db8444478352d07e98333bdfeb5b3808919ce772203aaa34e257556609c",
-            "size": 7117
+            "hash": "37ef6ea132c7c4eba35969a72bbb3d5ba57edbe232fc93ce44886faed9d660dd",
+            "size": 8012
         },
         {
             "path": "application/controllers/Stock_transfer.php",
@@ -8926,8 +8926,8 @@
         },
         {
             "path": "application/controllers/Imports.php",
-            "hash": "ec38613840658c7d134534ba637ec3d271f21e4946aa189337049e8fb1eae40f",
-            "size": 5566
+            "hash": "d2b7b062a835eabf975e1eb1411044712d3f7ab76b21e094983f8eaae74a1ea7",
+            "size": 9591
         },
         {
             "path": "application/controllers/Cron.php",
@@ -9216,8 +9216,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "8a3fc7a4b09dab34ff42a78bd49062d137b45c3db7aa74926071f5b6d6fa3249",
-            "size": 459452
+            "hash": "8dd7cd29945893aba041024527e5282b82ba6209962c15b0bdbb0da291fbeb1c",
+            "size": 459518
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13876,7 +13876,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "6e671c1afafa79ac4d47e1a1b8ccbc71f8d9668263b57aac49b1a5450084eb98",
+            "hash": "9e18b42f9fa0c623e47ebd37b338ec22e527d9dfdf56b0b2d4d5e6791b683250",
             "size": 138085
         },
         {
@@ -21066,7 +21066,8 @@
         "4.0.9.356_hide_retail_guide_from_central_menu.sql",
         "4.0.9.357_hide_industry_guide_from_central_menus.sql",
         "4.0.9.358_clinic_visitors.sql",
-        "4.0.9.359_order_payment_dismissal_responsiveness.sql"
+        "4.0.9.359_order_payment_dismissal_responsiveness.sql",
+        "4.0.9.360_order_payment_dismissal_delivery.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21075,6 +21076,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "48bb6d00f589fde260c7c12fabbd4dd144e582f627b9885cff0fbc40959e5b2a14f968007bd9c236aed03c6465924a1d1145432b10c5543eb413bbe5caeca10b",
-    "changelog": "Release 4.0.9.359"
+    "signature": "a8e32c8ac332336fb9cb437ab65b8a9815a64d2923128a9439bc5e1548188c226dae28e56fbe81feb745f659d4c17f796e7df61796aa459fe02c530765443d02",
+    "changelog": "Release 4.0.9.360"
 }

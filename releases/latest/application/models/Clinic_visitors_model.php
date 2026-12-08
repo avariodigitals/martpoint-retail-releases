@@ -2,6 +2,21 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Clinic_visitors_model extends CI_Model {
+	public function staffForStore($storeId){
+		if(!$this->db->table_exists('db_users')) return array();
+		$users = $this->db->select('id, first_name, last_name, username')
+			->where('store_id', (int)$storeId)->where('status', 1)
+			->order_by('first_name', 'ASC')->order_by('last_name', 'ASC')
+			->get('db_users')->result();
+		$staff = array();
+		foreach($users as $user){
+			$name = trim((string)$user->first_name . ' ' . (string)$user->last_name);
+			if($name === '') $name = (string)$user->username;
+			if($name !== '') $staff[] = array('id'=>(int)$user->id, 'name'=>$name);
+		}
+		return $staff;
+	}
+
 	public function listForStore($storeId, $date = null, $search = '', $admissionId = 0){
 		$this->db->select('v.*, c.customer_name AS patient_name, p.patient_code, a.admission_code, w.warehouse_name, u.username AS created_by_name')
 			->from('db_clinic_visitors v')
