@@ -71,7 +71,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     .custom-select { position: relative; }
     .custom-select select { position: absolute; opacity: 0; pointer-events: none; }
     .custom-select-trigger { display: flex; align-items: center; width: 100%; padding: 14px 42px 14px 16px; border: 1px solid var(--mp-border); border-radius: 14px; background: var(--mp-surface); font-size: 16px; min-height: 54px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7C70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
-    .custom-select-options { display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--mp-border); border-radius: 14px; z-index: 300; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
+    .custom-select-options { display: none; position: relative; left: auto; right: auto; top: auto; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--mp-border); border-radius: 0 0 14px 14px; z-index: 3; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
     .custom-select-options .optgroup-label { padding: 10px 16px; font-weight: 700; color: var(--mp-ink); background: var(--mp-bg); font-size: 13px; }
     .custom-select-options .opt { padding: 12px 16px; cursor: pointer; border-bottom: 1px solid var(--mp-border); }
     .custom-select-options .opt:last-child { border-bottom: none; }
@@ -242,9 +242,10 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       .topbar { padding:14px 18px; margin-bottom:18px; border:1px solid var(--mp-border); border-radius:18px; background:var(--mp-surface); box-shadow:0 5px 18px rgba(15,23,42,.05); }
       .topbar h1 { font-size:26px; }
       .sale-guide-launcher { margin-bottom:18px; }
-      .sale-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr); gap:18px; align-items:start; }
+      .sale-layout { display:flex; flex-direction:column; gap:18px; align-items:stretch; }
       .sale-main-column,.sale-checkout-column { min-width:0; padding:18px; border:1px solid var(--mp-border); border-radius:18px; background:var(--mp-surface); box-shadow:0 5px 18px rgba(15,23,42,.04); }
-      .sale-checkout-column { position:sticky; top:14px; }
+      .sale-main-column,.sale-checkout-column { width:100%; }
+      .sale-checkout-column { position:static; }
       .sale-section-title { display:flex; align-items:center; gap:9px; margin:0 0 16px; color:var(--mp-ink); font-size:15px; font-weight:800; }
       .sale-section-title .step { display:inline-flex; align-items:center; justify-content:center; width:25px; height:25px; border-radius:50%; background:var(--mp-primary-soft); color:var(--mp-primary); font-size:12px; }
       .sale-main-column .form-group { margin-bottom:14px; }
@@ -252,10 +253,13 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       .ship-chips { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); max-height:250px; overflow:auto; padding:2px; }
       .ship-chip { min-width:0; border-radius:12px; text-align:left; line-height:1.35; }
       .sale-checkout-column .cart-total { margin-top:8px; }
+      .tablet-customer-details-toggle { display:inline-flex !important; }
+      .tablet-customer-details { display:none; }
+      .tablet-customer-details.is-open { display:block; }
     }
     @media (min-width:700px) and (max-width:820px) and (orientation:portrait) {
       .screen { padding-right:18px; padding-left:18px; }
-      .sale-layout { grid-template-columns:minmax(0,1fr) minmax(285px,.88fr); gap:12px; }
+      .sale-layout { gap:12px; }
       .sale-main-column,.sale-checkout-column { padding:14px; }
       .ship-chips { grid-template-columns:1fr; }
     }
@@ -298,6 +302,18 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         </div>
       </div>
 
+      <?php if(!empty($warehouse_options) && count($warehouse_options) > 1): ?>
+      <div class="form-group" style="padding:12px 14px;margin:0 0 14px;border:1px solid var(--mp-border);border-radius:14px;background:var(--mp-surface);">
+        <label for="mobileWarehouseSelect" style="display:block;margin-bottom:7px;font-weight:700;"><i class="fa fa-map-marker" aria-hidden="true"></i> Selling location <span style="color:var(--mp-danger);">*</span></label>
+        <select class="form-control" id="mobileWarehouseSelect" name="warehouse_id" aria-label="Required selling location" style="min-height:48px;font-size:16px;">
+          <?php foreach($warehouse_options as $outlet): ?>
+          <option value="<?= (int)$outlet['id']; ?>" <?= (int)$warehouse_id === (int)$outlet['id'] ? 'selected' : ''; ?>><?= htmlspecialchars($outlet['name'], ENT_QUOTES, 'UTF-8'); ?></option>
+          <?php endforeach; ?>
+        </select>
+        <small style="display:block;margin-top:5px;color:var(--mp-muted);">Catalogue stock and this sale will use this location.</small>
+      </div>
+      <?php endif; ?>
+
       <div class="sale-guide-launcher">
         <button type="button" id="start_sale_tour"><i class="fa fa-location-arrow" aria-hidden="true"></i> Show me what to do</button>
         <span>Follow the prompts to complete a sale.</span>
@@ -318,6 +334,10 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           <?php endif; ?>
         </div>
         <div id="customer_contact_summary" style="font-size:12px;color:var(--mp-muted);margin:4px 0 8px;"></div>
+        <button type="button" class="btn-secondary tablet-customer-details-toggle" aria-expanded="false" aria-controls="tabletCustomerDetails" onclick="toggleTabletCustomerDetails()" style="display:none;margin:4px 0 8px;padding:9px 12px;">
+          <i class="fa fa-pencil" aria-hidden="true"></i> Edit customer details
+        </button>
+        <div id="tabletCustomerDetails" class="tablet-customer-details">
         <div class="form-group" style="margin-top:8px;<?= mp_feature_enabled('pos_customer_address') ? '' : 'display:none;'; ?>">
           <label for="customer_address">Customer Address</label>
           <textarea class="form-control" id="customer_address" rows="2" placeholder="Enter customer address" disabled></textarea>
@@ -325,6 +345,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         <div class="form-group" style="margin-top:8px;<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>">
           <label for="customer_email">Customer Email</label>
           <input class="form-control" id="customer_email" type="email" readonly placeholder="No email on file">
+        </div>
         </div>
         <div class="due-text" id="customer_due" style="display:none;">Previous due: <strong>₦ 0.00</strong></div>
         <?php if(!empty($pos_vehicle_picker)): ?>
@@ -700,11 +721,29 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     var csrf_name = '<?= $this->security->get_csrf_token_name(); ?>';
     var csrf_hash = '<?= $this->security->get_csrf_hash(); ?>';
     var currency = '<?= $this->session->userdata("currency"); ?>';
+    var mobileWarehouseId = <?= (int)($warehouse_id ?? 0); ?>;
     var isPharmacyMobile = <?= $mp_is_pharmacy ? 'true' : 'false'; ?>;
     var showSaleStockLabels = <?= !empty($show_sale_stock_labels) ? 'true' : 'false'; ?>;
     var weightScaleMode = <?= json_encode($weight_scale_mode ?? 'analog'); ?>;
     var mobileQtyDecimals = <?= max(0, min(4, (int)qty_decimal())); ?>;
     var mobileQtyStep = mobileQtyDecimals > 0 ? Math.pow(10, -mobileQtyDecimals) : 1;
+    function changeMobileWarehouse(value){
+      var id = parseInt(value, 10) || 0;
+      if(id <= 0) return;
+      var nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('warehouse_id', String(id));
+      window.location.assign(nextUrl.toString());
+    }
+    function toggleTabletCustomerDetails(){
+      var details = document.getElementById('tabletCustomerDetails');
+      var button = document.querySelector('.tablet-customer-details-toggle');
+      if(!details || !button) return;
+      var open = details.classList.toggle('is-open');
+      button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      button.innerHTML = open
+        ? '<i class="fa fa-times" aria-hidden="true"></i> Hide customer details'
+        : '<i class="fa fa-pencil" aria-hidden="true"></i> Edit customer details';
+    }
     function mobilePharmacyNote(){
       if(!isPharmacyMobile) return '';
       var parts = [];
@@ -1199,7 +1238,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         return;
       }
       if(itemSearchRequest && itemSearchRequest.readyState !== 4) itemSearchRequest.abort();
-      itemSearchRequest = $.get(base_url + 'mobile/item_search', { q: q, price_type: getActivePriceType(), _: new Date().getTime() }, function(data){
+      itemSearchRequest = $.get(base_url + 'mobile/item_search', { q: q, price_type: getActivePriceType(), warehouse_id: mobileWarehouseId, _: new Date().getTime() }, function(data){
         if($.trim($('#item_search').val()) !== q) return;
         if(typeof data === 'string') data = JSON.parse(data);
         showResults(data || []);
@@ -1211,7 +1250,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
 
     function addByBarcode(q){
       if(!q) return;
-      $.get(base_url + 'mobile/item_search', { q: q, price_type: getActivePriceType(), _: new Date().getTime() }, function(data){
+      $.get(base_url + 'mobile/item_search', { q: q, price_type: getActivePriceType(), warehouse_id: mobileWarehouseId, _: new Date().getTime() }, function(data){
         if(typeof data === 'string') data = JSON.parse(data);
         var items = data || [];
         if(items.length === 1){
@@ -1273,7 +1312,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       var category = $('#catalog_category').val();
       var brand = $('#catalog_brand').val();
       var activeType = getActivePriceType();
-      $.get(base_url + 'mobile/item_search', { q: '', category: category, brand: brand, price_type: activeType, _: new Date().getTime(), limit: 100 }, function(data){
+      $.get(base_url + 'mobile/item_search', { q: '', category: category, brand: brand, price_type: activeType, warehouse_id: mobileWarehouseId, _: new Date().getTime(), limit: 100 }, function(data){
         if(typeof data === 'string') data = JSON.parse(data);
         var items = data || [];
         $('#catalog_count').text(items.length + ' product' + (items.length === 1 ? '' : 's'));
@@ -1776,7 +1815,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         payment_type: $('#payment_mode_select').val(),
         account_id: $('#account_id_select').val(),
         action: action,
-        warehouse_id: '',
+        warehouse_id: mobileWarehouseId,
         discount: (parseFloat($('#discount').val()) || 0) + (parseFloat($('#redeem_discount').val()) || 0),
         discount_approval_log: (mpDiscountApproval && Math.abs(mpDiscountApproval.amount - ((parseFloat($('#discount').val()) || 0) + (parseFloat($('#redeem_discount').val()) || 0))) < 0.005) ? mpDiscountApproval.log_id : 0,
         sales_note: [consultationNote, saleNote].filter(Boolean).join('\n\n'),
@@ -1806,6 +1845,25 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           late_fee: $('#bnpl_late_fee').val()
         };
       }
+      // Keep one retry key for the same checkout. If the server saves the
+      // invoice but the response is delayed or lost, retrying returns that
+      // invoice instead of charging stock and creating a second sale.
+      var saleIdentity = JSON.stringify({
+        action: action,
+        customer_id: payload.customer_id,
+        warehouse_id: payload.warehouse_id,
+        cart: payload.cart.map(function(item){ return [item.item_id || item.id, item.qty, item.price]; }),
+        amount_paid: payload.amount_paid,
+        payment_type: payload.payment_type,
+        account_id: payload.account_id,
+        payment_rows: payload.payment_rows || [],
+        bnpl: payload.bnpl || {}
+      });
+      if(window.__mpMobileSaleIdentity !== saleIdentity || !window.__mpMobileSaleKey){
+        window.__mpMobileSaleIdentity = saleIdentity;
+        window.__mpMobileSaleKey = 'mobile-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      }
+      payload.pos_idempotency_key = window.__mpMobileSaleKey;
       // Keep CSRF in payload AND send as header for maximum compatibility
       payload[csrf_name] = csrf_hash;
 
@@ -1819,11 +1877,14 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         data: JSON.stringify(payload),
         contentType: 'application/json',
         dataType: 'json',
+        timeout: 90000,
         headers: headers,
         success: function(res){
           if(res.status === 'success'){
             mpDiscountApproval = null;
             window.__mpRestaurantOrderKey = null;
+            window.__mpMobileSaleIdentity = null;
+            window.__mpMobileSaleKey = null;
             // The next invoice starts off the tab this one was charged to.
             mpTabId = 0;
             mpLoadTabs();
@@ -1861,6 +1922,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           var msg = (typeof mpAjaxError === 'function')
             ? mpAjaxError(xhr, 'Could not save the sale. Please check the details and try again.')
             : 'Could not save the sale. Please check the details and try again.';
+          if(xhr.statusText === 'timeout'){
+            msg = 'This checkout is taking longer than expected. Check the Sales List; retrying this same checkout will not create a duplicate invoice.';
+          }
           if(xhr.status === 403 && xhr.responseText && !/action you have requested is not allowed/i.test(xhr.responseText) && !(xhr.responseJSON && xhr.responseJSON.message)){
             msg = 'You do not have permission to save sales. Please ask an admin to check your role.';
           }
@@ -1963,6 +2027,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     });
 
     $(function(){
+      if($('#mobileWarehouseSelect').length) initCustomSelect($('#mobileWarehouseSelect'), changeMobileWarehouse);
       loadCategories();
       loadBrands();
       loadCatalog();

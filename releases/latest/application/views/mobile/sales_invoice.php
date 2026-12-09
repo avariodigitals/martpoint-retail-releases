@@ -89,7 +89,10 @@
         $online_order_sel = $this->db->field_exists('online_order_id', 'db_sales')
           ? ',b.online_order_id'
           : ',NULL AS online_order_id';
-        $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.quotation_id,b.store_id,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,COALESCE(a.id,b.customer_id) as id,a.opening_balance,a.country_id,a.state_id,a.city,a.postcode,COALESCE(a.address,'') as address,b.sales_date,b.created_time,b.reference_no,b.sales_code,b.sales_status,b.sales_note,b.invoice_terms,coalesce(b.grand_total,0) as grand_total,coalesce(b.subtotal,0) as subtotal,coalesce(b.paid_amount,0) as paid_amount,coalesce(b.other_charges_input,0) as other_charges_input,b.other_charges_tax_id,coalesce(b.other_charges_amt,0) as other_charges_amt,b.discount_to_all_input,b.discount_to_all_type,coalesce(b.tot_discount_to_all_amt,0) as tot_discount_to_all_amt,coalesce(b.round_off,0) as round_off" . $ship_sel . $online_order_sel . ",b.payment_status,b.pos FROM db_sales b LEFT JOIN db_customers a ON a.id=b.customer_id WHERE b.id=? AND b.store_id=?", [$sales_id, $store_id]);
+        $sale_shippingaddress_sel = $this->db->field_exists('shippingaddress_id', 'db_sales')
+          ? ',b.shippingaddress_id AS sale_shippingaddress_id'
+          : ',NULL AS sale_shippingaddress_id';
+        $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.quotation_id,b.store_id,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,COALESCE(a.id,b.customer_id) as id,a.opening_balance,a.country_id,a.state_id,a.city,a.postcode,COALESCE(a.address,'') as address,b.sales_date,b.created_time,b.reference_no,b.sales_code,b.sales_status,b.sales_note,b.invoice_terms,coalesce(b.grand_total,0) as grand_total,coalesce(b.subtotal,0) as subtotal,coalesce(b.paid_amount,0) as paid_amount,coalesce(b.other_charges_input,0) as other_charges_input,b.other_charges_tax_id,coalesce(b.other_charges_amt,0) as other_charges_amt,b.discount_to_all_input,b.discount_to_all_type,coalesce(b.tot_discount_to_all_amt,0) as tot_discount_to_all_amt,coalesce(b.round_off,0) as round_off" . $ship_sel . $online_order_sel . $sale_shippingaddress_sel . ",b.payment_status,b.pos FROM db_sales b LEFT JOIN db_customers a ON a.id=b.customer_id WHERE b.id=? AND b.store_id=?", [$sales_id, $store_id]);
         $res3 = $q3->row();
         if(empty($res3) || $res3->store_id != $store_id){
           echo '<div class="card"><div class="empty">Invoice not found. (sales_id=' . $sales_id . ', store_id=' . $store_id . ')</div></div>';
@@ -168,9 +171,12 @@
           $company_gst_no = $res1->gst_no ?? '';
 
           $shipping_country = $shipping_state = $shipping_city = $shipping_address = $shipping_postcode = '';
-          if(!empty($res3->shippingaddress_id)){
+          $shippingaddress_id = !empty($res3->sale_shippingaddress_id)
+            ? (int)$res3->sale_shippingaddress_id
+            : (int)($res3->shippingaddress_id ?? 0);
+          if($shippingaddress_id > 0 && $this->db->table_exists('db_shippingaddress')){
             $Q2 = $this->db->select("c.country,s.state,a.city,a.postcode,a.address")
-                            ->where("a.id", $res3->shippingaddress_id)
+                            ->where("a.id", $shippingaddress_id)
                             ->from("db_shippingaddress a")
                             ->join("db_country c", "c.id = a.country_id", 'left')
                             ->join("db_states s", "s.id = a.state_id", 'left')
@@ -188,6 +194,7 @@
           // delivery address on db_online_orders. Prefer that order-specific
           // address over a customer's reusable address-book entry.
           $online_shipping_address = '';
+          $onlineOrderAddress = null;
           if($this->db->table_exists('db_online_orders')
               && $this->db->field_exists('customer_address', 'db_online_orders')){
             $onlineOrderQuery = $this->db->select('customer_address')->where('store_id', (int)$store_id);
@@ -201,6 +208,17 @@
               $onlineOrderQuery = null;
             }
             $onlineOrderAddress = $onlineOrderQuery ? $onlineOrderQuery->get('db_online_orders')->row() : null;
+            if(!$onlineOrderAddress && $this->db->field_exists('order_code', 'db_online_orders')){
+              $orderCodes = array_unique(array_filter([
+                trim((string)($res3->sales_code ?? '')),
+                trim((string)($res3->reference_no ?? ''))
+              ]));
+              if($orderCodes){
+                $onlineOrderAddress = $this->db->select('customer_address')->where('store_id', (int)$store_id)
+                  ->where_in('order_code', $orderCodes)->order_by('id', 'desc')->limit(1)
+                  ->get('db_online_orders')->row();
+              }
+            }
             $online_shipping_address = trim((string)($onlineOrderAddress->customer_address ?? ''));
           }
           if($online_shipping_address !== ''){

@@ -1529,6 +1529,7 @@ $pos_json = static function ($value) {
     body.restaurant-pos .header-btn.primary { background: var(--restaurant-action); border-color: var(--restaurant-action); }
     body.restaurant-pos .header-btn.primary:hover { background: var(--restaurant-action-dark); }
     <?php endif; ?>
+
   </style>
 </head>
 <body data-pos-build="4.0.9.195" class="<?= $mp_is_pharmacy ? 'pharmacy-pos ' : ''; ?><?= $mp_is_supplements ? 'supplements-pos ' : ''; ?><?= $mp_is_restaurant ? 'restaurant-pos' : ''; ?>">
@@ -1790,6 +1791,7 @@ $pos_json = static function ($value) {
           <div class="form-group" style="margin:8px 0;<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>">
             <label for="customerEmail">Customer Email</label>
             <input class="form-control" id="customerEmail" type="email" readonly placeholder="No email on file">
+          </div>
           </div>
           <?php if($mp_is_restaurant && !empty($tables)): ?>
           <div class="restaurant-table-picker">

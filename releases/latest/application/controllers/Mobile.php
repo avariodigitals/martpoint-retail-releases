@@ -53,6 +53,25 @@ class Mobile extends MY_Controller {
 		return ['ok'=>true,'branch'=>$branch,'allowed'=>$allowed,'options'=>count($options)>1?$options:[],'names'=>$names];
 	}
 
+	/** Active cashier locations for the mobile POS, with an authorized selection. */
+	private function _mobile_pos_location_context(){
+		$store_id = (int)get_current_store_id();
+		$allowed = function_exists('mp_allowed_warehouse_ids') ? mp_allowed_warehouse_ids($store_id) : null;
+		$rows = $this->db->select('id, warehouse_name')->where('store_id', $store_id)->where('status', 1);
+		if($allowed !== null) $rows = empty($allowed) ? null : $rows->where_in('id', array_map('intval', $allowed));
+		$rows = $rows ? $rows->order_by('warehouse_name', 'asc')->get('db_warehouse')->result_array() : [];
+		$options = [];
+		foreach($rows as $row) $options[] = ['id'=>(int)$row['id'], 'name'=>(string)$row['warehouse_name']];
+		$valid_ids = array_column($options, 'id');
+		$requested = (int)$this->input->get('warehouse_id', TRUE);
+		$warehouse_id = 0;
+		foreach([$requested, (int)$this->session->userdata('selected_branch_id'), (int)get_pos_default_warehouse_id($store_id), (int)($valid_ids[0] ?? 0)] as $candidate){
+			if($candidate > 0 && in_array($candidate, $valid_ids, true)){ $warehouse_id = $candidate; break; }
+		}
+		if($requested > 0 && $warehouse_id === $requested) $this->session->set_userdata('selected_branch_id', (string)$warehouse_id);
+		return ['warehouse_id'=>$warehouse_id, 'warehouse_options'=>$options];
+	}
+
 	public function test_variants()
 	{
 		// Bypass auth for CLI testing only
@@ -627,6 +646,7 @@ class Mobile extends MY_Controller {
 		$data['count_id'] = get_last_count_id('db_sales');
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$data['branch_name'] = get_store_name() . ' · Today';
+		$data = array_merge($data, $this->_mobile_pos_location_context());
 		$store_id = get_current_store_id();
 		$data['show_sale_stock_labels'] = 1;
 		if($this->db->table_exists('db_storefront_settings') && $this->db->field_exists('show_sale_stock_labels', 'db_storefront_settings')){
@@ -829,14 +849,15 @@ class Mobile extends MY_Controller {
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$store_id = get_current_store_id();
 
-		$this->db->select('a.id, a.sales_code, a.sales_date, a.reference_no, a.grand_total, a.paid_amount, a.payment_status, a.sales_status, a.customer_id, c.customer_name');
+		$this->db->select('a.id, a.sales_code, a.sales_date, a.reference_no, a.grand_total, a.paid_amount, a.payment_status, a.sales_status, a.customer_id, c.customer_name, c.address AS customer_address, c.city AS customer_city, c.postcode AS customer_postcode');
 		$this->db->from('db_sales a');
 		$this->db->join('db_customers c', 'c.id = a.customer_id', 'left');
 		$this->db->where('a.store_id', $store_id);
 		$has_online_order_table = $this->db->table_exists('db_online_orders');
 		$has_sale_online_order_id = $this->db->field_exists('online_order_id', 'db_sales');
 		$has_online_order_sales_id = $has_online_order_table && $this->db->field_exists('sales_id', 'db_online_orders');
-		if($has_online_order_table && ($has_sale_online_order_id || $has_online_order_sales_id)){
+		$has_online_order_code = $has_online_order_table && $this->db->field_exists('order_code', 'db_online_orders');
+		if($has_online_order_table && ($has_sale_online_order_id || $has_online_order_sales_id || $has_online_order_code)){
 			$online_order_links = [];
 			if($has_sale_online_order_id){
 				$online_order_links[] = '(a.online_order_id IS NOT NULL AND a.online_order_id > 0 AND o.id = a.online_order_id)';
@@ -846,12 +867,23 @@ class Mobile extends MY_Controller {
 					? '((a.online_order_id IS NULL OR a.online_order_id = 0) AND o.sales_id = a.id)'
 					: '(o.sales_id = a.id)';
 			}
+			if($has_online_order_code){
+				$unlinked_order = $has_online_order_sales_id ? '(o.sales_id IS NULL OR o.sales_id = 0) AND ' : '';
+				$sale_link_missing = $has_sale_online_order_id ? '(a.online_order_id IS NULL OR a.online_order_id = 0) AND ' : '';
+				$online_order_links[] = '(' . $sale_link_missing . $unlinked_order . 'o.order_code = a.sales_code)';
+			}
 			if($online_order_links){
 				$this->db->select('o.id AS linked_online_order_id');
 				$this->db->select($this->db->field_exists('order_status', 'db_online_orders') ? 'o.order_status AS online_order_status' : 'NULL AS online_order_status', false);
 				$this->db->select($this->db->field_exists('payment_status', 'db_online_orders') ? 'o.payment_status AS online_payment_status' : 'NULL AS online_payment_status', false);
+				$this->db->select($this->db->field_exists('customer_address', 'db_online_orders') ? 'o.customer_address AS online_customer_address' : 'NULL AS online_customer_address', false);
 				$this->db->join('db_online_orders o', 'o.store_id = a.store_id AND (' . implode(' OR ', $online_order_links) . ')', 'left', false);
 			}
+		}
+		if($this->db->field_exists('shippingaddress_id', 'db_sales') && $this->db->table_exists('db_shippingaddress')){
+			$shipping_store_scope = $this->db->field_exists('store_id', 'db_shippingaddress') ? ' AND sa.store_id = a.store_id' : '';
+			$this->db->select('sa.address AS sale_shipping_address, sa.city AS sale_shipping_city, sa.postcode AS sale_shipping_postcode', false);
+			$this->db->join('db_shippingaddress sa', 'sa.id = a.shippingaddress_id' . $shipping_store_scope, 'left', false);
 		}
 		// Keep this register in step with the desktop sales list: show every
 		// invoice status for the current store, including opening and cancelled
@@ -2847,6 +2879,15 @@ class Mobile extends MY_Controller {
 		$limit = $this->input->get('limit', TRUE);
 		$limit = is_numeric($limit) ? min((int)$limit, 200) : 20;
 		$store_id = get_current_store_id();
+		$requested_warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
+		$pos_warehouse_id = $requested_warehouse_id > 0 ? $requested_warehouse_id : (int)get_pos_default_warehouse_id($store_id);
+		$allowed_pos_warehouses = mp_allowed_warehouse_ids($store_id);
+		$warehouse_valid = $pos_warehouse_id > 0
+			&& $this->db->where('id', $pos_warehouse_id)->where('store_id', $store_id)->where('status', 1)->count_all_results('db_warehouse') > 0;
+		if(!$warehouse_valid || ($allowed_pos_warehouses !== null && !in_array($pos_warehouse_id, $allowed_pos_warehouses, true))){
+			$pos_warehouse_id = (int)get_pos_default_warehouse_id($store_id);
+			if($allowed_pos_warehouses !== null && !in_array($pos_warehouse_id, $allowed_pos_warehouses, true)) $pos_warehouse_id = (int)($allowed_pos_warehouses[0] ?? 0);
+		}
 		$bundleSelect = $this->db->field_exists('is_bundle', 'db_items') ? ', a.is_bundle' : '';
 		$discountStartDate = $this->db->field_exists('discount_start_date', 'db_items') ? 'a.discount_start_date' : 'NULL';
 		$discountEndDate = $this->db->field_exists('discount_end_date', 'db_items') ? 'a.discount_end_date' : 'NULL';
@@ -2913,11 +2954,6 @@ class Mobile extends MY_Controller {
 
 		// POS availability is branch-specific. Do not use db_items.stock here:
 		// it can be positive while the active till's warehouse has zero stock.
-		$pos_warehouse_id = (int)get_pos_default_warehouse_id($store_id);
-		$allowed_pos_warehouses = mp_allowed_warehouse_ids($store_id);
-		if($allowed_pos_warehouses !== null && !in_array($pos_warehouse_id, $allowed_pos_warehouses, true)){
-			$pos_warehouse_id = (int)($allowed_pos_warehouses[0] ?? 0);
-		}
 		foreach($rows as $row){
 			if((int)($row->service_bit ?? 0) === 1) continue;
 			if(!empty($row->is_bundle)){
@@ -3635,6 +3671,8 @@ class Mobile extends MY_Controller {
 		// $_REQUEST is a snapshot taken at request start and is NOT updated when $_POST is
 		// assigned at runtime, so we must mirror $_POST into $_REQUEST or the item loop
 		// finds nothing and the sale is saved without any items.
+		// Receipt delivery uses SMTP and must not hold the cashier's checkout response open.
+		$_POST['defer_mobile_pos_invoice_email'] = '1';
 		foreach($_POST as $k => $v){
 			$_REQUEST[$k] = $v;
 		}
@@ -3790,7 +3828,17 @@ class Mobile extends MY_Controller {
 				if($sc){ $invoice_code = $sc->sales_code; }
 			}
 			ob_end_clean();
-			echo json_encode(['status' => 'success', 'message' => $msg, 'sales_id' => $sales_id, 'sales_code' => $invoice_code, 'plan_id' => $plan_id, 'whatsapp_url' => $whatsapp['url'] ?? '', 'redirect' => base_url('mobile')]); exit;
+			$response = json_encode(['status' => 'success', 'message' => $msg, 'sales_id' => $sales_id, 'sales_code' => $invoice_code, 'plan_id' => $plan_id, 'whatsapp_url' => $whatsapp['url'] ?? '', 'redirect' => base_url('mobile')]);
+			if(function_exists('fastcgi_finish_request')){
+				echo $response;
+				fastcgi_finish_request();
+				if(function_exists('ignore_user_abort')) ignore_user_abort(true);
+				$this->sales->sendMobilePosInvoiceEmail($sales_id, $store_id);
+				exit;
+			}
+			// Non-FastCGI servers keep the original synchronous delivery behavior.
+			$this->sales->sendMobilePosInvoiceEmail($sales_id, $store_id);
+			echo $response; exit;
 		} else {
 			if($restaurant_mode && $restaurant_order_key !== '' && $this->db->field_exists('restaurant_order_key', 'db_sales')){
 				$existing_restaurant_sale = $this->db->where('store_id', $store_id)

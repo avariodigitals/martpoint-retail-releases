@@ -836,4 +836,5 @@ return [
 	'4.0.9.362v' => '4.0.9.362_physio_dashboard_and_marketing_navigation.sql',
 	'4.0.9.363v' => '4.0.9.363_physio_summary_email_and_discount_dates.sql',
 	'4.0.9.364v' => '4.0.9.364_pos_customer_and_sales_workflow.sql',
+	'4.0.9.365v' => '4.0.9.365_mobile_pos_location_and_invoice_email.sql',
 ];

@@ -28,6 +28,7 @@
     .sale-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
     .sale-meta { font-size: 13px; color: var(--mp-muted); margin: 3px 0; }
     .sale-meta i { margin-right: 4px; color: var(--mp-primary); width: 16px; }
+    .sale-address { overflow-wrap: anywhere; }
     .sale-actions { display: flex; gap: 8px; margin-top: 12px; }
     .action { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; font-size: 12px; font-weight: 600; text-decoration: none; color: #fff; }
     .action.view { background: #E0E7FF; color: var(--mp-primary); }
@@ -124,6 +125,23 @@
           <?php foreach($records as $r):
             $is_online_order = !empty($r->linked_online_order_id);
             $online_status = strtolower(trim((string)($r->online_order_status ?? '')));
+            $address_text = trim((string)($r->online_customer_address ?? ''));
+            $address_label = 'Address';
+            if($address_text !== ''){
+              $address_label = 'Shipping';
+            } else {
+              $address_text = trim((string)($r->sale_shipping_address ?? ''));
+              $address_city = trim((string)($r->sale_shipping_city ?? ''));
+              $address_postcode = trim((string)($r->sale_shipping_postcode ?? ''));
+              if($address_text !== '') $address_label = 'Shipping';
+              if($address_city !== '' || $address_postcode !== '') $address_text .= ($address_text !== '' ? "\n" : '') . trim($address_city . ' ' . $address_postcode);
+            }
+            if($address_text === ''){
+              $address_text = trim((string)($r->customer_address ?? ''));
+              $customer_city = trim((string)($r->customer_city ?? ''));
+              $customer_postcode = trim((string)($r->customer_postcode ?? ''));
+              if($customer_city !== '' || $customer_postcode !== '') $address_text .= ($address_text !== '' ? "\n" : '') . trim($customer_city . ' ' . $customer_postcode);
+            }
             $payment_status = strtolower(trim((string)($r->online_payment_status ?? '')));
             if($payment_status === '') $payment_status = strtolower(trim((string)($r->payment_status ?? 'unpaid')));
             $payment_label = ucwords(str_replace('_', ' ', $payment_status));
@@ -144,6 +162,7 @@
                     <div class="badge order-status" style="margin:2px 0 4px;">Order: <?= htmlspecialchars($online_status !== '' ? ucwords(str_replace('_', ' ', $online_status)) : '—', ENT_QUOTES, 'UTF-8'); ?></div>
                   <?php endif; ?>
                   <div class="sale-meta"><i class="fa fa-user"></i> <?= $r->customer_name ?: 'Walk-in'; ?></div>
+                  <?php if($address_text !== ''): ?><div class="sale-meta sale-address"><i class="fa fa-map-marker"></i> <?= htmlspecialchars($address_label, ENT_QUOTES, 'UTF-8'); ?>: <?= nl2br(htmlspecialchars($address_text, ENT_QUOTES, 'UTF-8')); ?></div><?php endif; ?>
                   <div class="sale-meta"><i class="fa fa-calendar"></i> <?= show_date($r->sales_date); ?></div>
                   <?php if(!empty($r->reference_no)): ?>
                     <div class="sale-meta"><i class="fa fa-hashtag"></i> <?= $r->reference_no; ?></div>

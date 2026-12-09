@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.364",
-    "previous_version": "4.0.9.363",
+    "version": "4.0.9.365",
+    "previous_version": "4.0.9.364",
     "release_date": "2026-12-09",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -3036,8 +3036,8 @@
         },
         {
             "path": "application/views/mobile/sales_invoice.php",
-            "hash": "a1a9a04d9575980cef9bc3232fb938dacd0920b1f4637773048073afe3d5aee8",
-            "size": 29231
+            "hash": "04a8124c5f043c9c9d1d5caf40ff3ee8ce81ea3a48a33117a4c526526218d678",
+            "size": 30312
         },
         {
             "path": "application/views/mobile/quotations.php",
@@ -3376,8 +3376,8 @@
         },
         {
             "path": "application/views/mobile/sales_list.php",
-            "hash": "06a0e99d67e4756f17cd2ba1a40de9111061bca054b46e27f5c16f26b6d740b1",
-            "size": 15745
+            "hash": "7b06b5766a6d5007ba22afae0706b0555b95606d4891bceb18582f075b9c24c6",
+            "size": 17225
         },
         {
             "path": "application/views/mobile/op_warranty.php",
@@ -3401,8 +3401,8 @@
         },
         {
             "path": "application/views/mobile/sale.php",
-            "hash": "358e041ffe3fcc74a221057e871f0df43abd5afb08087381f1ba8ef802a50fb2",
-            "size": 120380
+            "hash": "dee7c31fea15cbd0ab6686df20f82c4c1d391b6e8d42e9b9a8340ce7d581b940",
+            "size": 124513
         },
         {
             "path": "application/views/mobile/stock_transfer_receive.php",
@@ -4781,8 +4781,8 @@
         },
         {
             "path": "application/views/pos_desktop.php",
-            "hash": "551aa03e8e8b69fa05fd5c1b947cf9c1638feefe7f688e76d716fc7665fe7a68",
-            "size": 260276
+            "hash": "cbba06b801e279bb0cd89533a00808cf1be712e65f33d6d8845d7a646b025c32",
+            "size": 260294
         },
         {
             "path": "application/views/suppliers/desktop/list.php",
@@ -7311,8 +7311,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "a14d8cb060523a9ee1e450ddfe08f20fa9cff734c766cd91ee987179c7a4752b",
-            "size": 57076
+            "hash": "0d307987cc2db5a0edeb601aa69a2357b37bafb65ad713eebae64c7005b8206e",
+            "size": 57148
         },
         {
             "path": "application/config/routes.php",
@@ -8401,8 +8401,8 @@
         },
         {
             "path": "application/models/Sales_model.php",
-            "hash": "8bf30642909e8f673f3514386103b3e13aa7e3870b14076618c2b7105adb96ca",
-            "size": 140502
+            "hash": "40e2d22d9ab3ecf8240622dd5fd8e6f52813bc64503f5b027140bdadcd7f98c5",
+            "size": 142121
         },
         {
             "path": "application/models/Butchery_model.php",
@@ -9246,8 +9246,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "8f713053380ec36773bee1d7754a44eab3f5f9c1fec17587b3df678597a0450e",
-            "size": 464929
+            "hash": "6d7032ccdde9b1c89a3de40bab65b8d7a3c7e5742b20a0fe191a813b61233428",
+            "size": 468643
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13906,7 +13906,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "ce9dfdc98d6a6b8ed6d6222c435acdf5df184de34fd0d3ac69ee611bb2a633ac",
+            "hash": "89a3a452b02394921f6e700ec05753ce1dde1bcb871877fc6e1fd7b1109fe385",
             "size": 138085
         },
         {
@@ -21101,7 +21101,8 @@
         "4.0.9.361_physio_ward_edit_route.sql",
         "4.0.9.362_physio_dashboard_and_marketing_navigation.sql",
         "4.0.9.363_physio_summary_email_and_discount_dates.sql",
-        "4.0.9.364_pos_customer_and_sales_workflow.sql"
+        "4.0.9.364_pos_customer_and_sales_workflow.sql",
+        "4.0.9.365_mobile_pos_location_and_invoice_email.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21110,6 +21111,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "6179f58164fc3280c282405c8bac1583f2073797e55fc441aadd6b2eb1943a8a92ed51f3d48a1a10dc6fd97d5f0592f22c861571f668a08df677eb80d8f9d207",
-    "changelog": "Release 4.0.9.364"
+    "signature": "fdbef27c9c3305800ee2d11a6c33d2c32200ba864301963552f4814b2cb1fa73945697d057057103f85526d06341cb57dd7912789ed1e9d2000cce773e3c2000",
+    "changelog": "Release 4.0.9.365"
 }

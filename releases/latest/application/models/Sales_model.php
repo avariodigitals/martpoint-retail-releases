@@ -1365,7 +1365,7 @@ class Sales_model extends CI_Model {
 
 		// Send only issued invoices; draft saves never send or spend messaging credits.
 		$firstIssue = !$standard_invoice || !$invoiceFlow['previous'] || $invoiceFlow['previous']->sales_status==='Draft';
-		if(!$isInvoiceDraft && $firstIssue && $customer_id != 1){ // Edits do not re-send or re-charge for an issued invoice.
+		if(!$isInvoiceDraft && $firstIssue && $customer_id != 1 && empty($_POST['defer_mobile_pos_invoice_email'])){ // Edits do not re-send or re-charge for an issued invoice.
 			try {
 				$this->load->model('email_service');
 				$customer = get_customer_details($customer_id);
@@ -1410,6 +1410,42 @@ class Sales_model extends CI_Model {
 		} finally {if($invoiceTransactionOpen)$this->db->trans_rollback();}
 	}
 	//verify_save_and_update() function end
+
+	/** Send a newly issued Mobile POS invoice email after its checkout response. */
+	public function sendMobilePosInvoiceEmail($sales_id, $store_id){
+		$sales_id = (int)$sales_id;
+		$store_id = (int)$store_id;
+		if($sales_id < 1 || $store_id < 1) return false;
+
+		try {
+			$this->load->model('email_service');
+			$sales_rec = get_sales_details($sales_id);
+			if(!$sales_rec || (int)$sales_rec->customer_id === 1) return false;
+			$customer = $this->db->select('customer_name,email')->where('id', (int)$sales_rec->customer_id)
+				->where('store_id', $store_id)->limit(1)->get('db_customers')->row();
+			$invoiceRecipient = trim((string)($customer->email ?? ''));
+			if(!$customer || !$sales_rec || !filter_var($invoiceRecipient, FILTER_VALIDATE_EMAIL)) return false;
+
+			$this->email_service->sendTemplate(
+				'invoice_sent',
+				$invoiceRecipient,
+				[
+					'customer_name' => $customer->customer_name,
+					'invoice_number' => $sales_rec->sales_code,
+					'invoice_total' => store_number_format($sales_rec->grand_total),
+					'amount_paid' => store_number_format($sales_rec->paid_amount),
+					'amount_due' => store_number_format($sales_rec->grand_total - $sales_rec->paid_amount),
+					'invoice_link' => base_url('sales/print_invoice/' . $sales_id),
+					'store_name' => get_store_details()->store_name,
+				],
+				['related_module' => 'sales', 'related_record_id' => $sales_id]
+			);
+			return true;
+		} catch (Throwable $e) {
+			log_message('error', 'Mobile POS invoice email failed for sales_id ' . $sales_id . ': ' . $e->getMessage());
+			return false;
+		}
+	}
 
 	/**
 	 * The prescription lines on a bill, read before the bill is rewritten.
