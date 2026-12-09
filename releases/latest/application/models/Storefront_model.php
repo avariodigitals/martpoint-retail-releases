@@ -1112,6 +1112,17 @@ class Storefront_model extends CI_Model {
 				}
 			}
 		}
+		// Keep a first known delivery address on the customer's standard profile
+		// address for future orders, without replacing an address staff already
+		// maintain. The order itself remains the source of truth for its shipping
+		// address and is shown separately on invoices.
+		$orderAddress = trim((string)($order->customer_address ?? ''));
+		if($customerId > 0 && $orderAddress !== '' && $this->db->table_exists('db_customers')
+			&& $this->db->field_exists('address', 'db_customers')){
+			$this->db->where('id', $customerId)->where('store_id', (int)$order->store_id)
+				->group_start()->where('address IS NULL', null, false)->or_where("TRIM(address) = ''", null, false)->group_end()
+				->update('db_customers', ['address' => $orderAddress]);
+		}
 		if((int)$order->sales_id > 0){
 			if($customerId > 0 && $this->db->field_exists('customer_id', 'db_sales')){
 				$this->db->where('id', (int)$order->sales_id)->where('store_id', (int)$order->store_id)

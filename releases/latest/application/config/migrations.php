@@ -837,4 +837,11 @@ return [
 	'4.0.9.363v' => '4.0.9.363_physio_summary_email_and_discount_dates.sql',
 	'4.0.9.364v' => '4.0.9.364_pos_customer_and_sales_workflow.sql',
 	'4.0.9.365v' => '4.0.9.365_mobile_pos_location_and_invoice_email.sql',
+	'4.0.9.366v' => '4.0.9.366_online_order_addresses_on_desktop_invoices.sql',
+	// Keep mobile sales register compatible with customer schemas without postcode/city columns.
+	'4.0.9.367v' => '4.0.9.367_mobile_sales_list_optional_customer_address_fields.sql',
+	// Avoid collation errors when linking legacy online orders to sales codes.
+	'4.0.9.368v' => '4.0.9.368_mobile_sales_list_collation_safe_order_link.sql',
+	// Use the existing cashier POS receipt reprint feature on mobile/tablet sales list.
+	'4.0.9.369v' => '4.0.9.369_mobile_sales_list_cashier_reprint.sql',
 ];

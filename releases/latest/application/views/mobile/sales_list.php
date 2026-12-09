@@ -75,6 +75,7 @@
 </head>
 <body>
   <?php $is_cashier = (strpos(strtolower($this->session->userdata('role_name') ?: ''), 'cashier') !== false); ?>
+  <?php $cashier_reprint_enabled = $is_cashier && !empty($pos_receipt_reprint); ?>
   <div id="app">
     <section class="screen">
       <div class="topbar">
@@ -182,6 +183,8 @@
                 <a href="<?= base_url('mobile/sales_invoice/'.$r->id); ?>" class="action view"><i class="fa fa-eye"></i> View</a>
                 <?php if(!$is_cashier): ?>
                 <a href="<?= base_url('sales/print_invoice/'.$r->id); ?>" target="_blank" class="action print"><i class="fa fa-print"></i> Print</a>
+                <?php elseif($cashier_reprint_enabled): ?>
+                <a href="<?= base_url('sales/print_invoice_pos/'.(int)$r->id.'?reprint=1'); ?>" target="_blank" rel="noopener" class="action print"><i class="fa fa-print"></i> Reprint invoice</a>
                 <?php endif; ?>
               </div>
             </div>

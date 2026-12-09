@@ -847,9 +847,13 @@ class Mobile extends MY_Controller {
 		$data = $this->data;
 		$data['page_title'] = 'Sales List';
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
+		$data['pos_receipt_reprint'] = function_exists('mp_feature_enabled') && mp_feature_enabled('pos_receipt_reprint');
 		$store_id = get_current_store_id();
 
-		$this->db->select('a.id, a.sales_code, a.sales_date, a.reference_no, a.grand_total, a.paid_amount, a.payment_status, a.sales_status, a.customer_id, c.customer_name, c.address AS customer_address, c.city AS customer_city, c.postcode AS customer_postcode');
+		$this->db->select('a.id, a.sales_code, a.sales_date, a.reference_no, a.grand_total, a.paid_amount, a.payment_status, a.sales_status, a.customer_id, c.customer_name');
+		$this->db->select($this->db->field_exists('address', 'db_customers') ? 'c.address AS customer_address' : 'NULL AS customer_address', false);
+		$this->db->select($this->db->field_exists('city', 'db_customers') ? 'c.city AS customer_city' : 'NULL AS customer_city', false);
+		$this->db->select($this->db->field_exists('postcode', 'db_customers') ? 'c.postcode AS customer_postcode' : 'NULL AS customer_postcode', false);
 		$this->db->from('db_sales a');
 		$this->db->join('db_customers c', 'c.id = a.customer_id', 'left');
 		$this->db->where('a.store_id', $store_id);
@@ -870,7 +874,9 @@ class Mobile extends MY_Controller {
 			if($has_online_order_code){
 				$unlinked_order = $has_online_order_sales_id ? '(o.sales_id IS NULL OR o.sales_id = 0) AND ' : '';
 				$sale_link_missing = $has_sale_online_order_id ? '(a.online_order_id IS NULL OR a.online_order_id = 0) AND ' : '';
-				$online_order_links[] = '(' . $sale_link_missing . $unlinked_order . 'o.order_code = a.sales_code)';
+				// Fleet schemas can give these two legacy string columns different
+				// collations; binary comparison avoids MySQL's illegal-mix error.
+				$online_order_links[] = '(' . $sale_link_missing . $unlinked_order . 'BINARY o.order_code = BINARY a.sales_code)';
 			}
 			if($online_order_links){
 				$this->db->select('o.id AS linked_online_order_id');

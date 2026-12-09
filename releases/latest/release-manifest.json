@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.365",
-    "previous_version": "4.0.9.364",
-    "release_date": "2026-12-09",
+    "version": "4.0.9.369",
+    "previous_version": "4.0.9.365",
+    "release_date": "2026-12-10",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -3376,8 +3376,8 @@
         },
         {
             "path": "application/views/mobile/sales_list.php",
-            "hash": "7b06b5766a6d5007ba22afae0706b0555b95606d4891bceb18582f075b9c24c6",
-            "size": 17225
+            "hash": "0e72063a9eaa51c5db3e299dca905689dcf69fbd4a4d2012b9833ea5b33bb113",
+            "size": 17563
         },
         {
             "path": "application/views/mobile/op_warranty.php",
@@ -4461,8 +4461,8 @@
         },
         {
             "path": "application/views/print-sales-invoice-whatsapp.php",
-            "hash": "b166d03eee36853b2850a5c8499f2d1f4a65dc8b5523fd8feb4e5214834c95ed",
-            "size": 24140
+            "hash": "59e06fbc4a10eef00e8143679fea16d3ab5ac6412ce59f450d568f75ddaaf7fb",
+            "size": 27566
         },
         {
             "path": "application/views/purchase_return.php",
@@ -6136,8 +6136,8 @@
         },
         {
             "path": "application/views/sal-invoice.php",
-            "hash": "cd704b707e633a71e145820ce7c51d64c04826708b602df7b2635f8ec36daebf",
-            "size": 32203
+            "hash": "6b8f6542583b3e9abb63b99c07f4e8e9dd439078ae98ed74f2727fc72355c161",
+            "size": 34959
         },
         {
             "path": "application/views/package-list.php",
@@ -7311,8 +7311,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "0d307987cc2db5a0edeb601aa69a2357b37bafb65ad713eebae64c7005b8206e",
-            "size": 57148
+            "hash": "ea2e1a7f797fd2cacb595e73c9b80c698bbe836afa5f3993cfe160fb97ce677c",
+            "size": 57714
         },
         {
             "path": "application/config/routes.php",
@@ -8381,8 +8381,8 @@
         },
         {
             "path": "application/models/Storefront_model.php",
-            "hash": "00bed2d47edc28f58bcb4a9ba8e8ccd22b85222edd3517e6f808acebcedf08f6",
-            "size": 213669
+            "hash": "f76972141b76d4aa0a93a6c60dcbc95a53b3555be54b42890371e53f9da13350",
+            "size": 214422
         },
         {
             "path": "application/models/Pharmacy_batch_report_model.php",
@@ -9246,8 +9246,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "6d7032ccdde9b1c89a3de40bab65b8d7a3c7e5742b20a0fe191a813b61233428",
-            "size": 468643
+            "hash": "3f94d3d6125d0e558b76eb632dd33398d97f393e27ac634eeb4dd78b32035238",
+            "size": 469249
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13906,7 +13906,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "89a3a452b02394921f6e700ec05753ce1dde1bcb871877fc6e1fd7b1109fe385",
+            "hash": "840d5024fda1a28acd39268a543d4b82feadfe1d1296ddf58c5bb6496dc05e61",
             "size": 138085
         },
         {
@@ -21102,7 +21102,11 @@
         "4.0.9.362_physio_dashboard_and_marketing_navigation.sql",
         "4.0.9.363_physio_summary_email_and_discount_dates.sql",
         "4.0.9.364_pos_customer_and_sales_workflow.sql",
-        "4.0.9.365_mobile_pos_location_and_invoice_email.sql"
+        "4.0.9.365_mobile_pos_location_and_invoice_email.sql",
+        "4.0.9.366_online_order_addresses_on_desktop_invoices.sql",
+        "4.0.9.367_mobile_sales_list_optional_customer_address_fields.sql",
+        "4.0.9.368_mobile_sales_list_collation_safe_order_link.sql",
+        "4.0.9.369_mobile_sales_list_cashier_reprint.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21111,6 +21115,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "fdbef27c9c3305800ee2d11a6c33d2c32200ba864301963552f4814b2cb1fa73945697d057057103f85526d06341cb57dd7912789ed1e9d2000cce773e3c2000",
-    "changelog": "Release 4.0.9.365"
+    "signature": "f8b2063a23166a1ec5bf7bda073af47eabdc5235fc417c293eb214423fccb304db5e2612ee20f94ed01ef05bf4ba3f279a4f5384b6c44c910f34a2e41b45750d",
+    "changelog": "Release 4.0.9.369"
 }

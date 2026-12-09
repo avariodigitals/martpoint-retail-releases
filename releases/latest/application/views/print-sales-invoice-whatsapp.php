@@ -144,6 +144,67 @@ $customer_address_parts = array_filter([
   trim((string)$customer_country),
   trim((string)$customer_postcode),
 ]);
+$shipping_address_parts = [];
+$print_store_id = (int)($res3->store_id ?? get_current_store_id());
+$print_shipping_address = '';
+if($this->db->table_exists('db_online_orders') && $this->db->field_exists('customer_address', 'db_online_orders')){
+  $onlineOrderRow = null;
+  if($this->db->field_exists('online_order_id', 'db_sales')){
+    $saleOrderRow = $this->db->select('online_order_id')->where('id', (int)$sales_id)
+      ->where('store_id', $print_store_id)->get('db_sales')->row();
+    $onlineOrderId = (int)($saleOrderRow->online_order_id ?? 0);
+    if($onlineOrderId > 0){
+      $onlineOrderRow = $this->db->select('customer_address')->where('id', $onlineOrderId)
+        ->where('store_id', $print_store_id)->get('db_online_orders')->row();
+    }
+  }
+  if(!$onlineOrderRow && $this->db->field_exists('sales_id', 'db_online_orders')){
+    $onlineOrderRow = $this->db->select('customer_address')->where('sales_id', (int)$sales_id)
+      ->where('store_id', $print_store_id)->order_by('id', 'desc')->limit(1)->get('db_online_orders')->row();
+  }
+  if(!$onlineOrderRow && $this->db->field_exists('order_code', 'db_online_orders')){
+    $orderCodes = array_values(array_unique(array_filter([
+      trim((string)($res3->sales_code ?? '')),
+      trim((string)($res3->reference_no ?? ''))
+    ])));
+    if($orderCodes){
+      $legacyQuery = $this->db->select('customer_address')->where('store_id', $print_store_id)
+        ->where_in('order_code', $orderCodes);
+      if($this->db->field_exists('sales_id', 'db_online_orders')){
+        $legacyQuery->group_start()->where('sales_id', 0)->or_where('sales_id IS NULL', null, false)->group_end();
+      }
+      $onlineOrderRow = $legacyQuery->order_by('id', 'desc')->limit(1)->get('db_online_orders')->row();
+    }
+  }
+  $print_shipping_address = trim((string)($onlineOrderRow->customer_address ?? ''));
+}
+if($print_shipping_address !== ''){
+  $shipping_address_parts = [$print_shipping_address];
+} else {
+  $saleShippingId = 0;
+  if($this->db->field_exists('shippingaddress_id', 'db_sales')){
+    $saleAddressRow = $this->db->select('shippingaddress_id')->where('id', (int)$sales_id)
+      ->where('store_id', $print_store_id)->get('db_sales')->row();
+    $saleShippingId = (int)($saleAddressRow->shippingaddress_id ?? 0);
+  }
+  if($saleShippingId <= 0) $saleShippingId = (int)($res3->shippingaddress_id ?? 0);
+  if($saleShippingId > 0 && $this->db->table_exists('db_shippingaddress')){
+    $shippingFields = $this->db->select('a.address,a.city,a.postcode,s.state,c.country')
+      ->from('db_shippingaddress a')->join('db_states s', 's.id = a.state_id', 'left')
+      ->join('db_country c', 'c.id = a.country_id', 'left')->where('a.id', $saleShippingId);
+    if($this->db->field_exists('store_id', 'db_shippingaddress')) $shippingFields->where('a.store_id', $print_store_id);
+    $shippingRow = $shippingFields->get()->row();
+    if($shippingRow){
+      $shipping_address_parts = array_values(array_filter([
+        trim((string)($shippingRow->address ?? '')),
+        trim((string)($shippingRow->city ?? '')),
+        trim((string)($shippingRow->state ?? '')),
+        trim((string)($shippingRow->country ?? '')),
+        trim((string)($shippingRow->postcode ?? '')),
+      ]));
+    }
+  }
+}
 $customer_gst_no = $res3->gstin;
 $customer_tax_number = $res3->tax_number;
 $sales_date = $res3->sales_date;
@@ -266,6 +327,7 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
         <?php if(!empty($customer_mobile) && !empty($customer_email)): ?> | <?php endif; ?>
         <?php if(!empty($customer_email)): ?>Email: <?= $customer_email; ?><?php endif; ?>
         <?php if(!empty($customer_address_parts)): ?><br><?= $this->lang->line('address'); ?>: <?= htmlspecialchars(implode(', ', $customer_address_parts), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
+        <?php if(!empty($shipping_address_parts)): ?><br><strong>Shipping:</strong> <?= htmlspecialchars(implode(', ', $shipping_address_parts), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
         <?php if(!empty($customer_gst_no) && gst_number()): ?> | <?= $this->lang->line('gst_number'); ?>: <?= $customer_gst_no; ?><?php endif; ?>
       </div>
     </td>

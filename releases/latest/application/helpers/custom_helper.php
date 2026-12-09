@@ -3,7 +3,7 @@
     return false;
   }
   function app_version(){
-    return '4.0.9.365';
+    return '4.0.9.369';
   }
 
   /** Read settings without consuming a query another screen is building. */
