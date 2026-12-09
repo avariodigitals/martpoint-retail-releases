@@ -1383,8 +1383,8 @@ class Dashboard_model extends CI_Model
 	}
 
 	/** Clinical activity and cash overview for a physiotherapy workspace. */
-	public function get_physio_daily_summary($date = null, $date_to = null){
-		$storeId = (int)get_current_store_id();
+	public function get_physio_daily_summary($date = null, $date_to = null, $storeId = null){
+		$storeId = (int)($storeId ?: get_current_store_id());
 		$date = $date ?: date('Y-m-d');
 		$date_to = $date_to ?: $date;
 		$range = ($date !== $date_to);

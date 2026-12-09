@@ -2804,6 +2804,9 @@ class Mobile extends MY_Controller {
 		$limit = is_numeric($limit) ? min((int)$limit, 200) : 20;
 		$store_id = get_current_store_id();
 		$bundleSelect = $this->db->field_exists('is_bundle', 'db_items') ? ', a.is_bundle' : '';
+		$discountStartDate = $this->db->field_exists('discount_start_date', 'db_items') ? 'a.discount_start_date' : 'NULL';
+		$discountEndDate = $this->db->field_exists('discount_end_date', 'db_items') ? 'a.discount_end_date' : 'NULL';
+		$discountDateSelect = ', '.$discountStartDate.' AS discount_start_date, '.$discountEndDate.' AS discount_end_date';
 		// Column probes happen before the query builder opens: field_exists() runs
 		// its own lookup and would otherwise discard the conditions being built.
 		$partRefColumns = [];
@@ -2816,7 +2819,7 @@ class Mobile extends MY_Controller {
 		}
 
 		if($recent == 1){
-			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount, a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name, COUNT(c.id) as sold_count'.$bundleSelect, false);
+			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount'.$discountDateSelect.', a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name, COUNT(c.id) as sold_count'.$bundleSelect, false);
 			$this->db->from('db_items a');
 		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
 			$this->db->join('db_tax b', 'b.id = a.tax_id', 'left');
@@ -2834,7 +2837,7 @@ class Mobile extends MY_Controller {
 			$this->db->limit(10);
 		}
 		else {
-			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount, a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name'.$bundleSelect, false);
+			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount'.$discountDateSelect.', a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name'.$bundleSelect, false);
 			$this->db->from('db_items a');
 		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
 			$this->db->join('db_tax b', 'b.id = a.tax_id', 'left');
@@ -2878,7 +2881,7 @@ class Mobile extends MY_Controller {
 				$row->is_bundle = !empty($row->is_bundle);
 				$row->original_price = (float)$base_price;
 				$itemDiscount = (float)($row->discount ?? 0);
-				if($itemDiscount > 0){
+				if($itemDiscount > 0 && mp_item_discount_dates_active($row)){
 					$discountType = strtolower((string)($row->discount_type ?? ''));
 					if($discountType === 'finalprice') $base_price = min((float)$base_price, max(0, $itemDiscount));
 					else {

@@ -381,7 +381,11 @@ class Email_settings extends MY_Controller {
 		$errors = [];
 
 		if($type === 'daily_summary'){
-			$reportData = $this->dashboard_model->get_daily_summary($date);
+			if(!function_exists('physio_enabled')) $this->load->helper('physio');
+			$isPhysio = function_exists('physio_enabled') && physio_enabled($storeId);
+			$reportData = $isPhysio
+				? $this->dashboard_model->get_physio_daily_summary($date,null,$storeId)
+				: $this->dashboard_model->get_daily_summary($date);
 			if(!$reportData['has_data']){
 				$this->report_schedule_model->updateLastRun($schedule->id);
 				return ['status' => 'skipped', 'message' => 'No business data for today'];
@@ -402,6 +406,12 @@ class Email_settings extends MY_Controller {
 			foreach($emails as $email){
 				if(!filter_var($email, FILTER_VALIDATE_EMAIL)) continue;
 				if($type === 'daily_summary'){
+					if(isset($reportData['sessions'])){
+						$res = $this->email_service->sendPhysioDailySummary($email,$storeName,$date,$reportData,
+							array('related_module'=>$type,'related_record_id'=>$date));
+						if(!$res['success']) $errors[] = "Email to {$email}: " . $res['message'];
+						continue;
+					}
 					$topProducts = $this->_buildTopProductsHtml($reportData['top_products'] ?? []);
 					$lowStock = $this->_buildLowStockHtml($reportData['low_stock_items'] ?? []);
 					$res = $this->email_service->sendTemplate(
@@ -485,6 +495,18 @@ class Email_settings extends MY_Controller {
 
 	protected function _buildWhatsAppMessage($type, $storeName, $date, $reportData, $template){
 		if($type === 'daily_summary'){
+			if(isset($reportData['sessions'])){
+				return "*Daily Practice Summary*\n\nStore: {$storeName}\nDate: ".show_date($date)
+					."\n\n*Open Sessions:* ".(int)$reportData['sessions']['open']
+					."\n*Completed Sessions:* ".(int)$reportData['sessions']['completed']
+					."\n*Appointments:* ".(int)$reportData['appointments']['total']
+					."\n*Patient Visits:* ".(int)$reportData['visits']['total']
+					."\n*New Patients:* ".(int)$reportData['new_patients']
+					."\n*Patient Revenue:* ".number_format((float)$reportData['revenue'],2)
+					."\n*Expenses:* ".number_format((float)$reportData['expenses'],2)
+					."\n*Net Position:* ".number_format((float)$reportData['net_position'],2)
+					."\n\nView Report:\n".base_url('dashboard/daily_summary?date='.$date);
+			}
 			$msg = "*MartPoint Daily Report*\n\n";
 			$msg .= "Store: " . $storeName . "\n";
 			$msg .= "Date: " . show_date($date) . "\n\n";

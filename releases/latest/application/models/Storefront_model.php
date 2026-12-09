@@ -2573,8 +2573,7 @@ class Storefront_model extends CI_Model {
 		} elseif(empty($prod->is_bundle)){
 			if($policy['source'] === 'customer') $price = Customer_pricing_model::adjust($base, $policy['direction'], $policy['percent'], $policy['decimals']);
 			$today = date('Y-m-d');
-			$discountDatesActive = (empty($prod->discount_start_date) || $prod->discount_start_date <= $today)
-				&& (empty($prod->discount_end_date) || $prod->discount_end_date >= $today);
+			$discountDatesActive = mp_item_discount_dates_active($prod, $today);
 			$discount = $discountDatesActive ? (float)($prod->discount ?? 0) : 0;
 			$discountType = strtolower((string)($prod->discount_type ?? ''));
 			if($discount > 0){

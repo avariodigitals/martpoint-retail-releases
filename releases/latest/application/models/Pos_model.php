@@ -157,7 +157,9 @@ class Pos_model extends CI_Model {
 
       // Barcode / Unit-specific lookup (by barcode_id, barcode, serial, or imei)
       if((!empty($barcode_id) || !empty($barcode)) && !$selected_unit){
-        $this->db->select('b.*, a.item_name, a.tax_id, a.tax_type, a.discount_type, a.discount, a.service_bit, t.tax, t.tax_name');
+        $discountStartDate = $this->db->field_exists('discount_start_date', 'db_items') ? 'a.discount_start_date' : 'NULL';
+        $discountEndDate = $this->db->field_exists('discount_end_date', 'db_items') ? 'a.discount_end_date' : 'NULL';
+        $this->db->select('b.*, a.item_name, a.tax_id, a.tax_type, a.discount_type, a.discount, '.$discountStartDate.' AS discount_start_date, '.$discountEndDate.' AS discount_end_date, a.service_bit, t.tax, t.tax_name');
         $this->db->from('db_item_barcodes b');
         $this->db->join('db_items a', 'a.id = b.item_id', 'left');
         $this->db->join('db_tax t', 't.id = a.tax_id', 'left');
@@ -177,7 +179,7 @@ class Pos_model extends CI_Model {
           }
           $sales_price = ($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($bc_data->mrp) && $bc_data->mrp > 0) ? $bc_data->mrp : $bc_data->sales_price;
           $sales_price = get_price_level_price($customer_id, $sales_price, $bc_data->sales_price);
-		  if(!mp_customer_has_group($customer_id) && (float)($bc_data->discount ?? 0) > 0){
+		  if(!mp_customer_has_group($customer_id) && (float)($bc_data->discount ?? 0) > 0 && mp_item_discount_dates_active($bc_data, $today)){
 			  $discountValue = (float)$bc_data->discount;
 			  $discountType = strtolower((string)($bc_data->discount_type ?? ''));
 			  if($discountType === 'finalprice') $sales_price = min((float)$sales_price, max(0, $discountValue));
@@ -234,7 +236,7 @@ class Pos_model extends CI_Model {
 	      // the price used when the item is opened into the cart.
 	      $original_effective_price = (float)$effective_price;
 	      $item_discount_amount = 0;
-	      if(!mp_customer_has_group($customer_id) && (float)($res1->discount ?? 0) > 0){
+	      if(!mp_customer_has_group($customer_id) && (float)($res1->discount ?? 0) > 0 && mp_item_discount_dates_active($res1, $today)){
 		  $itemDiscount = (float)$res1->discount;
 		  $itemDiscountType = strtolower((string)($res1->discount_type ?? ''));
 		  if($itemDiscountType === 'finalprice'){
@@ -431,12 +433,19 @@ class Pos_model extends CI_Model {
 	        			? (($price_type == 'wholesale' && !empty($default_unit->wholesale_price) && $default_unit->wholesale_price > 0)
 	        			    ? $default_unit->wholesale_price
 	        			    : $default_unit->selling_price)
-	        		: (($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($res2->mrp) && $res2->mrp > 0) ? $res2->mrp : $res2->sales_price);
+				: (($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($res2->mrp) && $res2->mrp > 0) ? $res2->mrp : $res2->sales_price);
 				if(!empty($res2->is_bundle)){
 					if(!isset($this->extras_model)) $this->load->model('Extras_model', 'extras_model');
 					$display_price = $this->extras_model->bundleUnitPrice($res2, $store_id);
 				}
 				$item_sales_price = get_price_level_price($customer_id,$display_price,$default_unit ? $default_unit->wholesale_price : $res2->sales_price);
+				if(!mp_customer_has_group($customer_id) && (float)$discount > 0 && mp_item_discount_dates_active($res2, $today)){
+					$itemDiscount = (float)$discount;
+					$discountType = strtolower((string)($discount_type ?? ''));
+					if($discountType === 'finalprice') $item_sales_price = min((float)$item_sales_price, max(0, $itemDiscount));
+					elseif($discountType === 'percentage') $item_sales_price = max(0, (float)$item_sales_price * (1 - min(100, max(0, $itemDiscount)) / 100));
+					else $item_sales_price = max(0, (float)$item_sales_price - min((float)$item_sales_price, max(0, $itemDiscount)));
+				}
 				$item_sales_price = number_format($item_sales_price,decimals(),'.','');
 
 	        	$item_cost = ($default_unit && !empty($default_unit->purchase_price)) ? $default_unit->purchase_price : $res2->purchase_price;

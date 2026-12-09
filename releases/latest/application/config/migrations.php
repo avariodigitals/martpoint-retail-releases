@@ -834,4 +834,5 @@ return [
 	'4.0.9.361v' => '4.0.9.361_physio_ward_edit_route.sql',
 	// Add the Physio daily clinical/financial summary and permission-gated marketing navigation.
 	'4.0.9.362v' => '4.0.9.362_physio_dashboard_and_marketing_navigation.sql',
+	'4.0.9.363v' => '4.0.9.363_physio_summary_email_and_discount_dates.sql',
 ];

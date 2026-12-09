@@ -968,11 +968,27 @@ class Dashboard extends MY_Controller {
 
 		$this->load->model('dashboard_model');
 		$this->load->model('email_service');
+		if(!function_exists('physio_enabled')) $this->load->helper('physio');
+		$isPhysio = function_exists('physio_enabled') && physio_enabled();
 
-		$summary = (!empty($date_to) && $date_to !== $date)
-			? $this->dashboard_model->get_daily_summary($date, $date_to)
-			: $this->dashboard_model->get_daily_summary($date);
+		$summary = $isPhysio
+			? $this->dashboard_model->get_physio_daily_summary($date, (!empty($date_to) && $date_to !== $date) ? $date_to : $date)
+			: ((!empty($date_to) && $date_to !== $date)
+				? $this->dashboard_model->get_daily_summary($date, $date_to)
+				: $this->dashboard_model->get_daily_summary($date));
 		$store_rec = get_store_details();
+		if($isPhysio){
+			$result = $this->email_service->sendPhysioDailySummary(
+				$to_email,
+				$store_rec->store_name ?? 'Physio Workspace',
+				$summary['date_label'] ?? $date,
+				$summary,
+				array('related_module'=>'daily_summary','related_record_id'=>$date . ($date_to ? '_' . $date_to : ''))
+			);
+			if(!empty($result['success'])) echo json_encode(array('status'=>'success','message'=>'Practice summary email sent successfully'));
+			else echo json_encode(array('status'=>'fallback','message'=>$result['message'] ?? 'Email could not be sent'));
+			return;
+		}
 
 		$reportDateLabel = $summary['date_label'];
 

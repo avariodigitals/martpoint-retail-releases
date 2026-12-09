@@ -175,6 +175,8 @@ class Pos extends MY_Controller {
 			$onlinePrice = $itemColumn('online_price', 'NULL');
 			$discountType = $itemColumn('discount_type', "'Percentage'");
 			$discount = $itemColumn('discount', '0');
+			$discountStartDate = $itemColumn('discount_start_date', 'NULL');
+			$discountEndDate = $itemColumn('discount_end_date', 'NULL');
 		$purchasePrice = $itemColumn('purchase_price', '0');
 			$notForSale = $itemColumn('not_for_sale', '0');
 			$serviceBit = $itemColumn('service_bit', '0');
@@ -215,7 +217,7 @@ class Pos extends MY_Controller {
 		$catalogue_page_size = 40;
 			$products_query = $this->db->query("
 				SELECT a.id, a.item_name AS name, $cataloguePrice AS price,
-		       a.sales_price AS wholesale, $mrp AS mrp, $onlinePrice AS online_price, $discountType AS discount_type, $discount AS discount, $purchasePrice AS purchase_price,
+		       a.sales_price AS wholesale, $mrp AS mrp, $onlinePrice AS online_price, $discountType AS discount_type, $discount AS discount, $discountStartDate AS discount_start_date, $discountEndDate AS discount_end_date, $purchasePrice AS purchase_price,
 			       c.category_name AS category, $categoryImage AS category_image,
 			       a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
 			       COALESCE(a.alert_qty, 0) AS alert_qty,
@@ -362,7 +364,7 @@ class Pos extends MY_Controller {
 			$p['original_price'] = $p['price'];
 			// Item-level discounts are the always-on sale price source. Active
 			// promotions are layered below using the same engine as item lookup.
-			if($p['discount'] > 0){
+			if($p['discount'] > 0 && mp_item_discount_dates_active($p, $today)){
 				$discountType = strtolower($p['discount_type']);
 				if($discountType === 'finalprice'){
 					$p['price'] = min($p['price'], max(0, $p['discount']));
@@ -576,6 +578,8 @@ class Pos extends MY_Controller {
 		$online_price = $item_column('online_price', 'NULL');
 		$discount_type = $item_column('discount_type', "'Percentage'");
 		$discount = $item_column('discount', '0');
+		$discount_start_date = $item_column('discount_start_date', 'NULL');
+		$discount_end_date = $item_column('discount_end_date', 'NULL');
 		$purchase_price = $item_column('purchase_price', '0');
 		$not_for_sale = $item_column('not_for_sale', '0');
 		$service_bit = $item_column('service_bit', '0');
@@ -655,7 +659,7 @@ class Pos extends MY_Controller {
 		}
 
 		$select_from = "SELECT a.id, a.item_name AS name, $catalogue_price AS price,
-			a.sales_price AS wholesale, $mrp AS mrp, $online_price AS online_price, $discount_type AS discount_type, $discount AS discount, $purchase_price AS purchase_price,
+			a.sales_price AS wholesale, $mrp AS mrp, $online_price AS online_price, $discount_type AS discount_type, $discount AS discount, $discount_start_date AS discount_start_date, $discount_end_date AS discount_end_date, $purchase_price AS purchase_price,
 			c.category_name AS category, $category_image AS category_image,
 			a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
 			COALESCE(a.alert_qty,0) AS alert_qty, a.tax_id, a.tax_type,
@@ -685,7 +689,7 @@ class Pos extends MY_Controller {
 				$fallback_brand_id = isset($item_fields['brand_id']) ? 'a.brand_id' : '0';
 				$fallback_from = "SELECT a.id, a.item_name AS name, $catalogue_price AS price,
 					a.sales_price AS wholesale, $mrp AS mrp, $online_price AS online_price,
-					$discount_type AS discount_type, $discount AS discount, $purchase_price AS purchase_price,
+					$discount_type AS discount_type, $discount AS discount, $discount_start_date AS discount_start_date, $discount_end_date AS discount_end_date, $purchase_price AS purchase_price,
 					c.category_name AS category, $category_image AS category_image,
 					a.category_id, $fallback_brand_id AS brand_id, a.sku, a.item_code, u.unit_name AS unit,
 					COALESCE(a.alert_qty,0) AS alert_qty, a.tax_id, a.tax_type,
@@ -737,7 +741,7 @@ class Pos extends MY_Controller {
 			$p['price']=(float)$p['price']; $p['wholesale']=(float)$p['wholesale']; $p['mrp']=(float)($p['mrp']??0);
 			$p['online_price']=(float)($p['online_price']??0); $p['discount']=(float)($p['discount']??0);
 			$p['discount_type']=(string)($p['discount_type']??'Percentage'); $p['original_price']=$p['price'];
-			if($p['discount']>0){
+			if($p['discount']>0 && mp_item_discount_dates_active($p, $today)){
 				$type=strtolower($p['discount_type']);
 				if($type==='finalprice') $p['price']=min($p['price'],max(0,$p['discount']));
 				elseif($type==='percentage') $p['price']=max(0,$p['price']-($p['price']*($p['discount']/100)));

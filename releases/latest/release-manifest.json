@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.362",
-    "previous_version": "4.0.9.361",
-    "release_date": "2026-12-08",
+    "version": "4.0.9.363",
+    "previous_version": "4.0.9.362",
+    "release_date": "2026-12-09",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -7296,8 +7296,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "d12de7c3cdb706a3ff4aafa8137b8cae0a309013acd82351c881833d49238228",
-            "size": 56936
+            "hash": "99341b09ef5649781543e0b9295e80493147a218b7105c3c6654bbfa3a8bfb72",
+            "size": 57010
         },
         {
             "path": "application/config/routes.php",
@@ -7771,8 +7771,8 @@
         },
         {
             "path": "application/models/Pos_model.php",
-            "hash": "f87ccf8b7e3a3669064874d3ae8494f761b976ddc20b788a7ac65ef744b08f77",
-            "size": 97575
+            "hash": "ba2b962f937e2dfc0fb4f5dd48e6f5374eddb27fac2c24815e8b7552bd45e323",
+            "size": 98604
         },
         {
             "path": "application/models/Patient_billing_model.php",
@@ -8071,8 +8071,8 @@
         },
         {
             "path": "application/models/Dashboard_model.php",
-            "hash": "8b0b3ed7c525d2ae29720c0109918023d1b4b57729549fc6d0ba6b9b1dc0c93f",
-            "size": 66984
+            "hash": "93e4ddab126ecc400da2970b7d88911c6466620af26d2a649fe75d506a85be6c",
+            "size": 67015
         },
         {
             "path": "application/models/Membership_model.php",
@@ -8331,8 +8331,8 @@
         },
         {
             "path": "application/models/Email_service.php",
-            "hash": "7e57efeb602f1d5eeb35b9077d842e1790249c16426d1b5704ca726eca23c2ee",
-            "size": 14956
+            "hash": "4ebd2c9bde5f58dfbaa60ced0fb13c035f6c98e12d956fc07e38dc445b2b490d",
+            "size": 18739
         },
         {
             "path": "application/models/Currency_model.php",
@@ -8366,8 +8366,8 @@
         },
         {
             "path": "application/models/Storefront_model.php",
-            "hash": "0ee8b41fb5b721786f56dfc20330055ae282dc8953cef762103482609f3089ac",
-            "size": 213779
+            "hash": "00bed2d47edc28f58bcb4a9ba8e8ccd22b85222edd3517e6f808acebcedf08f6",
+            "size": 213669
         },
         {
             "path": "application/models/Pharmacy_batch_report_model.php",
@@ -8786,8 +8786,8 @@
         },
         {
             "path": "application/controllers/Dashboard.php",
-            "hash": "f5d17237de843001ee2d57b980d339b1320fd7cd5c2103d9337f99bead6bb517",
-            "size": 69723
+            "hash": "384388fadb3ee0734a39c68326a690599337fb6610debece921db400f508806e",
+            "size": 70589
         },
         {
             "path": "application/controllers/Feedback.php",
@@ -8946,8 +8946,8 @@
         },
         {
             "path": "application/controllers/Cron.php",
-            "hash": "7c3435ea95a122cf4489471bb8b08ab3ab6b5639a496a3673648db1837e0a09c",
-            "size": 49614
+            "hash": "98feef32f18db9a74ff6dcbd49804bf3ed18f7cce6354db6cebdab2f59c08ba5",
+            "size": 50993
         },
         {
             "path": "application/controllers/Marketing.php",
@@ -9156,8 +9156,8 @@
         },
         {
             "path": "application/controllers/Pos.php",
-            "hash": "5f6b9e268fa80a382ab58d5d18ba2f9bad6961408858c61d4e9a17251dab2920",
-            "size": 59961
+            "hash": "cf5e55a6affe14846d4b12f0f9d3acfcbe22c33ab193a1926eb4249c0e31ebe3",
+            "size": 60573
         },
         {
             "path": "application/controllers/Services.php",
@@ -9201,8 +9201,8 @@
         },
         {
             "path": "application/controllers/Email_settings.php",
-            "hash": "8716979232d9745d845cedb88144f0bae9e1681e3677095e97047b99f6f65577",
-            "size": 21866
+            "hash": "7dc6b6a6a97b51eb75bc243ae04d5c948478cad62d204ca2a7e0c0187901cd35",
+            "size": 23184
         },
         {
             "path": "application/controllers/Sms.php",
@@ -9231,8 +9231,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "8dd7cd29945893aba041024527e5282b82ba6209962c15b0bdbb0da291fbeb1c",
-            "size": 459518
+            "hash": "b18f122f909e1dde286315eb0aadcde468536d49c90427fc5174076fb1ff6316",
+            "size": 459951
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13891,7 +13891,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "039cc1605c1d59e1dbba7c0e9caac3059a94f81e8a7b782614377f1e41c119da",
+            "hash": "7f241568b6042de6ac79f2c344db2b809e26a3c39bcf8ceb29d9c620b5b1808c",
             "size": 138085
         },
         {
@@ -14021,8 +14021,8 @@
         },
         {
             "path": "application/helpers/retail_pricing_helper.php",
-            "hash": "f644f0df76b73651a9c81e72bd3daea5046865e026737967df4d9a7e56edc0ab",
-            "size": 1830
+            "hash": "a8a37e4ebc3bc80ffc58988af90138f6e5a2c87204ada20ca120d43274b22e73",
+            "size": 2354
         },
         {
             "path": "application/helpers/appinfo_helper.php",
@@ -21084,7 +21084,8 @@
         "4.0.9.359_order_payment_dismissal_responsiveness.sql",
         "4.0.9.360_order_payment_dismissal_delivery.sql",
         "4.0.9.361_physio_ward_edit_route.sql",
-        "4.0.9.362_physio_dashboard_and_marketing_navigation.sql"
+        "4.0.9.362_physio_dashboard_and_marketing_navigation.sql",
+        "4.0.9.363_physio_summary_email_and_discount_dates.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21093,6 +21094,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "f79fc0900c6686640fce15e1cb42b5c4eae3ef3f34dd692811f2a5efa16415b6e2e108ebecea3d7c3648129d5cb770d24031bf8b429700be7011e3b73dcaee03",
-    "changelog": "Release 4.0.9.362"
+    "signature": "6e044a74b6ab08d01081f53dbd638b7e543b32ba546fee3d7705408e2f83be2e2828f94920b8143c888e7bbae0fdff26e0de78c432093a4968d4a041278cbb08",
+    "changelog": "Release 4.0.9.363"
 }

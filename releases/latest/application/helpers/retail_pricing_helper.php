@@ -33,3 +33,19 @@ function mp_apply_retail_markup(array $data, array $config, $wholesale_key = 'sa
     }
     return $data;
 }
+
+function mp_item_discount_dates_active($item, $as_of_date = null) {
+    if (is_array($item)) {
+        $start = $item['discount_start_date'] ?? null;
+        $end = $item['discount_end_date'] ?? null;
+    } elseif (is_object($item)) {
+        $start = $item->discount_start_date ?? null;
+        $end = $item->discount_end_date ?? null;
+    } else {
+        $start = $end = null;
+    }
+
+    $today = $as_of_date ?: date('Y-m-d');
+    return (empty($start) || $start <= $today)
+        && (empty($end) || $end >= $today);
+}
