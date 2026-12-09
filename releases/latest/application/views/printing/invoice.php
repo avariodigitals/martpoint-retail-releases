@@ -52,6 +52,7 @@
             <div class="col-sm-6"><div class="form-group">
               <label>Client</label>
               <input type="text" class="form-control" value="<?= htmlspecialchars($customer->customer_name ?? 'Walk-in'); ?>" readonly style="background:#F5F5F4">
+              <?php if (!empty($customer->address)): ?><small class="text-muted" style="display:block;margin-top:5px"><strong><?= $this->lang->line('address'); ?>:</strong> <?= nl2br(htmlspecialchars(trim((string)$customer->address), ENT_QUOTES, 'UTF-8')); ?></small><?php endif; ?>
               <?php if (empty($customer->id)): ?><small class="text-muted">No client on this invoice.</small><?php endif; ?>
             </div></div>
             <div class="col-sm-6"><div class="form-group">

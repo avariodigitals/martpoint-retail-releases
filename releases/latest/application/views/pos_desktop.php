@@ -1754,6 +1754,7 @@ $pos_json = static function ($value) {
         <?php endif; ?>
         <div class="customer-select">
           <div id="customerNameDisplay" class="customer-name-display" style="font-size:14px;font-weight:600;color:var(--mp-ink);padding:8px 0;"><?= $mp_is_pharmacy ? 'Walk-in Patient' : 'Walk-in Customer'; ?></div>
+          <div id="customerContactSummary" style="font-size:12px;color:var(--mp-muted);margin-top:-5px;"></div>
           <div id="customerBalanceInfo" style="display:none;font-size:12px;font-weight:500;padding:2px 0 6px;"></div>
           <input type="text" id="customerSearchInput" class="customer-search" placeholder="Search <?= $mp_is_pharmacy ? 'patient' : 'customer'; ?>..." autocomplete="off" oninput="filterCustomerDropdown()" onkeydown="handleCustomerSearchKey(event)" onfocus="showCustomerDropdown()" onblur="setTimeout(function(){ autoSelectCustomer(); hideCustomerDropdown(); }, 200)">
           <div id="customerDropdown" class="customer-dropdown" style="display:none">
@@ -1781,6 +1782,15 @@ $pos_json = static function ($value) {
               <option value="" selected>Walk-in Customer</option>
             <?php endif; ?>
           </select>
+          <div class="form-group" style="margin:8px 0;<?= mp_feature_enabled('pos_customer_address') ? '' : 'display:none;'; ?>">
+            <label for="customerAddress">Customer Address</label>
+            <textarea class="form-control" id="customerAddress" rows="2" placeholder="Enter customer address"></textarea>
+            <input type="hidden" id="customerAddressLoaded" value="0">
+          </div>
+          <div class="form-group" style="margin:8px 0;<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>">
+            <label for="customerEmail">Customer Email</label>
+            <input class="form-control" id="customerEmail" type="email" readonly placeholder="No email on file">
+          </div>
           <?php if($mp_is_restaurant && !empty($tables)): ?>
           <div class="restaurant-table-picker">
             <div class="restaurant-table-label"><span><i class="fa fa-cutlery" aria-hidden="true"></i> Table</span><small>Optional for dine-in</small></div>
@@ -1941,6 +1951,14 @@ $pos_json = static function ($value) {
       <div class="form-group">
         <label for="customerPhone">Phone number</label>
         <input type="tel" id="customerPhone" placeholder="e.g. 08012345678">
+      </div>
+      <div class="form-group" style="<?= mp_feature_enabled('pos_customer_address') ? '' : 'display:none;'; ?>">
+        <label for="customerAddressNew">Customer address</label>
+        <textarea id="customerAddressNew" rows="2" placeholder="Customer address"></textarea>
+      </div>
+      <div class="form-group" style="<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>">
+        <label for="customerEmailNew">Customer email</label>
+        <input type="email" id="customerEmailNew" placeholder="name@example.com">
       </div>
       <div class="modal-actions">
         <button class="btn-secondary" onclick="closeAddCustomer()">Cancel</button>
@@ -4030,6 +4048,36 @@ $pos_json = static function ($value) {
 
     function handleCustomerChange(preserveQuote = false) {
       const id = document.getElementById('customerSelect').value;
+      const addressField = document.getElementById('customerAddress');
+      const contactSummary = document.getElementById('customerContactSummary');
+      const emailField = document.getElementById('customerEmail');
+      const walkinId = String(WALKIN_CUSTOMER_ID || '');
+      document.getElementById('customerAddressLoaded').value = '0';
+      if(contactSummary) contactSummary.textContent = '';
+      if(emailField) emailField.value = '';
+      if (!id || String(id) === walkinId) {
+        addressField.value = '';
+        addressField.disabled = false;
+        document.getElementById('customerAddressLoaded').value = '1';
+      } else {
+        addressField.value = '';
+        addressField.disabled = true;
+        const addressRequest = new FormData();
+        addressRequest.append('customer_id', id);
+        addressRequest.append('store_id', String(<?= (int)get_current_store_id(); ?>));
+        posFetchJson(baseUrl + '/customers/get_customer_details', { method: 'POST', body: addressRequest })
+          .then(customer => {
+            if (String(document.getElementById('customerSelect').value) !== String(id)) return;
+            addressField.value = customer && customer.address ? customer.address : '';
+            if(contactSummary && customer && customer.mobile) contactSummary.textContent = customer.mobile;
+            if(emailField) emailField.value = customer && customer.email ? customer.email : '';
+            addressField.disabled = false;
+            document.getElementById('customerAddressLoaded').value = '1';
+          }).catch(() => {
+            if (String(document.getElementById('customerSelect').value) === String(id)) addressField.disabled = false;
+          });
+      }
+      addressField.oninput = function(){ document.getElementById('customerAddressLoaded').value = '1'; };
       const opt = document.querySelector('.customer-option[data-id="' + id + '"]');
       if (opt) document.getElementById('customerNameDisplay').textContent = opt.dataset.name || 'Walk-in Customer';
       // Show customer outstanding balance as info (not a block)
@@ -4490,6 +4538,8 @@ $pos_json = static function ($value) {
       document.getElementById('addCustomerModal').classList.add('active');
       document.getElementById('customerName').value = '';
       document.getElementById('customerPhone').value = '';
+      document.getElementById('customerAddressNew').value = '';
+      document.getElementById('customerEmailNew').value = '';
       document.getElementById('customerName').focus();
     }
     function closeAddCustomer() {
@@ -4510,6 +4560,8 @@ $pos_json = static function ($value) {
       const formData = new FormData();
       formData.append('customer_name', name);
       formData.append('mobile', phone);
+      formData.append('address', document.getElementById('customerAddressNew').value.trim());
+      formData.append('email', document.getElementById('customerEmailNew').value.trim());
       formData.append('csrf_test_name', csrfToken);
       
       posFetchJson(baseUrl + '/customers/add_customer_ajax', {
@@ -4528,6 +4580,10 @@ $pos_json = static function ($value) {
             select.appendChild(option);
             document.getElementById('customerSearchInput').value = '';
             document.getElementById('customerNameDisplay').textContent = label;
+            document.getElementById('customerContactSummary').textContent = res.mobile || phone;
+            document.getElementById('customerAddress').value = res.address || '';
+            document.getElementById('customerAddressLoaded').value = res.existing ? '1' : (res.address ? '1' : '0');
+            document.getElementById('customerEmail').value = res.email || '';
             closeAddCustomer();
             showToast(res.existing ? 'Existing customer selected' : 'Customer added', label, 'success');
             saveBtn.disabled = false;
@@ -4961,6 +5017,8 @@ $pos_json = static function ($value) {
         command: 'save',
         action: action,
         customer_id: parseInt(document.getElementById('customerSelect').value) || 0,
+        customer_address: document.getElementById('customerAddress').value,
+        customer_address_loaded: document.getElementById('customerAddressLoaded').value,
         table_id: document.getElementById('tableSelect') ? (parseInt(document.getElementById('tableSelect').value) || 0) : 0,
         tab_id: currentPosTabId(),
         vehicle_id: currentPosVehicleId(),

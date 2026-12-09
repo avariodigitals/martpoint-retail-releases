@@ -81,6 +81,7 @@
   #mp-fab-menu.open { display:flex !important; }
   #mp-fab-menu > .mp-fab-menu-item { display:flex !important; align-items:center !important; gap:8px !important; box-sizing:border-box !important; width:max-content !important; max-width:min(360px,calc(100vw - 32px)) !important; min-height:40px !important; padding:10px 14px !important; border:0 !important; border-radius:8px !important; background:#fff !important; color:#263247 !important; box-shadow:0 2px 10px rgba(15,23,42,.18) !important; font-family:inherit !important; font-size:13px !important; font-weight:600 !important; line-height:1.35 !important; text-decoration:none !important; white-space:nowrap !important; cursor:pointer !important; }
   #mp-fab-menu > .mp-fab-menu-item.mp-fab-cancel { background:#fee2e2 !important; color:#991b1b !important; }
+  #mp-fab-menu > .mp-fab-menu-item.mp-fab-minimize { display:none !important; }
   #mp-support-modal { display:none !important; position:fixed !important; inset:0 !important; z-index:10002 !important; align-items:center !important; justify-content:center !important; padding:20px !important; box-sizing:border-box !important; background:rgba(15,23,42,.55) !important; }
   #mp-support-modal.open { display:flex !important; }
   #mp-support-modal .mp-support-content { display:block !important; width:420px !important; max-width:100% !important; max-height:calc(100vh - 40px) !important; overflow:auto !important; margin:0 !important; border:1px solid #e5e7eb !important; border-radius:14px !important; background:#fff !important; box-shadow:0 20px 60px rgba(15,23,42,.28) !important; }
@@ -96,6 +97,17 @@
   #mp-support-modal .mp-support-submit { display:flex !important; width:100% !important; min-height:44px !important; align-items:center !important; justify-content:center !important; gap:8px !important; border:0 !important; border-radius:8px !important; background:#0a48b3 !important; color:#fff !important; font-weight:700 !important; cursor:pointer !important; }
   #mp-support-modal .mp-support-status { margin-top:10px !important; }
   @media(max-width:600px) { #mp-support-modal { padding:12px !important; } #mp-support-modal .mp-support-content { max-height:calc(100vh - 24px) !important; } #mp-support-modal .mp-support-body { padding:16px !important; } }
+  @media (max-width: 768px), (max-width: 1024px) and (orientation: portrait) {
+    /* Keep Assist below mobile dialogs so its launcher and panel cannot cover
+       fields or buttons while the on-screen keyboard is open. Mobile dialogs
+       use z-index:500; the Assist controls stay accessible between dialogs. */
+    .mp-assist-overlay { z-index:390 !important; }
+    .mp-assist-panel { z-index:400 !important; }
+    .mp-fab-wrapper { z-index:410 !important; }
+    #mp-fab-menu > .mp-fab-menu-item.mp-fab-minimize { display:flex !important; }
+    #mp-assist-fab.minimized { width:46px !important; min-width:46px !important; height:46px !important; padding:11px !important; justify-content:center !important; border-radius:50% !important; }
+    #mp-assist-fab.minimized .mp-assist-fab-label { display:none !important; }
+  }
 </style>
 <!-- MartPoint Assist Panel -->
 <div id="mp-assist-overlay" class="mp-assist-overlay" onclick="MPAssist.toggle()"></div>
@@ -110,7 +122,7 @@
         <div class="mp-assist-status">Online</div>
       </div>
     </div>
-    <button class="mp-assist-close" onclick="MPAssist.toggle()">
+    <button class="mp-assist-close" type="button" onclick="MPAssist.toggle()" aria-label="Minimize MartPoint Assist" title="Minimize">
       <i class="fa fa-times"></i>
     </button>
   </div>
@@ -158,6 +170,9 @@
     <a class="mp-fab-menu-item" href="https://wa.me/2348037978230?text=Hi%20MartPoint%20Support" target="_blank">
       <i class="fa fa-whatsapp"></i> <span>WhatsApp Support</span>
     </a>
+    <button class="mp-fab-menu-item mp-fab-minimize" type="button" onclick="MPAssist.minimizeLauncher()">
+      <i class="fa fa-minus"></i> <span>Minimize Ask MartPoint</span>
+    </button>
     <button class="mp-fab-menu-item mp-fab-cancel" onclick="MPAssist.closeMenu()">
       <i class="fa fa-times"></i> <span>Cancel</span>
     </button>

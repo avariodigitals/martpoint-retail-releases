@@ -54,6 +54,8 @@ if (!empty($customer->photo)) {
     .detail-row:last-child { border-bottom: none; }
     .detail-row .label { font-size: 13px; color: var(--mp-muted); }
     .detail-row .value { font-size: 14px; font-weight: 600; text-align: right; }
+    .detail-row.address-row { align-items: flex-start; }
+    .detail-row .address-value { max-width: 72%; white-space: pre-wrap; overflow-wrap: anywhere; }
     .detail-row .value a { color: var(--mp-primary); text-decoration: none; }
     .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
     .stat-card { background: #fff; border-radius: 14px; padding: 14px; border: 1px solid var(--mp-border); }
@@ -209,6 +211,7 @@ if (!empty($customer->photo)) {
         <div class="card">
           <div class="details-list">
             <div class="detail-row"><span class="label">Phone</span><span class="value"><?= !empty($customer->mobile) ? '<a href="tel:' . $customer->mobile . '">' . $customer->mobile . '</a>' : '-'; ?></span></div>
+            <div class="detail-row address-row"><span class="label">Address</span><span class="value address-value"><?= !empty($customer->address) ? htmlspecialchars((string) $customer->address, ENT_QUOTES, 'UTF-8') : '-'; ?></span></div>
             <div class="detail-row"><span class="label">Email</span><span class="value"><?= !empty($customer->email) ? '<a href="mailto:' . $customer->email . '">' . $customer->email . '</a>' : '-'; ?></span></div>
             <?php if (mp_feature_enabled('store_credit')): ?>
             <div class="detail-row"><span class="label">Store Credit</span><span class="value" style="color:var(--mp-warning);" title="<?= strip_tags(mp_format_money($customer->store_credit_balance ?? 0)); ?>"><?= mp_format_money_compact($customer->store_credit_balance ?? 0); ?></span></div>

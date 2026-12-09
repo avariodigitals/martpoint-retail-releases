@@ -793,7 +793,35 @@ class Pos extends MY_Controller {
 		
 		if ($this->form_validation->run() == TRUE) {
 			$this->load->model('customers_model');
+			$store_id = (int)get_current_store_id();
+			$name = strtolower(preg_replace('/\\s+/', ' ', trim((string)$this->input->post('customer_name', TRUE))));
+			$mobile = preg_replace('/\\D+/', '', (string)$this->input->post('mobile', TRUE));
+			$hasPhoneColumn = $this->db->field_exists('phone', 'db_customers');
+			$hasDeleteBit = $this->db->field_exists('delete_bit', 'db_customers');
+			$customerMatch = array();
+			$matchParams = array($store_id);
+			if($mobile !== ''){
+				$phoneExpr = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(%s, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') = ?";
+				$customerMatch[] = sprintf($phoneExpr, 'c.mobile');
+				$matchParams[] = $mobile;
+				if($hasPhoneColumn){
+					$customerMatch[] = sprintf($phoneExpr, 'c.phone');
+					$matchParams[] = $mobile;
+				}
+			}else{
+				$customerMatch[] = 'LOWER(TRIM(c.customer_name)) = ?';
+				$matchParams[] = $name;
+			}
+			$existingSql = 'SELECT c.id, c.customer_name FROM db_customers c WHERE c.store_id = ? AND c.status = 1';
+			if($hasDeleteBit) $existingSql .= ' AND COALESCE(c.delete_bit, 0) <> 1';
+			$existingSql .= ' AND (' . implode(' OR ', $customerMatch) . ') ORDER BY c.id ASC LIMIT 1';
+			$existing = $this->db->query($existingSql, $matchParams)->row();
+			if($existing){
+				echo json_encode(array('id'=>(int)$existing->id, 'customer_name'=>$existing->customer_name, 'result'=>'existing'));
+				return;
+			}
 			$result=$this->customers_model->verify_and_save();
+			$customer_id = 0;
 			if($result === 'success'){
 				$customer_id = $this->db->insert_id();
 				$nin_bvn = $this->input->post('nin_bvn', TRUE);
@@ -803,12 +831,13 @@ class Pos extends MY_Controller {
 					'nin_verified' => (!empty($nin_verified)) ? 1 : 0
 				));
 			}
-			//fetch latest item details
-			$res=array();
-			$query=$this->db->query("select id,customer_name from db_customers order by id desc limit 1");
-			$res['id']=$query->row()->id;
-			$res['customer_name']=$query->row()->customer_name;
-			$res['result']=$result;
+			// Return only the customer created for this request, never the latest
+			// customer row globally (which may belong to another store/request).
+			$res = array('id'=>$customer_id, 'customer_name'=>(string)$this->input->post('customer_name', TRUE), 'mobile'=>(string)$this->input->post('mobile', TRUE), 'result'=>$result);
+			if($customer_id > 0){
+				$created = $this->db->select('customer_name, mobile')->where('id', $customer_id)->where('store_id', $store_id)->get('db_customers')->row();
+				if($created){ $res['customer_name'] = $created->customer_name; $res['mobile'] = $created->mobile; }
+			}
 			
 			echo json_encode($res);
 

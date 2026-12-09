@@ -312,7 +312,7 @@ $(document).ready(function () { setTimeout(function() {$( ".alert-dismissable" )
   document.head.appendChild(l);
 })();
 </script>
-<script src="<?php echo $theme_link; ?>js/assist.js?v=25"></script>
+<script src="<?php echo $theme_link; ?>js/assist.js?v=26"></script>
 <?php $this->load->view('assist/panel'); ?>
 <?php endif; ?>
 

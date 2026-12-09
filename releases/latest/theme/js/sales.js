@@ -15,6 +15,17 @@ $(document).off('click.mpSalesSave','#save,#update').on('click.mpSalesSave','#sa
   var this_id=this.id;
     //Initially flag set true
     var flag=true;
+    var missingFields=[];
+
+    function field_label(id)
+    {
+      var label=$('label[for="'+id+'"]').first().clone().children().remove().end().text().trim();
+      if(label){ return label.replace(/\s+/g,' '); }
+
+      var fallbackLabels={customer_id:'Customer',sales_date:'Sales Date',count_id:'Count #'};
+      if(fallbackLabels[id]){ return fallbackLabels[id]; }
+      return id.replace(/_/g,' ').replace(/\b\w/g,function(letter){return letter.toUpperCase();});
+    }
 
     function check_field(id)
     {
@@ -25,6 +36,7 @@ $(document).off('click.mpSalesSave','#save,#update').on('click.mpSalesSave','#sa
             $('#'+id+'_msg').fadeIn(200).show().html('Required Field').addClass('required');
            // $('#'+id).css({'background-color' : '#E8E2E9'});
             flag=false;
+            missingFields.push(field_label(id));
         }
         else
         {
@@ -37,7 +49,6 @@ $(document).off('click.mpSalesSave','#save,#update').on('click.mpSalesSave','#sa
    //Validate Input box or selection box should not be blank or empty
 	  check_field("customer_id");
     check_field("sales_date");
-    check_field("sales_status");
     check_field("count_id");
     //check_field("warehouse_id");
 	/*if(!isNaN($("#amount").val()) && parseInt($("#amount").val())==0){
@@ -48,7 +59,7 @@ $(document).off('click.mpSalesSave','#save,#update').on('click.mpSalesSave','#sa
     
 	if(flag==false)
 	{
-		toastr["error"]("You have missed Something to Fillup!");
+		toastr["error"]("Please complete the following required field(s): " + missingFields.join(", ") + ".");
 		return;
 	}
 

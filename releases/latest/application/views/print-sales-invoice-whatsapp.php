@@ -105,7 +105,7 @@ $sales_invoice_footer_text = mp_get_store_receipt_setting(get_current_store_id()
 $invoice_terms = mp_get_store_receipt_setting(get_current_store_id(), 'invoice_terms', '');
 
 $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.customer_previous_due,b.customer_total_due,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,
-                           a.opening_balance,a.country_id,a.state_id,a.created_by,
+                           a.opening_balance,a.country_id,a.state_id,a.city,a.created_by,
                            a.postcode,a.address,b.sales_date,b.created_time,b.reference_no,
                            b.sales_code,b.sales_note,b.sales_status,b.invoice_terms,
                            coalesce(b.grand_total,0) as grand_total,
@@ -134,8 +134,16 @@ $customer_phone = $res3->phone;
 $customer_email = $res3->email;
 $customer_country = get_country($res3->country_id);
 $customer_state = get_state($res3->state_id);
+$customer_city = $res3->city;
 $customer_address = $res3->address;
 $customer_postcode = $res3->postcode;
+$customer_address_parts = array_filter([
+  trim((string)$customer_address),
+  trim((string)$customer_city),
+  trim((string)$customer_state),
+  trim((string)$customer_country),
+  trim((string)$customer_postcode),
+]);
 $customer_gst_no = $res3->gstin;
 $customer_tax_number = $res3->tax_number;
 $sales_date = $res3->sales_date;
@@ -257,6 +265,7 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
         <?php if(!empty($customer_mobile)): ?><?= $this->lang->line('mobile'); ?>: <?= $customer_mobile; ?><?php endif; ?>
         <?php if(!empty($customer_mobile) && !empty($customer_email)): ?> | <?php endif; ?>
         <?php if(!empty($customer_email)): ?>Email: <?= $customer_email; ?><?php endif; ?>
+        <?php if(!empty($customer_address_parts)): ?><br><?= $this->lang->line('address'); ?>: <?= htmlspecialchars(implode(', ', $customer_address_parts), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
         <?php if(!empty($customer_gst_no) && gst_number()): ?> | <?= $this->lang->line('gst_number'); ?>: <?= $customer_gst_no; ?><?php endif; ?>
       </div>
     </td>

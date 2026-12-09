@@ -37,6 +37,10 @@
     .badge.paid { background: #D1FAE5; color: #065F46; }
     .badge.unpaid { background: #FEE2E2; color: #B91C1B; }
     .badge.partial { background: #FEF3C7; color: #B45309; }
+    .badge.partially-paid { background: #FEF3C7; color: #B45309; }
+    .badge.failed { background: #FEE2E2; color: #B91C1B; }
+    .badge.refunded { background: #E0E7FF; color: #3730A3; }
+    .badge.order-status { background: #DBEAFE; color: #1D4ED8; }
     .row-between { display: flex; justify-content: space-between; align-items: flex-start; }
     .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: #fff; border-top: 1px solid var(--mp-border); display: flex; justify-content: space-around; padding: 8px 0 calc(8px + var(--safe-bottom)); z-index: 1000; }
     .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 14px; border: none; background: transparent; color: var(--mp-muted); font-size: 10px; font-weight: 500; text-decoration: none; }
@@ -46,7 +50,7 @@
     @media (min-width: 1024px) { .screen { padding: 24px 48px 120px; } }
     .topbar .topbar-titles { flex: 1; min-width: 0; }
     .topbar .store-name { font-size: 11px; color: var(--mp-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 2px; }
-    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .filter-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
     .filter-group { display: flex; flex-direction: column; gap: 4px; }
     .filter-group label { font-size: 12px; color: var(--mp-muted); font-weight: 600; }
     .mp-select { display: none; }
@@ -96,11 +100,20 @@
           </select>
         </div>
         <div class="filter-group">
-          <label for="statusFilter">Status</label>
-          <select class="mp-select" id="statusFilter" onchange="filterSales()">
-            <option value="">All Status</option>
+          <label for="orderStatusFilter">Order status</label>
+          <select class="mp-select" id="orderStatusFilter" onchange="filterSales()">
+            <option value="">All order statuses</option>
+            <?php foreach($order_statuses as $s): ?>
+              <option value="<?= htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $s)), ENT_QUOTES, 'UTF-8'); ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="paymentStatusFilter">Payment status</label>
+          <select class="mp-select" id="paymentStatusFilter" onchange="filterSales()">
+            <option value="">All payment statuses</option>
             <?php foreach($statuses as $s): ?>
-              <option value="<?= htmlspecialchars($s); ?>"><?= htmlspecialchars($s); ?></option>
+              <option value="<?= htmlspecialchars($s, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars(ucwords(str_replace('_', ' ', $s)), ENT_QUOTES, 'UTF-8'); ?></option>
             <?php endforeach; ?>
           </select>
         </div>
@@ -109,15 +122,27 @@
       <div id="saleList">
         <?php if(!empty($records)): ?>
           <?php foreach($records as $r):
-            $payment_map = ['paid' => 'paid', 'partial' => 'partial', 'unpaid' => 'unpaid'];
-            $payment_class = $payment_map[strtolower($r->payment_status ?? 'Unpaid')] ?? 'unpaid';
+            $is_online_order = !empty($r->linked_online_order_id);
+            $online_status = strtolower(trim((string)($r->online_order_status ?? '')));
+            $payment_status = strtolower(trim((string)($r->online_payment_status ?? '')));
+            if($payment_status === '') $payment_status = strtolower(trim((string)($r->payment_status ?? 'unpaid')));
+            $payment_label = ucwords(str_replace('_', ' ', $payment_status));
+            $payment_map = ['paid' => 'paid', 'partial' => 'partial', 'partially_paid' => 'partially-paid', 'unpaid' => 'unpaid', 'failed' => 'failed', 'refunded' => 'refunded'];
+            $payment_class = $payment_map[$payment_status] ?? 'unpaid';
             $due = (float)$r->grand_total - (float)$r->paid_amount;
+            $sale_state = trim((string)($r->sales_status ?? ''));
+            $document_label = $sale_state === 'Opening' ? 'Opening Balance'
+              : ($sale_state !== '' && $sale_state !== 'Final' ? ucfirst($sale_state)
+              : (strtolower((string)($r->invoice_status ?? '')) === 'sent' ? 'Sent' : 'Issued'));
           ?>
-            <div class="sale-card" data-search="<?= strtolower(($r->sales_code ?? '').' '.($r->customer_name ?? '').' '.($r->reference_no ?? '')); ?>" data-customer="<?= $r->customer_id ?? ''; ?>" data-status="<?= htmlspecialchars($r->payment_status ?? ''); ?>">
+            <div class="sale-card" data-search="<?= htmlspecialchars(strtolower(($r->sales_code ?? '').' '.($r->customer_name ?? '').' '.($r->reference_no ?? '')), ENT_QUOTES, 'UTF-8'); ?>" data-customer="<?= (int)($r->customer_id ?? 0); ?>" data-order-status="<?= htmlspecialchars($is_online_order ? $online_status : '', ENT_QUOTES, 'UTF-8'); ?>" data-payment-status="<?= htmlspecialchars($payment_status, ENT_QUOTES, 'UTF-8'); ?>">
               <div class="row-between">
                 <div>
                   <div class="sale-title"><?= $r->sales_code; ?></div>
-                  <div class="sale-meta">Document: <?= ($r->sales_status ?? '')==='Draft'?'Draft':(($r->invoice_status ?? '')==='sent'?'Sent':'Issued'); ?></div>
+                  <div class="sale-meta">Document: <?= htmlspecialchars($document_label, ENT_QUOTES, 'UTF-8'); ?></div>
+                  <?php if($is_online_order): ?>
+                    <div class="badge order-status" style="margin:2px 0 4px;">Order: <?= htmlspecialchars($online_status !== '' ? ucwords(str_replace('_', ' ', $online_status)) : '—', ENT_QUOTES, 'UTF-8'); ?></div>
+                  <?php endif; ?>
                   <div class="sale-meta"><i class="fa fa-user"></i> <?= $r->customer_name ?: 'Walk-in'; ?></div>
                   <div class="sale-meta"><i class="fa fa-calendar"></i> <?= show_date($r->sales_date); ?></div>
                   <?php if(!empty($r->reference_no)): ?>
@@ -125,7 +150,7 @@
                   <?php endif; ?>
                 </div>
                 <div style="text-align:right;">
-                  <div class="badge <?= $payment_class; ?>" style="margin-bottom:4px;"><?= $r->payment_status; ?></div>
+                  <div class="badge <?= $payment_class; ?>" style="margin-bottom:4px;">Payment: <?= htmlspecialchars($payment_label, ENT_QUOTES, 'UTF-8'); ?></div>
                   <?php if($due > 0 && ($r->sales_status ?? '')!=='Draft'): ?>
                     <div class="sale-meta" style="color:var(--mp-danger); font-weight:600;">Due: <?= store_number_format($due); ?></div>
                   <?php endif; ?>
@@ -160,12 +185,14 @@
     function filterSales(){
       var q = document.getElementById('saleSearch').value.toLowerCase();
       var customer = document.getElementById('customerFilter').value;
-      var status = document.getElementById('statusFilter').value;
+      var orderStatus = document.getElementById('orderStatusFilter').value;
+      var paymentStatus = document.getElementById('paymentStatusFilter').value;
       document.querySelectorAll('.sale-card').forEach(function(card){
         var matchesSearch = (card.getAttribute('data-search') || '').indexOf(q) >= 0;
         var matchesCustomer = !customer || (card.getAttribute('data-customer') || '') === customer;
-        var matchesStatus = !status || (card.getAttribute('data-status') || '') === status;
-        card.style.display = (matchesSearch && matchesCustomer && matchesStatus) ? '' : 'none';
+        var matchesOrderStatus = !orderStatus || (card.getAttribute('data-order-status') || '') === orderStatus;
+        var matchesPaymentStatus = !paymentStatus || (card.getAttribute('data-payment-status') || '') === paymentStatus;
+        card.style.display = (matchesSearch && matchesCustomer && matchesOrderStatus && matchesPaymentStatus) ? '' : 'none';
       });
     }
 

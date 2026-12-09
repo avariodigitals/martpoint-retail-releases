@@ -7,6 +7,7 @@
   $is_cashier = (strpos($role_name, 'cashier') !== false);
   $can_home = !$is_cashier;
   $can_pos = $CI->permissions('pos');
+  $can_customers = $is_cashier && $can_pos;
   $can_sale = $CI->permissions('sales_add') && !$is_cashier;
   $can_holds = $is_pos && $CI->permissions('sales_add');
   $can_sales_list = $is_cashier && $CI->permissions('sales_view');
@@ -16,11 +17,11 @@
   $is_physio = function_exists('physio_enabled') && physio_enabled();
   $is_oil_processing = function_exists('mp_get_store_profile')
     && ((mp_get_store_profile()['industry_type'] ?? '') === 'oil_processing_plant');
-  if($is_oil_processing) $can_pos = false;
+  if($is_oil_processing){ $can_pos = false; $can_customers = false; }
   $is_garden = function_exists('mp_get_store_profile')
     && ((mp_get_store_profile()['industry_type'] ?? '') === 'garden_centre_landscaping');
   $is_building = function_exists('mp_get_store_profile') && ((mp_get_store_profile()['industry_type'] ?? '') === 'building_materials');
-  if($is_building){$can_pos=false;$can_holds=false;}
+  if($is_building){$can_pos=false;$can_holds=false;$can_customers=false;}
   $user_id = get_current_user_id();
   $store_id = get_current_store_id();
   $display_name = $CI->session->userdata('display_name') ?: $CI->session->userdata('username') ?: 'User';
@@ -370,6 +371,12 @@
     <span>Sale</span>
   </a>
   <?php endif; ?>
+  <?php if($can_customers): ?>
+  <a href="<?= base_url('mobile/customers'); ?>" class="nav-item <?= ($active == 'customers') ? 'active' : ''; ?>">
+    <i class="fa fa-users icon"></i>
+    <span>Customers</span>
+  </a>
+  <?php endif; ?>
   <?php if($can_holds): ?>
     <a href="<?= base_url('mobile/holds'); ?>" class="nav-item hold <?= ($active == 'holds') ? 'active' : ''; ?>">
       <i class="fa fa-pause-circle-o icon"></i>
@@ -444,6 +451,23 @@
 <?php $this->load->view('components/dialog'); ?>
 <script>
   (function(){
+    // Back links should return to the screen the user came from (including
+    // filters/list context) instead of jumping to a hard-coded menu route.
+    // Keep each link's href as the safe fallback for a direct/deep link.
+    document.addEventListener('click', function(e){
+      var link = e.target.closest ? e.target.closest('a.back') : null;
+      if(!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target === '_blank') return;
+      if(window.history.length < 2 || !document.referrer) return;
+      try {
+        var previous = new URL(document.referrer);
+        var current = new URL(window.location.href);
+        if(previous.origin === current.origin && previous.href !== current.href){
+          e.preventDefault();
+          window.history.back();
+        }
+      } catch(ignore) {}
+    }, true);
+
     if(typeof window.mpLogout !== 'function'){
       window.mpLogout = function(el, ev){
         if(ev && ev.preventDefault) ev.preventDefault();

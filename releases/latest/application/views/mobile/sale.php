@@ -22,7 +22,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?> — <?= htmlspecialchars($mp_is_pharmacy ? 'Dispensing desk' : ($page_title ?? 'Sale')); ?></title>
+  <title><?= htmlspecialchars($SITE_TITLE ?? 'MartPoint', ENT_QUOTES, 'UTF-8'); ?> — <?= htmlspecialchars($mp_is_pharmacy ? 'Dispensing desk' : ($page_title ?? 'Sale'), ENT_QUOTES, 'UTF-8'); ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -113,6 +113,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     .empty-cart { text-align: center; padding: 24px; color: var(--mp-muted); }
     .result-list { border: 1px solid var(--mp-border); border-radius: 14px; background: #fff; margin-top: 8px; overflow: hidden; }
     .result-item { padding: 14px 16px; border-bottom: 1px solid var(--mp-border); cursor: pointer; }
+    .result-item.out-of-stock { opacity: .55; cursor: not-allowed; }
     .result-item:last-child { border-bottom: none; }
     .result-item .title { font-weight: 600; }
     .result-item .meta { font-size: 13px; color: var(--mp-muted); }
@@ -291,7 +292,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     <section class="screen">
       <div class="topbar">
         <div class="topbar-titles">
-            <div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?></div>
+            <div class="store-name"><?= htmlspecialchars($SITE_TITLE ?? 'MartPoint', ENT_QUOTES, 'UTF-8'); ?></div>
             <h1><?= $mp_is_pharmacy ? 'Dispensing desk' : ($page_title ?? 'Quick Sale'); ?></h1>
           <div class="sub"><?= $init_code . $count_id; ?></div>
         </div>
@@ -315,6 +316,15 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           <?php if(get_instance()->permissions('customers_add')): ?>
           <button type="button" id="add_customer_open" aria-label="Add customer" title="Add customer"><i class="fa fa-user-plus" aria-hidden="true"></i></button>
           <?php endif; ?>
+        </div>
+        <div id="customer_contact_summary" style="font-size:12px;color:var(--mp-muted);margin:4px 0 8px;"></div>
+        <div class="form-group" style="margin-top:8px;<?= mp_feature_enabled('pos_customer_address') ? '' : 'display:none;'; ?>">
+          <label for="customer_address">Customer Address</label>
+          <textarea class="form-control" id="customer_address" rows="2" placeholder="Enter customer address" disabled></textarea>
+        </div>
+        <div class="form-group" style="margin-top:8px;<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>">
+          <label for="customer_email">Customer Email</label>
+          <input class="form-control" id="customer_email" type="email" readonly placeholder="No email on file">
         </div>
         <div class="due-text" id="customer_due" style="display:none;">Previous due: <strong>₦ 0.00</strong></div>
         <?php if(!empty($pos_vehicle_picker)): ?>
@@ -496,6 +506,8 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       <h3 id="add_customer_title">Add <?= htmlspecialchars(ucfirst(mp_label('customer')), ENT_QUOTES, 'UTF-8'); ?></h3>
       <div class="form-group"><label for="new_customer_name">Name *</label><input class="form-control" id="new_customer_name" type="text" autocomplete="name" required></div>
       <div class="form-group"><label for="new_customer_mobile">Mobile number</label><input class="form-control" id="new_customer_mobile" type="tel" autocomplete="tel"></div>
+      <div class="form-group" style="<?= mp_feature_enabled('pos_customer_address') ? '' : 'display:none;'; ?>"><label for="new_customer_address">Customer address</label><textarea class="form-control" id="new_customer_address" rows="2" autocomplete="street-address"></textarea></div>
+      <div class="form-group" style="<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>"><label for="new_customer_email">Customer email</label><input class="form-control" id="new_customer_email" type="email" autocomplete="email"></div>
       <button type="button" class="btn-primary" id="add_customer_submit">Save customer</button>
     </div>
   </div>
@@ -927,6 +939,13 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       return item.qty > 0 ? total / item.qty : 0;
     }
 
+    function mobileExceedsStock(item, baseQty){
+      if(!item || Number(item.service_bit) === 1) return false;
+      var stock = parseFloat(item.stock);
+      if(!isFinite(stock)) stock = 0;
+      return (parseFloat(baseQty) || 0) > stock + 0.000001;
+    }
+
     function setMobileWeight(index, part, value){
       var item = cart[index]; if(!item) return;
       var previous = { qty:item.qty, weight_base_qty:item.weight_base_qty, weight_digital_kg:item.weight_digital_kg, weight_lines:item.weight_lines };
@@ -938,7 +957,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       item.qty = weightScaleMode === 'analog'
         ? ((parseFloat(item.weight_base_qty) || 0) * base) + ((parseInt(item.weight_lines, 10) || 0) * step)
         : (parseFloat(item.weight_digital_kg) || 0) + ((weightScaleMode === 'hybrid' ? (parseInt(item.weight_lines, 10) || 0) : 0) * step);
-      if(item.stock > 0 && item.qty * (item.conversion_factor || 1) > item.stock){
+      if(mobileExceedsStock(item, item.qty * (item.conversion_factor || 1))){
         item.qty = previous.qty; item.weight_base_qty = previous.weight_base_qty; item.weight_digital_kg = previous.weight_digital_kg; item.weight_lines = previous.weight_lines;
         showToast('Not enough stock for ' + item.name, 'warning'); renderCart(); return;
       }
@@ -956,7 +975,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       if(Math.abs(rounded - qty) > 0.0000001){
         showToast('This store allows ' + mobileQtyDecimals + ' decimal place(s) for quantity.', 'warning'); renderCart(); return;
       }
-      if(item.stock && rounded * (item.conversion_factor || 1) > item.stock){
+      if(mobileExceedsStock(item, rounded * (item.conversion_factor || 1))){
         showToast('Not enough stock for ' + item.name, 'warning'); renderCart(); return;
       }
       item.qty = rounded; renderCart();
@@ -1100,7 +1119,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
 
       var found = cart.find(function(c){ return c.id == item.id && c.unit_id == unitId; });
       var itemStock = parseFloat(item.stock) || 0;
-      if(item.stock && ((found ? found.qty : 0) + 1) * conversionFactor > itemStock){
+      if(mobileExceedsStock(item, ((found ? found.qty : 0) + 1) * conversionFactor)){
         showToast('Not enough stock — ' + item.item_name + ': 1 ' + (unitName || 'unit') + ' uses ' + conversionFactor + ' stock units, only ' + itemStock + ' available', 'warning');
         return;
       }
@@ -1161,8 +1180,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         var resultPrice = selectedPrice(item);
         var resultSale = showSaleStockLabels && parseFloat(item.original_price || 0) > resultPrice;
         var resultOld = resultSale ? ' <del style="color:var(--mp-muted);font-size:11px;">'+formatMoney(item.original_price)+'</del>' : '';
-        var resultStock = (parseFloat(item.stock) || 0) <= 0 ? '<span style="color:var(--mp-danger);font-weight:700;">Out of stock</span>' : 'Stock: '+(item.stock || 0);
-        html += '<div class="result-item" data-id="'+item.id+'">' +
+        var outOfStock = Number(item.service_bit) !== 1 && (parseFloat(item.stock) || 0) <= 0;
+        var resultStock = Number(item.service_bit) === 1 ? '<span>Service</span>' : (outOfStock ? '<span style="color:var(--mp-danger);font-weight:700;">Out of stock</span>' : 'Stock: '+(item.stock || 0));
+        html += '<div class="result-item'+(outOfStock ? ' out-of-stock' : '')+'" data-id="'+item.id+'"'+(outOfStock ? ' aria-disabled="true"' : '')+'>' +
           '<div class="title">'+item.item_name+'</div>' +
           '<div class="meta">'+(resultSale ? '<strong style="color:var(--mp-danger);">SALE</strong> ' : '')+formatMoney(resultPrice)+resultOld+' · '+resultStock+'</div>' +
         '</div>';
@@ -1290,15 +1310,26 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       });
     }
 
+    var customerAddressLoadedFor = null;
     function loadCustomerDue(customer_id){
       if(!customer_id){
+        customerAddressLoadedFor = null;
+        $('#customer_address').val('').prop('disabled', false);
         $('#customer_due').hide();
         return;
       }
+      customerAddressLoadedFor = null;
+      $('#customer_address').val('').prop('disabled', true);
       $.get(base_url + 'mobile/customer_due/' + customer_id, function(data){
         if(typeof data === 'string') data = JSON.parse(data);
+        if(String($('#customer_id').val()) === String(customer_id)){
+          $('#customer_address').val(data.address || '').prop('disabled', false);
+          customerAddressLoadedFor = String(customer_id);
+        }
         window.customerExtras = data || {};
         window.customerMobile = (data.mobile || '').replace(/\D/g, '');
+        $('#customer_contact_summary').text(data.mobile || '');
+        $('#customer_email').val(data.email || '');
         var due = parseFloat(data.due) || 0;
         if(due > 0){
           $('#customer_due').html('Previous due: <strong>' + formatMoney(due) + '</strong>').show();
@@ -1314,9 +1345,16 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           $('#payment_loyalty').hide();
         }
       }).fail(function(xhr){
+        if(String($('#customer_id').val()) === String(customer_id)){
+          $('#customer_address').prop('disabled', false);
+        }
         showToast(typeof mpAjaxError === 'function' ? mpAjaxError(xhr, 'Could not load this customer’s balance details. The sale can continue, but due and loyalty info may be missing.') : 'Could not load this customer’s balance details. The sale can continue, but due and loyalty info may be missing.', 'warning');
       });
     }
+    $('#customer_address').on('input', function(){
+      var selectedCustomerId = $('#customer_id').val();
+      customerAddressLoadedFor = selectedCustomerId ? String(selectedCustomerId) : null;
+    });
 
     $('#customer_id').select2({
       ajax: {
@@ -1334,7 +1372,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     });
 
     $('#add_customer_open').on('click', function(){
-      $('#new_customer_name, #new_customer_mobile').val('');
+      $('#new_customer_name, #new_customer_mobile, #new_customer_address, #new_customer_email').val('');
       $('#add_customer_modal').addClass('active');
       setTimeout(function(){ $('#new_customer_name').trigger('focus'); }, 50);
     });
@@ -1351,7 +1389,13 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         url: base_url + 'customers/add_customer_ajax',
         type: 'POST',
         dataType: 'json',
-        data: { customer_name: name, mobile: $.trim($('#new_customer_mobile').val()), [csrf_name]: csrf_hash }
+        data: {
+          customer_name: name,
+          mobile: $.trim($('#new_customer_mobile').val()),
+          address: $.trim($('#new_customer_address').val()),
+          email: $.trim($('#new_customer_email').val()),
+          [csrf_name]: csrf_hash
+        }
       }).done(function(result){
         if(!result || result.status !== 'success'){
           showToast((result && result.message) || 'Could not add customer', 'error');
@@ -1439,7 +1483,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     $(document).on('click', '.qty-plus', function(){
       var idx = $(this).closest('.cart-item').data('index');
       var item = cart[idx];
-      if(item.stock && (item.qty + mobileQtyStep) * (item.conversion_factor || 1) > item.stock){
+      if(mobileExceedsStock(item, (item.qty + mobileQtyStep) * (item.conversion_factor || 1))){
         showToast('Not enough stock for ' + item.name, 'warning');
         return;
       }
@@ -1724,6 +1768,8 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       var saleNote = ($('#sales_note').val() || '').trim();
       var payload = {
         customer_id: customer_id,
+        customer_address: $('#customer_address').val(),
+        customer_address_loaded: customerAddressLoadedFor === String(customer_id) ? '1' : '0',
         vehicle_id: currentVehicleId(),
         table_id: $('#table_id').val() || 0,
         tab_id: mpSelectedTabId(),

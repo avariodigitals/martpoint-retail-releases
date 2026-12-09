@@ -421,7 +421,7 @@
 
         <!-- 6. CUSTOMERS (includes Customer Advances) -->
         <?php if(true){?>
-        <?php if($CI->permissions('customers_add') || $CI->permissions('customers_view') || $CI->permissions('import_customers') || $CI->permissions('suppliers_add') || $CI->permissions('suppliers_view') || $CI->permissions('import_suppliers') || $CI->permissions('cust_adv_payments_add')  || $CI->permissions('cust_adv_payments_view')) { ?>
+        <?php if($CI->permissions('customers_add') || $CI->permissions('customers_view') || $CI->permissions('import_customers') || $CI->permissions('suppliers_add') || $CI->permissions('suppliers_view') || $CI->permissions('import_suppliers') || $CI->permissions('cust_adv_payments_add')  || $CI->permissions('cust_adv_payments_view') || (is_cashier() && $CI->permissions('pos'))) { ?>
         <li class="customers-view-active-li customers-active-li import_customers-active-li suppliers-list-active-li suppliers-active-li import_suppliers-active-li list-active-li create-active-li treeview">
           <a href="#">
             <i class="fa fa-address-book text-purple"></i> <span><?= mp_label('customer'); ?>s</span>
@@ -430,6 +430,9 @@
             </span>
           </a>
           <ul class="treeview-menu">
+            <?php if(is_cashier() && $CI->permissions('pos')) { ?>
+            <li class="customers-view-active-li"><a href="<?php echo $base_url; ?>customers"><i class="fa fa-list "></i> <span>Customers</span></a></li>
+            <?php } ?>
             <?php if($CI->permissions('customers_add')) { ?>
             <li class="customers-active-li"><a href="<?php echo $base_url; ?>customers/add"><i class="fa fa-plus-square-o "></i> <span>New <?= mp_label('customer'); ?></span></a></li>
             <?php } ?>

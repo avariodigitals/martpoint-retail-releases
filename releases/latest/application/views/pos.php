@@ -345,6 +345,16 @@ var mp_service_staff_map = <?= json_encode($service_staff_map ?? []); ?>;
                       </select>
                     <span class="input-group-addon pointer" data-toggle="modal" data-target="#customer-modal" title="New <?= mp_label('customer'); ?>?"><i class="fa fa-user-plus text-primary fa-lg"></i></span>
                   </div>
+                  <div id="pos_customer_contact_summary" style="font-size:12px;color:#64748b;margin:3px 0 5px;"></div>
+                  <div class="form-group" style="margin-top:5px;<?= mp_feature_enabled('pos_customer_address') ? '' : 'display:none;'; ?>">
+                    <label for="customer_address">Customer Address</label>
+                    <textarea class="form-control" id="customer_address" name="customer_address" rows="2" placeholder="Enter customer address"></textarea>
+                    <input type="hidden" id="customer_address_loaded" name="customer_address_loaded" value="0">
+                  </div>
+                  <div class="form-group" style="margin-top:5px;<?= mp_feature_enabled('pos_customer_email') ? '' : 'display:none;'; ?>">
+                    <label for="customer_email">Customer Email</label>
+                    <input class="form-control" id="customer_email" type="email" readonly placeholder="No email on file">
+                  </div>
                   <?php if(!empty($is_restaurant) && !empty($tables)): ?>
                   <div class="input-group" style="margin-top:4px;" data-toggle="tooltip" title="Table">
                     <span class="input-group-addon"><i class="fa fa-table text-success"></i></span>
@@ -851,6 +861,18 @@ function addrow(id='',item_obj=''){
     }
   }
 
+    // A zero stock value is meaningful on POS: it must block adding this
+    // product even when the row is added from a barcode/unit-picker path.
+    var directItem = item_obj !== '' && item_obj != null;
+    var initialStock = parseFloat(directItem ? item_obj.stock : $('#div_'+id).attr('data-item-available-qty'));
+    if(!isFinite(initialStock)) initialStock = 0;
+    var initialService = Number(directItem ? item_obj.service_bit : $('#div_'+id).attr('data-service_bit')) === 1;
+    var initialPackage = Number(directItem ? item_obj.package_bit : ($('#div_'+id).attr('data-package-bit') || 0)) === 1;
+    var initialConversion = parseFloat(directItem ? item_obj.conversion_factor : $('#div_'+id).attr('data-conversion-factor')) || 1;
+    if(!initialService && !initialPackage && initialStock + 0.000001 < initialConversion){
+      zero_stock();
+      return false;
+    }
 
     var item_id = (item_obj=='') ? $('#div_'+id).attr('data-item-id') : item_obj.item_id;
     var price_type = (item_obj=='') ? $('#price_type').val() || 'retail' : (item_obj.price_type || 'retail');
@@ -1145,11 +1167,14 @@ function item_qty_input(item_id,rowcount){
   var stock=$("#td_"+rowcount+"_1").html();
 
   if(service_bit!=1 && package_bit!=1){
-    if(stock==0){
-      toastr["warning"]("item Not Available in stock!");
+    var availableStock = parseFloat(stock);
+    if(!isFinite(availableStock) || availableStock <= 0){
+      toastr["warning"]("Item is not available in stock and was removed from the sale.");
+      removerow(rowcount);
+      return;
     }
-    if(parseFloat(item_qty)>parseFloat(stock)){
-      $("#item_qty_"+rowcount).val(format_qty(stock));
+    if(parseFloat(item_qty)>availableStock){
+      $("#item_qty_"+rowcount).val(format_qty(availableStock));
       toastr["warning"]("Oops! You have only "+stock+" items in Stock");
     }
     if(item_qty==0){
@@ -1481,6 +1506,7 @@ $(document).ready(function(){
   // Toggle walk-in warning on customer change + load membership discount
   $("#customer_id").on('change', function(){
     var cid = $(this).val();
+    loadPosCustomerAddress(cid);
     if(isWalkInCustomer()){
       $("#walkin-warning").show();
       $("#membership-badge").hide();
@@ -1497,6 +1523,31 @@ $(document).ready(function(){
     }
     updatePayPlanButtonState();
   });
+
+  function loadPosCustomerAddress(customer_id){
+    var $address = $('#customer_address');
+    var $summary = $('#pos_customer_contact_summary');
+    var $email = $('#customer_email');
+    $('#customer_address_loaded').val('0');
+    if(!customer_id || isWalkInCustomer()){
+      $address.val('').prop('disabled', false);
+      $summary.text('');
+      $email.val('');
+      $('#customer_address_loaded').val('1');
+      return;
+    }
+    $address.val('').prop('disabled', true);
+    $.post(base_url + 'customers/get_customer_details', { customer_id: customer_id, store_id: $('#store_id').val() }, function(customer){
+      if(String($('#customer_id').val()) !== String(customer_id)) return;
+      $address.val(customer && customer.address ? customer.address : '').prop('disabled', false);
+      $summary.text(customer && customer.mobile ? customer.mobile : '');
+      $email.val(customer && customer.email ? customer.email : '');
+      $('#customer_address_loaded').val('1');
+    }, 'json').fail(function(){
+      if(String($('#customer_id').val()) === String(customer_id)) $address.prop('disabled', false);
+    });
+  }
+  $('#customer_address').on('input', function(){ $('#customer_address_loaded').val('1'); });
 
   // Tyre-shop fitment: reload the vehicle list whenever the customer changes.
   function loadPosVehicles() {
@@ -1568,7 +1619,7 @@ $(document).ready(function(){
       window.posCustomerDetails = null;
       return;
     }
-    $.post(base_url + 'customers/get_customer_details', { customer_id: cid }, function(customer){
+    $.post(base_url + 'customers/get_customer_details', { customer_id: cid, store_id: $('#store_id').val() }, function(customer){
       window.posCustomerDetails = customer || null;
       var hasPhone = customer && customer.mobile && String(customer.mobile).trim().length > 0;
       var hasEmail = customer && customer.email && String(customer.email).trim().length > 0;
@@ -2113,7 +2164,7 @@ function generatePaystackLink(savedSalesId, requestedAmount, requestedCustomerId
   $.ajax({
     type: 'POST',
     url: base_url + 'customers/get_customer_details',
-    data: { customer_id: customer_id },
+    data: { customer_id: customer_id, store_id: $('#store_id').val() },
     dataType: 'json',
     success: function(customer){
       var email = (customer && customer.email) ? customer.email : '';
@@ -2210,7 +2261,7 @@ function generateMoniepointAccount(){
   $.ajax({
     type: 'POST',
     url: base_url + 'customers/get_customer_details',
-    data: { customer_id: customer_id },
+    data: { customer_id: customer_id, store_id: $('#store_id').val() },
     dataType: 'json',
     success: function(customer){
       var email = (customer && customer.email) ? customer.email : '';

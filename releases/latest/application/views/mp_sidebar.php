@@ -650,10 +650,11 @@ $mp_icons = [
     <?php endif; ?>
 
     <!-- Customers -->
-    <?php if((!$is_creator) && ($CI->permissions('customers_add') || $CI->permissions('customers_view') || $CI->permissions('suppliers_add') || $CI->permissions('suppliers_view') || $CI->permissions('import_customers') || $CI->permissions('import_suppliers') || $CI->permissions('cust_adv_payments_add') || $CI->permissions('cust_adv_payments_view') || (mp_feature_enabled('leads') && $CI->permissions('leads_view')))): ?>
+    <?php if((!$is_creator) && ($CI->permissions('customers_add') || $CI->permissions('customers_view') || $CI->permissions('suppliers_add') || $CI->permissions('suppliers_view') || $CI->permissions('import_customers') || $CI->permissions('import_suppliers') || $CI->permissions('cust_adv_payments_add') || $CI->permissions('cust_adv_payments_view') || (mp_feature_enabled('leads') && $CI->permissions('leads_view')) || (is_cashier() && $CI->permissions('pos')))): ?>
     <div class="mp-nav-section"><div class="mp-nav-group<?= $mp_open(['customers','customer_groups']) ? ' open' : ''; ?>" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#7C3AED;"><?= $mp_icons['customers']; ?></span> <?= mp_label('customer'); ?>s <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
+        <?php if(is_cashier() && $CI->permissions('pos')): ?><a href="<?= base_url('customers'); ?>" class="mp-nav-item customers_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Customers</a><?php endif; ?>
         <?php if($CI->permissions('customers_add')): ?><a href="<?= base_url('customers/add'); ?>" class="mp-nav-item customers_add-active-li"><span class="mp-nav-icon"><?= $mp_icons['plus']; ?></span> New <?= mp_label('customer'); ?></a><?php endif; ?>
         <?php if($CI->permissions('customers_view')): ?><a href="<?= base_url('customers'); ?>" class="mp-nav-item customers_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= mp_label('customer'); ?> List</a><?php endif; ?>
         <?php if($CI->permissions('customers_view')): ?><a href="<?= base_url('customer_groups'); ?>" class="mp-nav-item customer_groups-active-li<?= $mp_open(['customer_groups']) ? ' active' : ''; ?>"><span class="mp-nav-icon"><i class="fa fa-tags"></i></span> Customer Pricing Groups</a><?php endif; ?>

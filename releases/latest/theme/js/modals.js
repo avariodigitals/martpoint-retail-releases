@@ -85,6 +85,14 @@ $(".add_customer").on("click",function(e){
 					    success.currentTime = 0;
 						success.play();
 					}
+					else if(data.result=="existing")
+					{
+						$('#customer-modal').modal('toggle');
+						var existingOption = new Option(data.customer_name, data.id, true, true);
+						$('#customer_id').append(existingOption).trigger('change');
+						$('#customer-form')[0].reset();
+						toastr["success"]("Existing customer selected");
+					}
 					else if(data.result=="failed")
 					{
 					   toastr["error"]("Sorry! Failed to save Record.Try again!");

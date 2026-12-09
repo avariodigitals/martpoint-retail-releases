@@ -1319,6 +1319,19 @@ class Sales_model extends CI_Model {
         $this->load->helper('garden');
         $gardenLinkError=$command==='save' ? mp_garden_link_created_document('invoice',$sales_id) : null;
         if ($gardenLinkError!==null) { $this->db->trans_rollback();return $gardenLinkError; }
+		if(isset($_POST['customer_address_loaded']) && $_POST['customer_address_loaded'] === '1'
+			&& array_key_exists('customer_address', $_POST) && !is_walk_in_customer($customer_id)){
+			$customer_address = trim((string)$this->input->post('customer_address', TRUE));
+			$customer = $this->db->select('id')->where('id', (int)$customer_id)
+				->where('store_id', (int)$store_id)->where('status', 1)->where('delete_bit !=', 1)
+				->limit(1)->get('db_customers')->row();
+			if(!$customer || !$this->db->where('id', (int)$customer_id)->where('store_id', (int)$store_id)
+				->update('db_customers', ['address' => $customer_address])){
+				$this->db->trans_rollback();
+				log_message('error', 'Mobile POS customer address update failed for customer '.$customer_id.' in store '.$store_id);
+				return 'Could not update the customer address. The sale was not saved.';
+			}
+		}
 		if(!$this->db->trans_status())return 'Invoice could not be saved. No changes were committed.';
 		// Which medicines the bill released, and from which batch. Recorded
 		// after the save is known good and before it lands, so a failed bill

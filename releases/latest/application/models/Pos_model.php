@@ -714,7 +714,11 @@ class Pos_model extends CI_Model {
 
 
 		//FIND CUSTOMER INFORMATION BY ITS ID
-		$q1=$this->db->query("select customer_name,mobile from db_customers where id=$customer_id");
+		$q1=$this->db->where('id', (int)$customer_id)
+			->where('store_id', (int)$store_id)
+			->where('status', 1)
+			->where('delete_bit !=', 1)
+			->get('db_customers');
 		if(!$q1 || $q1->num_rows() == 0){
 			$this->db->trans_rollback();
 			echo "Customer not found. Please select a valid customer."; exit;
@@ -1469,6 +1473,18 @@ class Pos_model extends CI_Model {
 		if ($isGardenSale && $this->db->table_exists('db_service_fulfilment_sources')) {
 			try { $this->load->model('service_fulfilment_model');$this->service_fulfilment_model->fulfil_sale($sales_id,$store_id); }
 			catch (Throwable $e) { $this->db->trans_rollback();log_message('error','POS service fulfilment: '.$e->getMessage());return 'Could not prepare service work. The sale was not saved.'; }
+		}
+		if(isset($_POST['customer_address_loaded']) && $_POST['customer_address_loaded'] === '1'
+			&& array_key_exists('customer_address', $_POST) && !is_walk_in_customer($customer_id)){
+			$customer_address = trim((string)$this->input->post('customer_address', TRUE));
+			// A blank POS field means "leave the saved address alone". This also
+			// protects walk-in checkouts and stale/cleared client-side fields.
+			if($customer_address !== '' && !$this->db->where('id', (int)$customer_id)->where('store_id', (int)$store_id)
+				->update('db_customers', ['address' => $customer_address])){
+				$this->db->trans_rollback();
+				log_message('error', 'POS customer address update failed for customer '.$customer_id.' in store '.$store_id);
+				echo 'Could not update the customer address. The sale was not saved.'; exit;
+			}
 		}
 		$this->db->trans_commit();
 

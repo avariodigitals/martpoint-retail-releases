@@ -176,6 +176,8 @@ if (!function_exists('mp_get_feature_flags')) {
             'pos_retail_button'         => 'POS Retail Price Button',
             'pos_wholesale_button'      => 'POS Wholesale Price Button',
             'pos_receipt_reprint'       => 'Reprint Receipts from POS Sales List',
+            'pos_customer_address'      => 'Show Customer Address on POS',
+            'pos_customer_email'        => 'Show Customer Email on POS',
             'customer_contacts'         => 'Customer Contacts (Multiple Contacts per Organisation)',
             'customer_sites'            => 'Customer Sites (Multiple Delivery / Service Sites)',
             'equipment_register'        => 'Customer Equipment Register',
@@ -428,6 +430,8 @@ if (!function_exists('mp_get_feature_registry')) {
 
         // Customers & records.
         'customer_notes'           => ['section'=>'customers', 'always'=>true],
+        'pos_customer_address'     => ['section'=>'customers', 'always'=>true, 'hint'=>'Show the selected customer’s address in the POS customer panel. Address stays optional.'],
+        'pos_customer_email'       => ['section'=>'customers', 'always'=>true, 'hint'=>'Show the selected customer’s email in the POS customer panel.'],
         'id_card'                  => ['section'=>'customers', 'always'=>true],
         'customer_contacts'        => ['section'=>'customers', 'families'=>['trade','services','production','clinical']],
         'customer_sites'           => ['section'=>'customers', 'families'=>['trade','services','production']],

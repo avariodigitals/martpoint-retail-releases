@@ -10,7 +10,7 @@
   window.csrfHash = '<?= $this->security->get_csrf_hash(); ?>';
 </script>
 <script src="<?= $theme_link; ?>plugins/jQuery/jquery-2.2.3.min.js"></script>
-<script src="<?= $theme_link; ?>js/assist.js?v=25"></script>
+<script src="<?= $theme_link; ?>js/assist.js?v=26"></script>
 <?php $this->load->view('assist/panel'); ?>
 <?php endif; ?>
 

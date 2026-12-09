@@ -216,6 +216,11 @@
             <td colspan="2"><?= $this->lang->line('name'); ?>: <?= $customer_name; ?></td>
         </tr>
         <?php endif; ?>
+        <?php if(!empty(trim((string)$customer_address))): ?>
+        <tr>
+            <td colspan="2"><?= $this->lang->line('address'); ?>: <?= nl2br(htmlspecialchars(trim((string)$customer_address), ENT_QUOTES, 'UTF-8')); ?></td>
+        </tr>
+        <?php endif; ?>
         <tr>
             <td colspan="2" style="text-align:left;"><?= $this->lang->line('seller'); ?>: <?= ucfirst($res3->created_by); ?></td>
         </tr>

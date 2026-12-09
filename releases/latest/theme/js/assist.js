@@ -71,6 +71,12 @@
 
     toggleMenu: function(e){
       e.stopPropagation();
+      var fab = document.getElementById('mp-assist-fab');
+      if(fab && fab.classList.contains('minimized')){
+        fab.classList.remove('minimized');
+        fab.setAttribute('aria-label', 'MartPoint Assist and support');
+        fab.removeAttribute('title');
+      }
       var menu = document.getElementById('mp-fab-menu');
       if(menu.classList.contains('open')){
         this._closeMenu();
@@ -82,6 +88,16 @@
 
     closeMenu: function(){
       this._closeMenu();
+    },
+
+    minimizeLauncher: function(){
+      var fab = document.getElementById('mp-assist-fab');
+      this._closeMenu();
+      if(fab){
+        fab.classList.add('minimized');
+        fab.setAttribute('aria-label', 'Open MartPoint Assist');
+        fab.setAttribute('title', 'Open MartPoint Assist');
+      }
     },
 
     _closeMenu: function(){

@@ -70,7 +70,7 @@
   <div id="app">
     <section class="screen">
       <div class="topbar">
-        <a href="<?= base_url('mobile/sale'); ?>" class="back"><i class="fa fa-chevron-left"></i></a>
+        <a href="<?= base_url('mobile/sales_list'); ?>" class="back" aria-label="Back to sales list"><i class="fa fa-chevron-left"></i></a>
         <div class="topbar-titles">
           <div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?></div>
           <h1>Invoice</h1>
@@ -86,7 +86,10 @@
         $ship_sel = $this->db->field_exists('shipping_fee','db_sales')
           ? ',coalesce(b.shipping_fee,0) as shipping_fee,b.shipping_label'
           : ',0 as shipping_fee,null as shipping_label';
-        $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.quotation_id,b.store_id,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,COALESCE(a.id,b.customer_id) as id,a.opening_balance,a.country_id,a.state_id,a.city,a.postcode,COALESCE(a.address,'') as address,b.sales_date,b.created_time,b.reference_no,b.sales_code,b.sales_status,b.sales_note,b.invoice_terms,coalesce(b.grand_total,0) as grand_total,coalesce(b.subtotal,0) as subtotal,coalesce(b.paid_amount,0) as paid_amount,coalesce(b.other_charges_input,0) as other_charges_input,b.other_charges_tax_id,coalesce(b.other_charges_amt,0) as other_charges_amt,b.discount_to_all_input,b.discount_to_all_type,coalesce(b.tot_discount_to_all_amt,0) as tot_discount_to_all_amt,coalesce(b.round_off,0) as round_off" . $ship_sel . ",b.payment_status,b.pos FROM db_sales b LEFT JOIN db_customers a ON a.id=b.customer_id WHERE b.id=? AND b.store_id=?", [$sales_id, $store_id]);
+        $online_order_sel = $this->db->field_exists('online_order_id', 'db_sales')
+          ? ',b.online_order_id'
+          : ',NULL AS online_order_id';
+        $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.quotation_id,b.store_id,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,COALESCE(a.id,b.customer_id) as id,a.opening_balance,a.country_id,a.state_id,a.city,a.postcode,COALESCE(a.address,'') as address,b.sales_date,b.created_time,b.reference_no,b.sales_code,b.sales_status,b.sales_note,b.invoice_terms,coalesce(b.grand_total,0) as grand_total,coalesce(b.subtotal,0) as subtotal,coalesce(b.paid_amount,0) as paid_amount,coalesce(b.other_charges_input,0) as other_charges_input,b.other_charges_tax_id,coalesce(b.other_charges_amt,0) as other_charges_amt,b.discount_to_all_input,b.discount_to_all_type,coalesce(b.tot_discount_to_all_amt,0) as tot_discount_to_all_amt,coalesce(b.round_off,0) as round_off" . $ship_sel . $online_order_sel . ",b.payment_status,b.pos FROM db_sales b LEFT JOIN db_customers a ON a.id=b.customer_id WHERE b.id=? AND b.store_id=?", [$sales_id, $store_id]);
         $res3 = $q3->row();
         if(empty($res3) || $res3->store_id != $store_id){
           echo '<div class="card"><div class="empty">Invoice not found. (sales_id=' . $sales_id . ', store_id=' . $store_id . ')</div></div>';
@@ -181,6 +184,36 @@
               $shipping_postcode = $r->postcode;
             }
           }
+          // Online storefront and manually created WhatsApp orders keep the
+          // delivery address on db_online_orders. Prefer that order-specific
+          // address over a customer's reusable address-book entry.
+          $online_shipping_address = '';
+          if($this->db->table_exists('db_online_orders')
+              && $this->db->field_exists('customer_address', 'db_online_orders')){
+            $onlineOrderQuery = $this->db->select('customer_address')->where('store_id', (int)$store_id);
+            if(!empty($res3->online_order_id)){
+              $onlineOrderQuery->where('id', (int)$res3->online_order_id);
+            } elseif($this->db->field_exists('sales_id', 'db_online_orders')) {
+              // Support older linked invoices where only the order's sales_id
+              // was populated.
+              $onlineOrderQuery->where('sales_id', (int)$sales_id);
+            } else {
+              $onlineOrderQuery = null;
+            }
+            $onlineOrderAddress = $onlineOrderQuery ? $onlineOrderQuery->get('db_online_orders')->row() : null;
+            $online_shipping_address = trim((string)($onlineOrderAddress->customer_address ?? ''));
+          }
+          if($online_shipping_address !== ''){
+            $shipping_address = $online_shipping_address;
+            $shipping_city = $shipping_postcode = $shipping_state = $shipping_country = '';
+          }
+          $has_shipping_details = trim(implode(' ', [
+            (string)$shipping_address,
+            (string)$shipping_city,
+            (string)$shipping_postcode,
+            (string)$shipping_state,
+            (string)$shipping_country
+          ])) !== '';
       ?>
 
       <?php if($this->session->flashdata('success')): ?><div class="card" role="status" style="border-color:#86efac;color:#166534;"><?= htmlspecialchars($this->session->flashdata('success'),ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
@@ -227,10 +260,17 @@
           <?php if($customer_mobile): ?><div class="detail"><i class="fa fa-phone"></i> <?= htmlspecialchars($customer_mobile); ?></div><?php endif; ?>
           <?php if($customer_email): ?><div class="detail"><i class="fa fa-envelope"></i> <?= htmlspecialchars($customer_email); ?></div><?php endif; ?>
         </div>
-        <?php if($res3->shippingaddress_id): ?>
+        <?php if($has_shipping_details): ?>
         <div class="info-block" style="border-top:1px solid var(--mp-border); padding-top:12px;">
           <div class="name">Shipping</div>
-          <div class="detail"><?= htmlspecialchars($shipping_address); ?><br><?= htmlspecialchars($shipping_city); ?> <?= htmlspecialchars($shipping_postcode); ?><br><?= htmlspecialchars($shipping_state . ', ' . $shipping_country); ?></div>
+          <div class="detail"><?php
+            $shipping_lines = array_filter([
+              trim((string)$shipping_address),
+              trim(implode(' ', array_filter([(string)$shipping_city, (string)$shipping_postcode]))),
+              trim(implode(', ', array_filter([(string)$shipping_state, (string)$shipping_country])))
+            ], function($line){ return $line !== ''; });
+            echo nl2br(htmlspecialchars(implode("\n", $shipping_lines), ENT_QUOTES, 'UTF-8'));
+          ?></div>
         </div>
         <?php endif; ?>
       </div>
