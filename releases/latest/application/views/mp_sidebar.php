@@ -985,16 +985,16 @@ $mp_icons = [
 
     <!-- Central — vendor tooling, only renders on the central install -->
     <?php if ($is_central): ?>
-    <div class="mp-nav-section"><div class="mp-nav-group open" onclick="this.classList.toggle('open')">
-      <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#0057FF;"><i class="fa fa-globe"></i></span> Central <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
-      <div class="mp-nav-submenu">
+    <div class="mp-nav-section"><div class="mp-nav-group open">
+      <button type="button" class="mp-nav-group-toggle" data-mp-nav-toggle aria-expanded="true" aria-controls="mp-central-submenu"><span class="mp-nav-icon" style="color:#0057FF;"><i class="fa fa-globe"></i></span> Central <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></button>
+      <div class="mp-nav-submenu" id="mp-central-submenu">
         <a href="<?= base_url('fleet'); ?>" class="mp-nav-item fleet-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Fleet Manager</a>
         <a href="<?= base_url('manifest'); ?>" class="mp-nav-item manifest-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Manifest Generator</a>
         <a href="<?= base_url('communications_admin'); ?>" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Communications</a>
         <a href="<?= base_url('messaging_admin'); ?>" class="mp-nav-item messaging_admin-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Messaging usage &amp; credits</a>
-        <div class="mp-nav-group open" onclick="event.stopPropagation();this.classList.toggle('open')">
-          <div class="mp-nav-group-toggle"><span class="mp-nav-icon"><i class="fa fa-credit-card"></i></span> Payment Providers <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
-          <div class="mp-nav-submenu">
+        <div class="mp-nav-group">
+          <button type="button" class="mp-nav-group-toggle" data-mp-nav-toggle aria-expanded="false" aria-controls="mp-payment-providers-submenu"><span class="mp-nav-icon"><i class="fa fa-credit-card"></i></span> Payment Providers <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></button>
+          <div class="mp-nav-submenu" id="mp-payment-providers-submenu">
             <a href="<?= base_url('payment_pricing/overview'); ?>" class="mp-nav-item payment_pricing-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> All-provider overview</a>
             <?php foreach(array('paystack'=>'Paystack','monnify'=>'Monnify','nomba'=>'Nomba','payaza'=>'Payaza') as $provider_key=>$provider_label): ?>
               <a href="<?= base_url('payment_pricing/provider/'.$provider_key); ?>" class="mp-nav-item payment-provider-<?= $provider_key; ?>-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= $provider_label; ?> dashboard</a>

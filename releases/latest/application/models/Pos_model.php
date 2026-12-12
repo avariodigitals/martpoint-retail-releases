@@ -75,7 +75,7 @@ class Pos_model extends CI_Model {
 		$this->load->model('expiry_settings_model');
 		$settings = $this->expiry_settings_model->get_settings((int)$store_id);
 		if(empty($settings->stop_selling_expired)) return '';
-		$today = date('Y-m-d');
+		      $today = mp_store_business_date($store_id);
 		if((int)$barcode_id > 0){
 			$this->db->from('db_item_barcodes')->where('id',(int)$barcode_id)->where('item_id',(int)$item->id);
 			if($this->db->field_exists('warehouse_id','db_item_barcodes')) $this->db->where('warehouse_id',(int)$warehouse_id);
@@ -157,7 +157,9 @@ class Pos_model extends CI_Model {
 
       // Barcode / Unit-specific lookup (by barcode_id, barcode, serial, or imei)
       if((!empty($barcode_id) || !empty($barcode)) && !$selected_unit){
-        $this->db->select('b.*, a.item_name, a.tax_id, a.tax_type, a.discount_type, a.discount, a.service_bit, t.tax, t.tax_name');
+        $discountStartDate = $this->db->field_exists('discount_start_date', 'db_items') ? 'a.discount_start_date' : 'NULL';
+        $discountEndDate = $this->db->field_exists('discount_end_date', 'db_items') ? 'a.discount_end_date' : 'NULL';
+        $this->db->select('b.*, a.item_name, a.store_id, a.tax_id, a.tax_type, a.discount_type, a.discount, '.$discountStartDate.' AS discount_start_date, '.$discountEndDate.' AS discount_end_date, a.service_bit, t.tax, t.tax_name', false);
         $this->db->from('db_item_barcodes b');
         $this->db->join('db_items a', 'a.id = b.item_id', 'left');
         $this->db->join('db_tax t', 't.id = a.tax_id', 'left');
@@ -175,16 +177,38 @@ class Pos_model extends CI_Model {
           if(is_valid_date($bc_data->expire_date) && $expiry_settings->stop_selling_expired == 1 && $bc_data->expire_date < $today){
             return json_encode(array('error' => 'This batch has expired ('.$bc_data->expire_date.'). Cannot sell expired items.'));
           }
-          $sales_price = ($price_type == 'retail' && !empty($bc_data->mrp) && $bc_data->mrp > 0) ? $bc_data->mrp : $bc_data->sales_price;
-          $sales_price = get_price_level_price($customer_id, $sales_price, $bc_data->sales_price);
-          $item_tax_amt = ($bc_data->tax_type=='Inclusive') ? calculate_inclusive($sales_price, $bc_data->tax) : calculate_exclusive($sales_price, $bc_data->tax);
+          $sales_price = ($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($bc_data->mrp) && $bc_data->mrp > 0) ? $bc_data->mrp : $bc_data->sales_price;
+          $sales_price = (float)get_price_level_price($customer_id, $sales_price, $bc_data->sales_price);
+          $discount_active = !mp_customer_has_group($customer_id)
+            && (float)($bc_data->discount ?? 0) > 0
+            && mp_item_discount_dates_active($bc_data, mp_store_business_date($bc_data->store_id));
+          $discount_type = $discount_active ? $bc_data->discount_type : '';
+          $discount = $discount_active ? $bc_data->discount : 0;
+          $discounted_price = $sales_price;
+          if($discount_active){
+            $itemDiscount = (float)$discount;
+            $discountType = strtolower((string)$discount_type);
+            if($discountType === 'finalprice') $discounted_price = min($sales_price, max(0, $itemDiscount));
+            else {
+              $amount = $discountType === 'percentage' ? ($sales_price * (min(100, max(0, $itemDiscount)) / 100)) : $itemDiscount;
+              $discounted_price = max(0, $sales_price - min($sales_price, max(0, $amount)));
+            }
+          }
+          // Keep the same cart contract as the regular POS lookup: the row
+          // carries its regular unit price and one per-unit fixed discount.
+          // A final sale price is a target price, not an amount to subtract.
+          if($discount_active && strtolower((string)$discount_type) === 'finalprice'){
+            $discount_type = 'Fixed';
+            $discount = max(0, $sales_price - $discounted_price);
+          }
+          $item_tax_amt = ($bc_data->tax_type=='Inclusive') ? calculate_inclusive($discounted_price, $bc_data->tax) : calculate_exclusive($discounted_price, $bc_data->tax);
           return json_encode(array(
             'id' => $item_id, 'item_name' => $bc_data->item_name, 'stock' => $bc_data->qty,
-            'sales_price' => $sales_price, 'original_sales_price' => $bc_data->sales_price,
+            'sales_price' => $sales_price, 'original_sales_price' => $sales_price,
             'mrp' => $bc_data->mrp, 'batch_lot' => $bc_data->batch_lot, 'expire_date' => $bc_data->expire_date, 'purchase_price' => $bc_data->purchase_price,
             'tax_id' => $bc_data->tax_id, 'tax_type' => $bc_data->tax_type, 'tax' => $bc_data->tax,
             'tax_name' => $bc_data->tax_name, 'item_tax_amt' => $item_tax_amt,
-            'discount_type' => $bc_data->discount_type, 'discount' => $bc_data->discount,
+            'discount_type' => $discount_type, 'discount' => $discount,
             'service_bit' => $bc_data->service_bit, 'barcode' => $bc_data->barcode,
             'barcode_id' => $bc_data->id,
             'serial_number' => $bc_data->serial_number,
@@ -219,23 +243,33 @@ class Pos_model extends CI_Model {
                             : $selected_unit->selling_price;
           $effective_price = get_price_level_price($customer_id, $unit_price, $selected_unit->wholesale_price);
       } else {
-          $effective_price = ($price_type == 'retail' && !empty($res1->mrp) && $res1->mrp > 0) ? $res1->mrp : $res1->sales_price;
+          $effective_price = ($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($res1->mrp) && $res1->mrp > 0) ? $res1->mrp : $res1->sales_price;
           $effective_price = get_price_level_price($customer_id, $effective_price, $res1->sales_price);
       }
-	      // Apply the item's configured sale discount before any dated
-	      // promotion. This keeps the price shown in the POS catalogue equal to
-	      // the price used when the item is opened into the cart.
+	      // Keep the regular unit price in the cart row. Discount is carried as
+	      // a separate amount so POS never displays/applies it twice.
 	      $original_effective_price = (float)$effective_price;
 	      $item_discount_amount = 0;
-	      if(!mp_customer_has_group($customer_id) && (float)($res1->discount ?? 0) > 0){
+	      $discount_active = !mp_customer_has_group($customer_id)
+		  && (float)($res1->discount ?? 0) > 0
+		  && mp_item_discount_dates_active($res1, mp_store_business_date($res1->store_id));
+	      $returned_discount_type = $discount_active ? (string)$res1->discount_type : '';
+	      $returned_discount = $discount_active ? (float)$res1->discount : 0;
+	      if($discount_active){
 		  $itemDiscount = (float)$res1->discount;
-		  if(strtolower((string)($res1->discount_type ?? '')) === 'percentage'){
-			  $item_discount_amount = $original_effective_price * ($itemDiscount / 100);
+		  $discountType = strtolower((string)($res1->discount_type ?? ''));
+		  if($discountType === 'finalprice'){
+			  $effective_price = min($original_effective_price, max(0, $itemDiscount));
+			  $item_discount_amount = $original_effective_price - $effective_price;
 		  } else {
-			  $item_discount_amount = $itemDiscount;
+			  if($discountType === 'percentage'){
+				  $item_discount_amount = $original_effective_price * (min(100, max(0, $itemDiscount)) / 100);
+			  } else {
+				  $item_discount_amount = $itemDiscount;
+			  }
+			  $item_discount_amount = min($original_effective_price, max(0, $item_discount_amount));
+			  $effective_price = max(0, $original_effective_price - $item_discount_amount);
 		  }
-		  $item_discount_amount = min($original_effective_price, max(0, $item_discount_amount));
-		  $effective_price = max(0, $original_effective_price - $item_discount_amount);
 	      }
       $item_tax_amt = ($res1->tax_type=='Inclusive') ? calculate_inclusive($effective_price,$res1->tax) :calculate_exclusive($effective_price,$res1->tax);
 	      
@@ -259,11 +293,22 @@ class Pos_model extends CI_Model {
                   $effective_price = $promo['price'];
                   $promo_name = $promo['promo_name'];
                   $promo_discount = $promo['discount_amount'];
+                  // Collapse item and promotion discounts into one fixed
+                  // cart discount while retaining the regular unit price.
+                  $returned_discount_type = 'Fixed';
+                  $returned_discount = max(0, $original_effective_price - (float)$effective_price);
                   // Recalculate tax on the promoted price
                   $item_tax_amt = ($res1->tax_type=='Inclusive') ? calculate_inclusive($effective_price,$res1->tax) : calculate_exclusive($effective_price,$res1->tax);
               }
           }
       } catch (Exception $e) { /* Promotions module not ready */ }
+	  // Discounts are entered per unit in the POS row, then multiplied by
+	  // quantity in set_tax_value(). A final sale price is therefore converted
+	  // to a per-unit fixed discount before it reaches the row.
+	  if($returned_discount_type && strtolower($returned_discount_type) === 'finalprice'){
+		  $returned_discount_type = 'Fixed';
+		  $returned_discount = max(0, $original_effective_price - min($original_effective_price, $returned_discount));
+	  }
 
 	      $warehouse_stock = !empty($res1->is_bundle)
 			? $this->extras_model->bundleAvailability($item_id, $res1->store_id, $warehouse_id)
@@ -289,7 +334,7 @@ class Pos_model extends CI_Model {
 	      				'id' 					=> $res1->id,
 	      				'item_name' 			=> $res1->item_name,
 	      				'stock' 				=> $warehouse_stock,
-	      				'sales_price' 			=> $effective_price,
+	      					'sales_price' 			=> $original_effective_price,
 	      				'original_sales_price'	=> $original_sales_price,
 							'item_discount_amount' => $item_discount_amount,
 	      				'mrp' 					=> $res1->mrp,
@@ -303,8 +348,8 @@ class Pos_model extends CI_Model {
 	      				'item_tax_amt' 			=> $item_tax_amt,
 	      				'promo_name' 			=> $promo_name,
 	      				'promo_discount' 		=> $promo_discount,
-	      				'discount_type' 		=> $res1->discount_type,
-	      				'discount' 				=> $res1->discount,
+	      					'discount_type' 		=> $returned_discount_type,
+	      					'discount' 				=> $returned_discount,
 	      				'service_bit' 			=> $res1->service_bit,
 	      				'package_bit' 			=> $res1->package_bit ?? 0,
 	      				'barcode_id' 			=> 0,
@@ -374,7 +419,7 @@ class Pos_model extends CI_Model {
 	      //Load expiry settings once
 	      $this->load->model('expiry_settings_model');
 	      $expiry_settings = $this->expiry_settings_model->get_settings();
-	      $today = date('Y-m-d');
+	      $today = mp_store_business_date($store_id);
 		// Resolve one sellable batch per product in the current outlet. An
 		// expired lot must not mark the whole product card expired when another
 		// lot at this outlet is still valid.
@@ -396,8 +441,15 @@ class Pos_model extends CI_Model {
 	        	$item_tax_id = $res2->tax_id;
 
 
-	        	$discount_type = $res2->discount_type;
-	        	$discount = $res2->discount;
+				$discount_type = (string)($res2->discount_type ?? '');
+				$discount = (float)($res2->discount ?? 0);
+				$discount_active = !mp_customer_has_group($customer_id)
+					&& $discount > 0
+					&& mp_item_discount_dates_active($res2, $today);
+				if(!$discount_active){
+					$discount_type = '';
+					$discount = 0;
+				}
 	        	
 	        	// Multi-unit selling: load default unit price and units list
 	        	$default_unit = null;
@@ -418,12 +470,15 @@ class Pos_model extends CI_Model {
 	        			? (($price_type == 'wholesale' && !empty($default_unit->wholesale_price) && $default_unit->wholesale_price > 0)
 	        			    ? $default_unit->wholesale_price
 	        			    : $default_unit->selling_price)
-	        		: (($price_type == 'retail' && !empty($res2->mrp) && $res2->mrp > 0) ? $res2->mrp : $res2->sales_price);
+	        		: (($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($res2->mrp) && $res2->mrp > 0) ? $res2->mrp : $res2->sales_price);
 				if(!empty($res2->is_bundle)){
 					if(!isset($this->extras_model)) $this->load->model('Extras_model', 'extras_model');
 					$display_price = $this->extras_model->bundleUnitPrice($res2, $store_id);
 				}
-				$item_sales_price = get_price_level_price($customer_id,$display_price,$default_unit ? $default_unit->wholesale_price : $res2->sales_price);
+				$item_sales_price = (float)get_price_level_price($customer_id,$display_price,$default_unit ? $default_unit->wholesale_price : $res2->sales_price);
+				// The POS catalogue shows the regular selling price. The active
+				// dated discount is applied once in the sale row and shown in its
+				// discount column; showing a reduced tile price as well was misleading.
 				$item_sales_price = number_format($item_sales_price,decimals(),'.','');
 
 	        	$item_cost = ($default_unit && !empty($default_unit->purchase_price)) ? $default_unit->purchase_price : $res2->purchase_price;
@@ -480,7 +535,7 @@ class Pos_model extends CI_Model {
 	          				data-item-name="'.$res2->item_name.'"
 	          				data-item-available-qty="'.$w_stock.'"
 	          				data-item-sales-price="'.$item_sales_price.'"
-									data-item-mrp="'.(mp_customer_has_group($customer_id) ? $item_sales_price : $res2->mrp).'"
+								data-item-mrp="'.$item_sales_price.'"
 									data-item-batch-lot="'.$res2->batch_lot.'"
 	          				data-item-cost="'.$item_cost.'"
 	          				data-item-tax-id="'.$item_tax_id.'"
@@ -508,7 +563,7 @@ class Pos_model extends CI_Model {
 	            	<img class=" img-responsive item_image" style="border: 1px solid gray;"  src="'.$img_src.'" alt="Item picture">
 	              </center>
 	              <lable class="text-center search_item" style="font-weight: bold;font-family: sans-serif;" id="item_'.$i.'">'.$item_display_name.'</label><br>
-	              <span class="" style="font-family: sans-serif;font-size:150%; " >'.$CI->currency(store_number_format($item_sales_price)).'
+	              	<span class="" style="font-family: sans-serif;font-size:150%; " >'.$CI->currency(store_number_format($item_sales_price)).'
 	              </span>
 	            </div>
 

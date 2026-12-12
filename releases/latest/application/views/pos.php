@@ -1923,7 +1923,12 @@ $('#order_date,#delivery_date,#cheque_date').datepicker({
           item_discount_input = (isNaN(item_discount_input)) ? 0 :item_discount_input;
       
       //Calculate discount      
-      var discount_amt=(item_discount_type=='Percentage') ? ((sales_price) * item_discount_input)/100 : (item_discount_input*qty);
+      var discount_amt;
+      if(String(item_discount_type).toLowerCase()==='finalprice'){
+        discount_amt=Math.max(0, sales_price-Math.min(sales_price, item_discount_input*qty));
+      } else {
+        discount_amt=(String(item_discount_type).toLowerCase()==='percentage') ? ((sales_price) * item_discount_input)/100 : (item_discount_input*qty);
+      }
      
       sales_price-=parseFloat(discount_amt);
 

@@ -52,7 +52,10 @@
     .alert-danger { background: #FEF2F2; color: #B91C1C; }
     .avatar { width: 36px; height: 36px; border-radius: 50%; background: #E0E7FF; color: var(--mp-primary); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; overflow: hidden; text-decoration: none; }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .mp-avatar-wrap { margin-left: 16px; }
+    .mp-avatar-wrap { margin-left: 16px; position: relative; flex: 0 0 auto; }
+    .mp-avatar-trigger { position: relative; overflow: visible; cursor: pointer; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--mp-border), 0 2px 6px rgba(15,23,42,.16); padding: 0; }
+    .mp-avatar-trigger:focus-visible { outline: 3px solid var(--mp-primary); outline-offset: 3px; }
+    .mp-avatar-caret { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 50%; background: var(--mp-primary); color: #fff; font-size: 11px; box-shadow: 0 1px 3px rgba(15,23,42,.25); }
     .hero-cta { display: flex; align-items: center; gap: 12px; padding: 14px 14px; background: var(--mp-primary); border-radius: 16px; color: #fff; margin-bottom: 12px; text-decoration: none; }
     .hero-cta .icon { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 18px; }
     .hero-cta .text { flex: 1; }
@@ -156,7 +159,7 @@
     <section class="screen">
       <?php
         // Avatar should only be the user's profile picture; never the store logo
-        $avatar_src = (!empty($profile_picture) && file_exists(FCPATH . $profile_picture)) ? $profile_picture : '';
+        $avatar_src = (!empty($profile_picture) && file_exists(FCPATH . $profile_picture)) ? $profile_picture : 'uploads/users/avatar.png';
         $is_oil_processing = function_exists('mp_get_store_profile')
           && ((mp_get_store_profile()['industry_type'] ?? '') === 'oil_processing_plant');
         $this->load->helper('industry_guide');
@@ -180,12 +183,9 @@
         </div>
         <?php endif; ?>
         <div class="mp-avatar-wrap">
-          <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu" style="color:var(--mp-primary);">
-            <?php if(!empty($avatar_src)): ?>
-              <img src="<?= base_url($avatar_src); ?>" alt="Profile">
-            <?php else: ?>
-              <?= strtoupper(substr($display_name,0,1)); ?>
-            <?php endif; ?>
+          <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Open account menu" title="Account menu">
+            <img src="<?= base_url($avatar_src); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
+            <span class="mp-avatar-caret" aria-hidden="true"><i class="fa fa-angle-down"></i></span>
           </button>
           <div class="mp-avatar-menu">
             <a href="<?= base_url('mobile/profile'); ?>" class="mp-avatar-item">

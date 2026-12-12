@@ -137,7 +137,10 @@
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: #E0E7FF; color: var(--mp-primary); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; overflow: hidden; text-decoration: none; flex-shrink: 0; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
   .mp-avatar-wrap { position: relative; display: inline-flex; margin-left: 16px; }
-  .mp-avatar-trigger { border: none; background: transparent; padding: 0; cursor: pointer; }
+  .mp-avatar-trigger { position: relative; overflow: visible; border: 2px solid #fff; background: transparent; padding: 0; cursor: pointer; box-shadow: 0 0 0 1px var(--mp-border), 0 2px 6px rgba(15,23,42,.16); }
+  .mp-avatar-trigger img { display: block; border-radius: 50%; }
+  .mp-avatar-caret { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 50%; background: var(--mp-primary); color: #fff; font-size: 11px; box-shadow: 0 1px 3px rgba(15,23,42,.25); }
+  .mp-avatar-trigger[aria-expanded="true"] .mp-avatar-caret i { transform: rotate(180deg); }
   .mp-avatar-menu { position: absolute; top: calc(100% + 6px); right: -4px; min-width: 170px; background: #fff; border: 1px solid var(--mp-border); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); padding: 6px; z-index: 1000; display: none; }
   .mp-avatar-menu.open { display: block; }
   .mp-avatar-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; text-decoration: none; color: var(--mp-ink, #1E293B); font-size: 14px; font-weight: 500; white-space: nowrap; }
@@ -416,12 +419,9 @@
   </div>
   <?php endif; ?>
   <div class="mp-avatar-wrap">
-    <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu" style="color:var(--mp-primary);">
-      <?php if(!empty($profile_picture)): ?>
-        <img src="<?= base_url($profile_picture); ?>" alt="Profile">
-      <?php else: ?>
-        <?= strtoupper(substr($display_name,0,1)); ?>
-      <?php endif; ?>
+    <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Open account menu" title="Account menu">
+      <img src="<?= htmlspecialchars(get_profile_picture(), ENT_QUOTES, 'UTF-8'); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
+      <span class="mp-avatar-caret" aria-hidden="true"><i class="fa fa-angle-down"></i></span>
     </button>
     <div class="mp-avatar-menu">
       <a href="<?= base_url('mobile/profile'); ?>" class="mp-avatar-item">
@@ -473,6 +473,7 @@
 
     function closeAllAvatarMenus(){
       document.querySelectorAll('.mp-avatar-menu').forEach(function(m){ m.classList.remove('open'); });
+      document.querySelectorAll('.mp-avatar-trigger').forEach(function(t){ t.setAttribute('aria-expanded','false'); });
     }
 
     document.addEventListener('click', function(e){
@@ -484,7 +485,7 @@
         if(menu){
           var wasOpen = menu.classList.contains('open');
           closeAllAvatarMenus();
-          if(!wasOpen) menu.classList.add('open');
+          if(!wasOpen){ menu.classList.add('open'); trigger.setAttribute('aria-expanded','true'); }
         }
         return;
       }

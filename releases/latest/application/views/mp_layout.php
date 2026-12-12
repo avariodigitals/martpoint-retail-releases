@@ -40,6 +40,25 @@ $this->load->view('mp_footer');
 <script>
 // Auto-highlight Operations sidebar items based on current URL
 $(function(){
+  // Delegated handling keeps nested Central sections independently
+  // collapsible, including after sidebar content is initialized elsewhere.
+  document.addEventListener('click', function(event){
+    var toggle = event.target.closest('[data-mp-nav-toggle]');
+    if(!toggle) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var group = toggle.closest('.mp-nav-group');
+    if(!group) return;
+    var open = group.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if(!open){
+      group.querySelectorAll('.mp-nav-group.open').forEach(function(nested){
+        nested.classList.remove('open');
+        var nestedToggle = nested.querySelector(':scope > .mp-nav-group-toggle');
+        if(nestedToggle) nestedToggle.setAttribute('aria-expanded','false');
+      });
+    }
+  }, true);
   var path = window.location.pathname.split('/').filter(Boolean);
   if(path.length && path[0] === 'payment_pricing'){
     var $paymentLink = $();
@@ -54,6 +73,10 @@ $(function(){
       $('.mp-nav-item.active').removeClass('active');
       $paymentLink.first().addClass('active');
       $paymentLink.parents('.mp-nav-group').addClass('open');
+      $paymentLink.parents('.mp-nav-group').each(function(){
+        var toggle = this.querySelector('.mp-nav-group-toggle');
+        if(toggle) toggle.setAttribute('aria-expanded', 'true');
+      });
     }
   }
   if(path.length >= 2 && path[0] === 'operations'){

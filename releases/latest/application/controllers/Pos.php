@@ -200,6 +200,8 @@ class Pos extends MY_Controller {
 			$onlinePrice = $itemColumn('online_price', 'NULL');
 			$discountType = $itemColumn('discount_type', "'Percentage'");
 			$discount = $itemColumn('discount', '0');
+			$discountStartDate = $itemColumn('discount_start_date', 'NULL');
+			$discountEndDate = $itemColumn('discount_end_date', 'NULL');
 			$notForSale = $itemColumn('not_for_sale', '0');
 			$serviceBit = $itemColumn('service_bit', '0');
 			$childBit = $itemColumn('child_bit', '0');
@@ -232,6 +234,7 @@ class Pos extends MY_Controller {
 			$products_query = $this->db->query("
 				SELECT a.id, a.item_name AS name, $cataloguePrice AS price,
 			       a.sales_price AS wholesale, $mrp AS mrp, $onlinePrice AS online_price, $discountType AS discount_type, $discount AS discount,
+			       $discountStartDate AS discount_start_date, $discountEndDate AS discount_end_date,
 			       c.category_name AS category, $categoryImage AS category_image,
 			       a.category_id, a.brand_id, a.sku, a.item_code, u.unit_name AS unit,
 			       COALESCE(a.alert_qty, 0) AS alert_qty,
@@ -362,14 +365,14 @@ class Pos extends MY_Controller {
 			$p['original_price'] = $p['price'];
 			// Item-level discounts are the always-on sale price source. Active
 			// promotions are layered below using the same engine as item lookup.
-			if($p['discount'] > 0){
+			if($p['discount'] > 0 && mp_item_discount_dates_active($p, mp_store_business_date($store_id))){
 				$discountType = strtolower($p['discount_type']);
 				if($discountType === 'finalprice'){
 					$p['price'] = min($p['price'], max(0, $p['discount']));
 				} elseif($discountType === 'percentage'){
-					$p['price'] = max(0, $p['price'] - ($p['price'] * ($p['discount'] / 100)));
+					$p['price'] = max(0, $p['price'] - ($p['price'] * (min(100, max(0, $p['discount'])) / 100)));
 				} else {
-					$p['price'] = max(0, $p['price'] - $p['discount']);
+					$p['price'] = max(0, $p['price'] - min($p['price'], max(0, $p['discount'])));
 				}
 			}
 			$p['sale_price'] = round($p['price'], 2);

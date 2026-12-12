@@ -861,4 +861,6 @@ return [
 	'4.0.9.373v' => '4.0.9.373_payment_provider_report_snapshots.sql',
 	// Keep unpaid sale invoices, online orders and customer balances in sync on cancellation.
 	'4.0.9.374v' => '4.0.9.374_unpaid_sale_cancellation_sync.sql',
+	// POS price/discount consistency, mobile account avatar, customer quick-create settings and Central navigation.
+	'4.0.9.375v' => '4.0.9.375_pos_customer_fields_and_central_navigation.sql',
 ];

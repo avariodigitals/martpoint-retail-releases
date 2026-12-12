@@ -96,7 +96,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .mp-nav-badge{margin-left:auto!important;background:var(--mp-danger)!important;color:#fff!important;font-size:11px!important;font-weight:700!important;padding:2px 7px!important;border-radius:10px!important}
 .mp-nav-item.active .mp-nav-badge{background:rgba(255,255,255,.25)!important}
 .mp-nav-group{margin-bottom:1px!important}
-.mp-nav-group-toggle{display:flex!important;align-items:center!important;gap:12px!important;padding:7px 12px!important;border-radius:10px!important;color:var(--mp-ink)!important;font-size:14px!important;font-weight:500!important;cursor:pointer!important;transition:all .12s ease!important}
+.mp-nav-group-toggle{display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;padding:7px 12px!important;border:0!important;border-radius:10px!important;background:transparent!important;text-align:left!important;font:inherit!important;color:var(--mp-ink)!important;font-size:14px!important;font-weight:500!important;cursor:pointer!important;transition:all .12s ease!important;appearance:none!important}
 .mp-nav-group-toggle:hover{background:var(--mp-bg)!important}
 /* Section captions in the rail — "Daily Work", "Business Management", etc.
    A caption, not a control: it holds no links and cannot be collapsed, so it
@@ -105,10 +105,14 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .mp-nav-label{padding:18px 12px 6px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:var(--mp-muted)!important;user-select:none!important}
 .mp-nav-label:first-child{padding-top:8px!important}
 .mp-nav-group-toggle .mp-nav-chevron{margin-left:auto!important;font-size:11px!important;color:var(--mp-muted)!important;transition:transform .2s ease!important}
-.mp-nav-group.open .mp-nav-group-toggle .mp-nav-chevron{transform:rotate(-90deg)!important}
+.mp-nav-group.open > .mp-nav-group-toggle .mp-nav-chevron{transform:rotate(-90deg)!important}
 .mp-nav-submenu{display:none!important;padding-left:20px!important;overflow:hidden!important}
-.mp-nav-group.open .mp-nav-submenu{display:block!important}
+.mp-nav-group.open > .mp-nav-submenu{display:block!important}
 .mp-nav-submenu .mp-nav-item{font-size:13px!important;padding:6px 12px!important}
+.mp-nav-submenu .mp-nav-group{margin:4px 0 6px!important}
+.mp-nav-submenu .mp-nav-group-toggle{padding:7px 10px!important;border:1px solid var(--mp-border)!important;background:var(--mp-bg)!important;font-size:13px!important;font-weight:650!important}
+.mp-nav-submenu .mp-nav-submenu{padding:4px 0 4px 10px!important;margin:4px 0 6px 10px!important;border-left:2px solid var(--mp-border)!important;border-radius:0!important;background:transparent!important}
+.mp-nav-submenu .mp-nav-submenu .mp-nav-item{padding:6px 10px!important}
 .mp-nav-subhead{font-size:10px!important;font-weight:800!important;color:var(--mp-muted)!important;text-transform:uppercase!important;letter-spacing:.06em!important;padding:10px 12px 4px!important;margin-top:6px!important;border-top:1px solid var(--mp-border)!important}
 .mp-nav-subhead:first-child{border-top:none!important;margin-top:0!important}
 .mp-nav-spacer{flex:1!important}

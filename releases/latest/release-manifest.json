@@ -1,6 +1,6 @@
 {
-    "version": "4.0.9.374",
-    "previous_version": "4.0.9.372",
+    "version": "4.0.9.375",
+    "previous_version": "4.0.9.374",
     "release_date": "2026-12-12",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
@@ -216,8 +216,8 @@
         },
         {
             "path": "application/views/business_profile.php",
-            "hash": "cbbe94b54535b1f10bddac442f8280c094cd2f6147a98cb8c8d04b52f93d5668",
-            "size": 40501
+            "hash": "aead66f81b70a484f25cff302d1f47fd32beec52f3279ff96858ee0965330f06",
+            "size": 40545
         },
         {
             "path": "application/views/report-sales-and-payments.php",
@@ -2686,8 +2686,8 @@
         },
         {
             "path": "application/views/mobile/dashboard.php",
-            "hash": "4f7d14b55a891db9343b91016c1d775eea526136c81c56544b297fa104298350",
-            "size": 34928
+            "hash": "dc39834fa9823ad0f31b2ef88d2955f857c8cb932e70f982456277645b7fd341",
+            "size": 35623
         },
         {
             "path": "application/views/mobile/oil_gas_exchange.php",
@@ -2756,8 +2756,8 @@
         },
         {
             "path": "application/views/mobile/bottom_nav.php",
-            "hash": "cfd4ba271a11dac2aad9c95e854351fdc991a89e4a27416b94575d2a01f35560",
-            "size": 29938
+            "hash": "868897bc06eb1fe2f57ccfc68658cfef40231bb9eadd992ac3aba4389adbb286",
+            "size": 30775
         },
         {
             "path": "application/views/mobile/oil_gas_fill.php",
@@ -5036,8 +5036,8 @@
         },
         {
             "path": "application/views/mp_header.php",
-            "hash": "7a3d75deed07581856d4859a2f5b83884dba6c634a3c839b4469a0f240b474a6",
-            "size": 72303
+            "hash": "0e2bcce3470048feb5d6edf5fe794421db4dee59d6153c4c8e17b95dff24457a",
+            "size": 72986
         },
         {
             "path": "application/views/payment_pricing.php",
@@ -5501,8 +5501,8 @@
         },
         {
             "path": "application/views/mp_sidebar.php",
-            "hash": "4336654b7db0bd97e5f2611552249fad9fb7c31214450c572f4a71b07f660ce1",
-            "size": 124721
+            "hash": "6c91620cb745283665fd0dcd9f57ba733a92b16de63d7d08555faf08745ff3b0",
+            "size": 124871
         },
         {
             "path": "application/views/report-stock.php",
@@ -5621,8 +5621,8 @@
         },
         {
             "path": "application/views/mp_layout.php",
-            "hash": "255d4dd1c8dba90e5d5ca199c0db040ee306fb80c77ea1414aba41b34aef64a6",
-            "size": 8049
+            "hash": "5075ef721e90f485ae9d1e74d6543ca07517cf587535b056a154458a1016f056",
+            "size": 9098
         },
         {
             "path": "application/views/intelligence_report.php",
@@ -6771,8 +6771,8 @@
         },
         {
             "path": "application/views/pos.php",
-            "hash": "8b28bb66d44449581cef7ce0b8fadebf7176954ff78ecbdf56a60d3516d9b4da",
-            "size": 139911
+            "hash": "a5d26c8ab0718dc97712cd0778a7a01468b06f8f4c0a0d5612e989503da457ab",
+            "size": 140140
         },
         {
             "path": "application/views/report-inventory-aging.php",
@@ -7316,8 +7316,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "7f12a7f3e76b807c50aec68a9409a23e44b48afbfa4f67861e882a486d16f6bf",
-            "size": 55784
+            "hash": "17b6ee35672d5a63a82065322b32f15d57a7b4cdc052746bf6ca89c7ed0afbec",
+            "size": 55975
         },
         {
             "path": "application/config/routes.php",
@@ -7791,8 +7791,8 @@
         },
         {
             "path": "application/models/Pos_model.php",
-            "hash": "975e21313ba6d1911ad761c764646b20875f01da16fdb67f5449dd85d1d531e7",
-            "size": 96459
+            "hash": "1b2bc3fb31ebe7aa49f909f80728fb08cbba331147aa6bac8755094527a36e0c",
+            "size": 100018
         },
         {
             "path": "application/models/Patient_billing_model.php",
@@ -9176,8 +9176,8 @@
         },
         {
             "path": "application/controllers/Pos.php",
-            "hash": "8118b27330078a5be686370869c0518f85f33f9e90cda13cfb440f1f5f1c94a0",
-            "size": 43668
+            "hash": "778cca116af580b0630a0ed26c08930524b5d22d99bd50937933101350a2147a",
+            "size": 44008
         },
         {
             "path": "application/controllers/Services.php",
@@ -9251,8 +9251,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "fc158830c1ad652466955206bb18404511e41737682416a6c2fbf9c0b0bb07f6",
-            "size": 456236
+            "hash": "07d593caf3af3ea552333243fc2519abfc9f6b5d3c53d239e5abf76e8c1ff70f",
+            "size": 456762
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13911,7 +13911,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "2a2ccea4c49bc312a77bb561019de29a7ab9058de65961c157df692b56e389be",
+            "hash": "86116ca24d6315c1f398e38c7654f060fb7f1096cf8f03d000a8bc28530f4a7e",
             "size": 138085
         },
         {
@@ -14111,8 +14111,8 @@
         },
         {
             "path": "application/helpers/business_profile_helper.php",
-            "hash": "118a7a89eeb2864ede94f6b26179e32c344316023733068093bbbcd5cb26c678",
-            "size": 171197
+            "hash": "ee23b64967cd5ebd29b7cd30b80c31fdcb3c97af92043374caa1f5f2a053c4e4",
+            "size": 171282
         },
         {
             "path": "application/helpers/approval_helper.php",
@@ -21116,7 +21116,8 @@
         "4.0.9.371_central_release_followup.sql",
         "4.0.9.372_product_catalogue_export_and_commerce_followup.sql",
         "4.0.9.373_payment_provider_report_snapshots.sql",
-        "4.0.9.374_unpaid_sale_cancellation_sync.sql"
+        "4.0.9.374_unpaid_sale_cancellation_sync.sql",
+        "4.0.9.375_pos_customer_fields_and_central_navigation.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21125,6 +21126,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "5adcaba4f91e7232db820d2e1e9c3f60644a463fbb0db6c4892ae35083b2c036024e60dddbde085ac9759de550545bf596a79fa18c88ce6d7f44f4bb32835902",
-    "changelog": "Release 4.0.9.374"
+    "signature": "13f2611908452826713d7a3d4c3ac100440681e0feb9a14c69e3a92d13563ff8ce400132c2d6b9ab6ae9f5e599b8f1c798cc7f41e51708bff31759283e3f9106",
+    "changelog": "Release 4.0.9.375"
 }

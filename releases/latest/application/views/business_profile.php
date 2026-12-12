@@ -256,7 +256,7 @@
                      * with no such toggle.
                      */
                     'Customers & Service' => [
-                      'customer_contacts','customer_sites','equipment_register','service_jobs'
+                      'pos_customer_email','pos_customer_address','customer_contacts','customer_sites','equipment_register','service_jobs'
                     ],
                     /*
                      * Clinical flags — the same problem, and worse: this is the
