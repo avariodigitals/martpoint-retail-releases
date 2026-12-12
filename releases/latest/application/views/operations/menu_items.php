@@ -14,7 +14,7 @@
     <div class="mp-card-head"><h3><i class="fa fa-plus-circle"></i> Add New Menu Item</h3></div>
     <div class="mp-card-body">
       <?php if(!empty($error)): ?>
-      <div class="alert alert-danger"><?= $error; ?></div>
+      <div class="alert alert-danger"><?= htmlspecialchars((string)$error, ENT_QUOTES, 'UTF-8'); ?></div>
       <?php endif; ?>
 
       <?= form_open('operations/menu_items', ['id'=>'menu-item-form']); ?>

@@ -58,6 +58,12 @@
     .form-group { margin-bottom: 16px; }
     .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--mp-ink); }
     .form-control { width: 100%; padding: 12px 14px; border: 1px solid var(--mp-border); border-radius: 12px; font-size: 15px; background: var(--mp-surface); color: var(--mp-text); }
+    .mp-select-inline { width: 100%; }
+    .mp-select-inline-trigger { width: 100%; padding: 12px 14px; border: 1px solid var(--mp-border); border-radius: 12px; background: var(--mp-surface); color: var(--mp-text); font: inherit; text-align: left; display: flex; justify-content: space-between; align-items: center; }
+    .mp-select-inline-options { display: none; position: static; max-height: 180px; overflow-y: auto; border: 1px solid var(--mp-border); border-radius: 12px; margin-top: 6px; background: var(--mp-surface); }
+    .mp-select-inline.open .mp-select-inline-options { display: block; }
+    .mp-select-inline-option { display: block; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--mp-border); background: var(--mp-surface); color: var(--mp-text); text-align: left; font: inherit; }
+    .mp-select-inline-option:last-child { border-bottom: 0; }
     .form-actions { display: flex; gap: 10px; margin-top: 20px; }
     .form-actions button { flex: 1; padding: 14px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; }
     .btn-primary { background: var(--mp-primary); color: #fff; }
@@ -111,9 +117,16 @@
           </div>
           <div class='table-status <?= $t->status; ?>'><?= ucfirst($t->status); ?></div>
           <div class='table-actions'>
-            <button type='button' class='action-btn edit-btn' onclick='openEdit(<?= (int)$t->id; ?>)'><i class='fa fa-pencil'></i> Edit</button>
+            <?php if(!empty($can_manage_tables)): ?><button type='button' class='action-btn edit-btn' onclick='openEdit(<?= (int)$t->id; ?>)'><i class='fa fa-pencil'></i> Edit</button><?php endif; ?>
             <button type='button' class='action-btn quick-btn <?= $t->status; ?>' onclick='toggleStatus(<?= (int)$t->id; ?>, "<?= $t->status; ?>")'><?= nextStatusLabel($t->status); ?></button>
           </div>
+          <?php if(!empty($can_manage_tables)): ?>
+          <form action='<?= base_url('mobile/table_management'); ?>' method='post' style='margin-top:8px' onsubmit="return confirm('Delete this table?');">
+            <input type='hidden' name='<?= $this->security->get_csrf_token_name(); ?>' value='<?= $this->security->get_csrf_hash(); ?>'>
+            <input type='hidden' name='delete_table' value='1'><input type='hidden' name='table_id' value='<?= (int)$t->id; ?>'>
+            <button type='submit' class='action-btn edit-btn' style='width:100%;color:var(--mp-danger)'><i class='fa fa-trash'></i> Delete table</button>
+          </form>
+          <?php endif; ?>
         </div>
         <?php endforeach; ?>
       <?php else: ?>
@@ -124,7 +137,7 @@
       <?php endif; ?>
     </section>
 
-    <button type='button' class='fab' id='addFab' onclick='openAdd()'><i class='fa fa-plus'></i></button>
+    <?php if(!empty($can_manage_tables)): ?><button type='button' class='fab' id='addFab' onclick='openAdd()'><i class='fa fa-plus'></i></button>
 
     <div class='modal-overlay' id='tableModal'>
       <div class='modal'>
@@ -156,12 +169,18 @@
 
           <div class='form-group'>
             <label>Status</label>
-            <select name='status' id='status' class='form-control' style='-webkit-appearance:none; appearance:none;'>
-              <option value='available'>Available</option>
-              <option value='occupied'>Occupied</option>
-              <option value='reserved'>Reserved</option>
-              <option value='cleaning'>Cleaning</option>
-            </select>
+            <div class='mp-select-inline' id='statusPicker'>
+              <button type='button' class='mp-select-inline-trigger' aria-haspopup='listbox' aria-expanded='false' onclick='toggleStatusPicker()'><span id='statusLabel'>Available</span><i class='fa fa-chevron-down'></i></button>
+              <div class='mp-select-inline-options' role='listbox'>
+                <button type='button' class='mp-select-inline-option' role='option' data-value='available' onclick='chooseStatus(this)'>Available</button>
+                <button type='button' class='mp-select-inline-option' role='option' data-value='occupied' onclick='chooseStatus(this)'>Occupied</button>
+                <button type='button' class='mp-select-inline-option' role='option' data-value='reserved' onclick='chooseStatus(this)'>Reserved</button>
+                <button type='button' class='mp-select-inline-option' role='option' data-value='cleaning' onclick='chooseStatus(this)'>Cleaning</button>
+              </div>
+              <select name='status' id='status' tabindex='-1' aria-hidden='true' style='position:absolute;width:1px;height:1px;opacity:0;pointer-events:none'>
+                <option value='available'>Available</option><option value='occupied'>Occupied</option><option value='reserved'>Reserved</option><option value='cleaning'>Cleaning</option>
+              </select>
+            </div>
           </div>
 
           <div class='form-group'>
@@ -176,6 +195,7 @@
         </form>
       </div>
     </div>
+    <?php endif; ?>
 
     <?php $this->load->view('mobile/bottom_nav', ['active' => 'more']); ?>
   </div>
@@ -205,6 +225,7 @@
       document.getElementById('capacity').value = '4';
       document.getElementById('zone').value = '';
       document.getElementById('status').value = 'available';
+      setStatusPicker('available');
       document.getElementById('sortOrder').value = '0';
       document.getElementById('tableModal').classList.add('open');
     }
@@ -219,8 +240,28 @@
       document.getElementById('capacity').value = t.capacity || 4;
       document.getElementById('zone').value = t.zone || '';
       document.getElementById('status').value = t.status || 'available';
+      setStatusPicker(t.status || 'available');
       document.getElementById('sortOrder').value = t.sort_order || 0;
       document.getElementById('tableModal').classList.add('open');
+    }
+
+    function setStatusPicker(value){
+      var select = document.getElementById('status');
+      if(!select) return;
+      select.value = value;
+      var option = document.querySelector('.mp-select-inline-option[data-value="' + value + '"]');
+      document.getElementById('statusLabel').textContent = option ? option.textContent : 'Available';
+    }
+    function toggleStatusPicker(){
+      var picker = document.getElementById('statusPicker');
+      var trigger = picker.querySelector('.mp-select-inline-trigger');
+      var open = picker.classList.toggle('open');
+      trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function chooseStatus(option){
+      setStatusPicker(option.getAttribute('data-value'));
+      document.getElementById('statusPicker').classList.remove('open');
+      document.querySelector('#statusPicker .mp-select-inline-trigger').setAttribute('aria-expanded', 'false');
     }
 
     function closeModal(){
@@ -248,7 +289,8 @@
       .catch(function(err){ mpError(mpErrorText(err)); });
     }
 
-    document.querySelector('.modal-overlay').addEventListener('click', function(e){
+    var tableModalOverlay = document.querySelector('.modal-overlay');
+    if(tableModalOverlay) tableModalOverlay.addEventListener('click', function(e){
       if(e.target === this) closeModal();
     });
   </script>

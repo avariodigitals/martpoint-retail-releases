@@ -53,25 +53,6 @@ class Mobile extends MY_Controller {
 		return ['ok'=>true,'branch'=>$branch,'allowed'=>$allowed,'options'=>count($options)>1?$options:[],'names'=>$names];
 	}
 
-	/** Active cashier locations for the mobile POS, with an authorized selection. */
-	private function _mobile_pos_location_context(){
-		$store_id = (int)get_current_store_id();
-		$allowed = function_exists('mp_allowed_warehouse_ids') ? mp_allowed_warehouse_ids($store_id) : null;
-		$rows = $this->db->select('id, warehouse_name')->where('store_id', $store_id)->where('status', 1);
-		if($allowed !== null) $rows = empty($allowed) ? null : $rows->where_in('id', array_map('intval', $allowed));
-		$rows = $rows ? $rows->order_by('warehouse_name', 'asc')->get('db_warehouse')->result_array() : [];
-		$options = [];
-		foreach($rows as $row) $options[] = ['id'=>(int)$row['id'], 'name'=>(string)$row['warehouse_name']];
-		$valid_ids = array_column($options, 'id');
-		$requested = (int)$this->input->get('warehouse_id', TRUE);
-		$warehouse_id = 0;
-		foreach([$requested, (int)$this->session->userdata('selected_branch_id'), (int)get_pos_default_warehouse_id($store_id), (int)($valid_ids[0] ?? 0)] as $candidate){
-			if($candidate > 0 && in_array($candidate, $valid_ids, true)){ $warehouse_id = $candidate; break; }
-		}
-		if($requested > 0 && $warehouse_id === $requested) $this->session->set_userdata('selected_branch_id', (string)$warehouse_id);
-		return ['warehouse_id'=>$warehouse_id, 'warehouse_options'=>$options];
-	}
-
 	public function test_variants()
 	{
 		// Bypass auth for CLI testing only
@@ -646,7 +627,6 @@ class Mobile extends MY_Controller {
 		$data['count_id'] = get_last_count_id('db_sales');
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$data['branch_name'] = get_store_name() . ' · Today';
-		$data = array_merge($data, $this->_mobile_pos_location_context());
 		$store_id = get_current_store_id();
 		$data['show_sale_stock_labels'] = 1;
 		if($this->db->table_exists('db_storefront_settings') && $this->db->field_exists('show_sale_stock_labels', 'db_storefront_settings')){
@@ -660,6 +640,16 @@ class Mobile extends MY_Controller {
 			: [];
 		$data['pos_retail_button'] = mp_feature_enabled('pos_retail_button');
 		$data['pos_wholesale_button'] = mp_feature_enabled('pos_wholesale_button');
+		$data['martpoint_pay_enabled'] = mp_feature_enabled('pos_martpoint_pay');
+		$data['martpoint_pay_providers'] = [];
+		if($data['martpoint_pay_enabled']){
+			$this->load->model('payment_provider_model', 'mobile_pos_payment_providers');
+			$provider_options = $this->mobile_pos_payment_providers->options((int)$store_id);
+			$enabled_providers = $this->mobile_pos_payment_providers->enabled_providers((int)$store_id);
+			foreach($enabled_providers as $provider){
+				if(isset($provider_options[$provider])) $data['martpoint_pay_providers'][$provider] = $provider_options[$provider];
+			}
+		}
 		$data['default_price_type'] = 'retail';
 		// Tables for restaurant quick-sale
 		$data['tables'] = [];
@@ -756,6 +746,15 @@ class Mobile extends MY_Controller {
 
 		$data['pos_retail_button'] = mp_feature_enabled('pos_retail_button');
 		$data['pos_wholesale_button'] = mp_feature_enabled('pos_wholesale_button');
+		$data['martpoint_pay_enabled'] = mp_feature_enabled('pos_martpoint_pay');
+		$data['martpoint_pay_providers'] = [];
+		if($data['martpoint_pay_enabled']){
+			$this->load->model('payment_provider_model', 'mobile_sale_payment_providers');
+			$provider_options = $this->mobile_sale_payment_providers->options((int)$store_id);
+			foreach($this->mobile_sale_payment_providers->enabled_providers((int)$store_id) as $provider){
+				if(isset($provider_options[$provider])) $data['martpoint_pay_providers'][$provider] = $provider_options[$provider];
+			}
+		}
 		$data['default_price_type'] = 'retail';
 		// Tables for restaurant quick-sale
 		$data['tables'] = [];
@@ -847,75 +846,31 @@ class Mobile extends MY_Controller {
 		$data = $this->data;
 		$data['page_title'] = 'Sales List';
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
-		$data['pos_receipt_reprint'] = function_exists('mp_feature_enabled') && mp_feature_enabled('pos_receipt_reprint');
 		$store_id = get_current_store_id();
 
 		$this->db->select('a.id, a.sales_code, a.sales_date, a.reference_no, a.grand_total, a.paid_amount, a.payment_status, a.sales_status, a.customer_id, c.customer_name');
-		$this->db->select($this->db->field_exists('address', 'db_customers') ? 'c.address AS customer_address' : 'NULL AS customer_address', false);
-		$this->db->select($this->db->field_exists('city', 'db_customers') ? 'c.city AS customer_city' : 'NULL AS customer_city', false);
-		$this->db->select($this->db->field_exists('postcode', 'db_customers') ? 'c.postcode AS customer_postcode' : 'NULL AS customer_postcode', false);
 		$this->db->from('db_sales a');
 		$this->db->join('db_customers c', 'c.id = a.customer_id', 'left');
 		$this->db->where('a.store_id', $store_id);
-		$has_online_order_table = $this->db->table_exists('db_online_orders');
-		$has_sale_online_order_id = $this->db->field_exists('online_order_id', 'db_sales');
-		$has_online_order_sales_id = $has_online_order_table && $this->db->field_exists('sales_id', 'db_online_orders');
-		$has_online_order_code = $has_online_order_table && $this->db->field_exists('order_code', 'db_online_orders');
-		if($has_online_order_table && ($has_sale_online_order_id || $has_online_order_sales_id || $has_online_order_code)){
-			$online_order_links = [];
-			if($has_sale_online_order_id){
-				$online_order_links[] = '(a.online_order_id IS NOT NULL AND a.online_order_id > 0 AND o.id = a.online_order_id)';
-			}
-			if($has_online_order_sales_id){
-				$online_order_links[] = $has_sale_online_order_id
-					? '((a.online_order_id IS NULL OR a.online_order_id = 0) AND o.sales_id = a.id)'
-					: '(o.sales_id = a.id)';
-			}
-			if($has_online_order_code){
-				$unlinked_order = $has_online_order_sales_id ? '(o.sales_id IS NULL OR o.sales_id = 0) AND ' : '';
-				$sale_link_missing = $has_sale_online_order_id ? '(a.online_order_id IS NULL OR a.online_order_id = 0) AND ' : '';
-				// Fleet schemas can give these two legacy string columns different
-				// collations; binary comparison avoids MySQL's illegal-mix error.
-				$online_order_links[] = '(' . $sale_link_missing . $unlinked_order . 'BINARY o.order_code = BINARY a.sales_code)';
-			}
-			if($online_order_links){
-				$this->db->select('o.id AS linked_online_order_id');
-				$this->db->select($this->db->field_exists('order_status', 'db_online_orders') ? 'o.order_status AS online_order_status' : 'NULL AS online_order_status', false);
-				$this->db->select($this->db->field_exists('payment_status', 'db_online_orders') ? 'o.payment_status AS online_payment_status' : 'NULL AS online_payment_status', false);
-				$this->db->select($this->db->field_exists('customer_address', 'db_online_orders') ? 'o.customer_address AS online_customer_address' : 'NULL AS online_customer_address', false);
-				$this->db->join('db_online_orders o', 'o.store_id = a.store_id AND (' . implode(' OR ', $online_order_links) . ')', 'left', false);
-			}
-		}
-		if($this->db->field_exists('shippingaddress_id', 'db_sales') && $this->db->table_exists('db_shippingaddress')){
-			$shipping_store_scope = $this->db->field_exists('store_id', 'db_shippingaddress') ? ' AND sa.store_id = a.store_id' : '';
-			$this->db->select('sa.address AS sale_shipping_address, sa.city AS sale_shipping_city, sa.postcode AS sale_shipping_postcode', false);
-			$this->db->join('db_shippingaddress sa', 'sa.id = a.shippingaddress_id' . $shipping_store_scope, 'left', false);
-		}
-		// Keep this register in step with the desktop sales list: show every
-		// invoice status for the current store, including opening and cancelled
-		// records. This is a store-wide register for cashiers as well, so orders
-		// entered by OnlineStore or another cashier are not hidden here.
+		$this->db->where_in('a.sales_status', array('Final','Draft'));
 		foreach(array('from_date'=>'>=','to_date'=>'<=') as $key=>$op){if($this->input->get($key))$this->db->where('a.sales_date '.$op,mp_dashboard_report_date($key));}
 		if($this->db->field_exists('invoice_status','db_sales'))$this->db->select('a.invoice_status');
+		// Cashiers without cross-user visibility permission may only view their own sales.
+		if(is_cashier() && !$this->permissions('show_all_users_sales_invoices')){
+			$this->db->where("upper(a.created_by)", strtoupper($this->session->userdata('inv_username')));
+		}
 		$this->db->order_by('a.id', 'desc');
+		$this->db->limit(200);
 		$data['records'] = $this->db->get()->result();
 
 		$data['customers'] = get_customers_select_list('', $store_id);
 		$statuses = [];
-		$order_statuses = [];
 		foreach($data['records'] as $r){
-			$payment_status = trim((string)($r->online_payment_status ?? '')) ?: trim((string)($r->payment_status ?? ''));
-			$payment_key = strtolower($payment_status);
-			if($payment_key !== '' && !in_array($payment_key, $statuses, true)){
-				$statuses[] = $payment_key;
-			}
-			$order_status = strtolower(trim((string)($r->online_order_status ?? '')));
-			if(!empty($r->linked_online_order_id) && $order_status !== '' && !in_array($order_status, $order_statuses, true)){
-				$order_statuses[] = $order_status;
+			if(!empty($r->payment_status) && !in_array($r->payment_status, $statuses)){
+				$statuses[] = $r->payment_status;
 			}
 		}
 		$data['statuses'] = $statuses;
-		$data['order_statuses'] = $order_statuses;
 
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
 		header('Pragma: no-cache');
@@ -1342,19 +1297,12 @@ class Mobile extends MY_Controller {
 
 	public function customers()
 	{
-		if(!$this->permissions('customers_view') && !(is_cashier() && $this->permissions('pos'))){
-			$this->permission_check('customers_view');
-			return;
-		}
+		$this->permission_check('customers_view');
 		$data = $this->data;
 		$data['page_title'] = 'Customers';
 		$store_id = get_current_store_id();
-		$data['cashier_contacts_only'] = is_cashier() && !$this->permissions('customers_view');
-		if($data['cashier_contacts_only']){
-			$this->db->select("id, customer_name, mobile, customer_code, email, address, location_link, status, store_id");
-		}else{
-			$this->db->select("id, customer_name, mobile, customer_code, email, address, location_link, credit_limit, opening_balance, sales_due, sales_return_due, tot_advance, loyalty_points, loyalty_tier, store_credit_balance, gift_card_balance, status, store_id");
-		}
+
+		$this->db->select("id, customer_name, mobile, customer_code, email, location_link, credit_limit, opening_balance, sales_due, sales_return_due, tot_advance, loyalty_points, loyalty_tier, store_credit_balance, gift_card_balance, status, store_id");
 		$this->db->where("store_id", $store_id);
 		$this->db->where("status", 1);
 		$this->db->where("delete_bit !=", 1);
@@ -1623,29 +1571,6 @@ class Mobile extends MY_Controller {
 		$this->load->view('mobile/patients', $data);
 	}
 
-	public function visitors(){
-		if(!$this->_physio_gate()) return;
-		if(!physio_can_any(array('visitors_view','visitors_manage'))){ $this->show_access_denied_page(); return; }
-		$this->load->model('Clinic_visitors_model','clinic_visitors');
-		$this->load->model('patients_model','patients_m');
-		$storeId=(int)get_current_store_id();
-		$date=trim((string)$this->input->get('date',TRUE));
-		if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)) $date=date('Y-m-d');
-		$data=$this->data;
-		$data['page_title']='Visitors Log'; $data['store_name']=get_store_name();
-		$admissionFilter=(int)$this->input->get('admission_id');
-		$data['visitors']=$this->clinic_visitors->listForStore($storeId,$admissionFilter ? null : $date,trim((string)$this->input->get('search',TRUE)),$admissionFilter);
-		$data['patients']=$this->patients_m->getPatients($storeId,'active','',500);
-		$data['staff']=$this->clinic_visitors->staffForStore($storeId);
-		$data['admissions']=$this->db->select('a.id,a.admission_code,a.patient_id,c.customer_name AS patient_name')->from('db_admissions a')
-			->join('db_patients p','p.id=a.patient_id AND p.store_id=a.store_id')->join('db_customers c','c.id=p.customer_id')
-			->where('a.store_id',$storeId)->where('a.status','active')->order_by('a.admitted_at','DESC')->limit(200)->get()->result();
-		$data['can_manage']=physio_can('visitors_manage'); $data['filter_date']=$date;
-		$data['selected_admission']=(int)$this->input->get('admission_id');
-		$data['search']=trim((string)$this->input->get('search',TRUE));
-		$this->load->view('mobile/visitors',$data);
-	}
-
 	public function patient_form($id = 0)
 	{
 		if(!$this->_physio_gate()) return;
@@ -1682,11 +1607,6 @@ class Mobile extends MY_Controller {
 		$data['patient'] = $patient;
 		$data['episodes'] = $this->patients_m->getEpisodes($patient->id, $store_id);
 		$data['appointments'] = $this->patients_m->getAppointments($patient->id, $store_id);
-		$data['visitor_history']=array();
-		if(physio_can_any(array('visitors_view','visitors_manage')) && $this->db->table_exists('db_clinic_visitors')){
-			$this->load->model('Clinic_visitors_model','clinic_visitors');
-			$data['visitor_history']=$this->clinic_visitors->forPatient($patient->id,$store_id);
-		}
 		$data['can_edit'] = physio_can('patients_edit');
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
@@ -2203,11 +2123,6 @@ class Mobile extends MY_Controller {
 		$data = $this->data;
 		$data['page_title'] = 'Admissions';
 		$data['admissions'] = $this->ipd->admissions('all');
-		$data['admission_visitor_logs']=array();
-		if($this->db->table_exists('db_clinic_visitors') && physio_can_any(array('visitors_view','visitors_manage'))){
-			$this->load->model('Clinic_visitors_model','clinic_visitors');
-			foreach($data['admissions'] as $admission){ $data['admission_visitor_logs'][(int)$admission->id]=$this->clinic_visitors->forAdmission((int)$admission->id,(int)get_current_store_id()); }
-		}
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
 		$this->load->view('mobile/admissions', $data);
@@ -2292,11 +2207,6 @@ class Mobile extends MY_Controller {
 
 	public function edit_customer($id)
 	{
-		if(is_cashier()){
-			$this->permission_check('pos');
-			redirect('customers/cashier_contact_edit/'.(int)$id.'?screen=mobile');
-			return;
-		}
 		$this->belong_to('db_customers', $id);
 		$this->permission_check('customers_edit');
 		$data = $this->data;
@@ -2316,12 +2226,6 @@ class Mobile extends MY_Controller {
 	{
 		$q_id = $this->input->post('q_id', TRUE);
 		$is_update = !empty($q_id);
-		if($is_update && is_cashier()){
-			$this->permission_check('pos');
-			$this->session->set_flashdata('failed', 'Cashiers can update only customer address and email.');
-			redirect('customers/cashier_contact_edit/'.(int)$q_id.'?screen=mobile');
-			return;
-		}
 		$this->permission_check($is_update ? 'customers_edit' : 'customers_add');
 		$this->load->library('form_validation');
 		$this->load->model('customers_model', 'customers_m');
@@ -2885,19 +2789,7 @@ class Mobile extends MY_Controller {
 		$limit = $this->input->get('limit', TRUE);
 		$limit = is_numeric($limit) ? min((int)$limit, 200) : 20;
 		$store_id = get_current_store_id();
-		$requested_warehouse_id = (int)$this->input->get('warehouse_id', TRUE);
-		$pos_warehouse_id = $requested_warehouse_id > 0 ? $requested_warehouse_id : (int)get_pos_default_warehouse_id($store_id);
-		$allowed_pos_warehouses = mp_allowed_warehouse_ids($store_id);
-		$warehouse_valid = $pos_warehouse_id > 0
-			&& $this->db->where('id', $pos_warehouse_id)->where('store_id', $store_id)->where('status', 1)->count_all_results('db_warehouse') > 0;
-		if(!$warehouse_valid || ($allowed_pos_warehouses !== null && !in_array($pos_warehouse_id, $allowed_pos_warehouses, true))){
-			$pos_warehouse_id = (int)get_pos_default_warehouse_id($store_id);
-			if($allowed_pos_warehouses !== null && !in_array($pos_warehouse_id, $allowed_pos_warehouses, true)) $pos_warehouse_id = (int)($allowed_pos_warehouses[0] ?? 0);
-		}
 		$bundleSelect = $this->db->field_exists('is_bundle', 'db_items') ? ', a.is_bundle' : '';
-		$discountStartDate = $this->db->field_exists('discount_start_date', 'db_items') ? 'a.discount_start_date' : 'NULL';
-		$discountEndDate = $this->db->field_exists('discount_end_date', 'db_items') ? 'a.discount_end_date' : 'NULL';
-		$discountDateSelect = ', '.$discountStartDate.' AS discount_start_date, '.$discountEndDate.' AS discount_end_date';
 		// Column probes happen before the query builder opens: field_exists() runs
 		// its own lookup and would otherwise discard the conditions being built.
 		$partRefColumns = [];
@@ -2910,7 +2802,7 @@ class Mobile extends MY_Controller {
 		}
 
 		if($recent == 1){
-			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, a.service_bit, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount'.$discountDateSelect.', a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name, COUNT(c.id) as sold_count'.$bundleSelect, false);
+			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount, a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name, COUNT(c.id) as sold_count'.$bundleSelect, false);
 			$this->db->from('db_items a');
 		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
 			$this->db->join('db_tax b', 'b.id = a.tax_id', 'left');
@@ -2928,7 +2820,7 @@ class Mobile extends MY_Controller {
 			$this->db->limit(10);
 		}
 		else {
-			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, a.service_bit, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount'.$discountDateSelect.', a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name'.$bundleSelect, false);
+			$this->db->select('a.id, a.item_name, a.item_code, a.sku, a.stock, COALESCE((SELECT mrp FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.mrp) as mrp_price, COALESCE((SELECT sales_price FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 ORDER BY bc.id ASC LIMIT 1), a.sales_price) as sales_price, a.discount_type, a.discount, a.purchase_price, a.price as purchase_cost, a.tax_id, a.tax_type, a.item_image, a.weight_pricing_enabled, a.weight_pricing_base_kg, a.weight_pricing_increment_kg, a.weight_pricing_increment_charge, b.tax as tax_value, b.tax_name'.$bundleSelect, false);
 			$this->db->from('db_items a');
 		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
 			$this->db->join('db_tax b', 'b.id = a.tax_id', 'left');
@@ -2958,23 +2850,6 @@ class Mobile extends MY_Controller {
 		}
 		$rows = $this->db->get()->result();
 
-		// POS availability is branch-specific. Do not use db_items.stock here:
-		// it can be positive while the active till's warehouse has zero stock.
-		foreach($rows as $row){
-			if((int)($row->service_bit ?? 0) === 1) continue;
-			if(!empty($row->is_bundle)){
-				if(!isset($this->mobile_pos_extras)) $this->load->model('Extras_model', 'mobile_pos_extras');
-				$available = $pos_warehouse_id > 0
-					? $this->mobile_pos_extras->bundleAvailability((int)$row->id, (int)$store_id, $pos_warehouse_id)
-					: 0;
-				$row->stock = max(0, (float)($available ?? 0));
-			} else {
-				$row->stock = $pos_warehouse_id > 0
-					? max(0, (float)total_available_qty_items_of_warehouse($pos_warehouse_id, $store_id, (int)$row->id))
-					: 0;
-			}
-		}
-
 		// Apply active promotions (with margin protection) if module is available
 		$has_promotions = FALSE;
 		try { $has_promotions = $this->db->table_exists('db_promotions'); } catch(Exception $e) {}
@@ -2989,7 +2864,7 @@ class Mobile extends MY_Controller {
 				$row->is_bundle = !empty($row->is_bundle);
 				$row->original_price = (float)$base_price;
 				$itemDiscount = (float)($row->discount ?? 0);
-				if($itemDiscount > 0 && mp_item_discount_dates_active($row)){
+				if($itemDiscount > 0){
 					$discountType = strtolower((string)($row->discount_type ?? ''));
 					if($discountType === 'finalprice') $base_price = min((float)$base_price, max(0, $itemDiscount));
 					else {
@@ -3071,15 +2946,10 @@ class Mobile extends MY_Controller {
 		$this->db->where('customer_id', $customer_id);
 		$this->db->where_in('sales_status', array('Final', 'Opening'));
 		$due = $this->db->get('db_sales')->row()->due;
-		$customer = $this->db->select('customer_name, mobile, email, address, tot_advance, store_credit_balance, gift_card_balance, loyalty_points, credit_limit')
-			->where('id', $customer_id)->where('store_id', $store_id)->where('status', 1)->where('delete_bit !=', 1)
-			->get('db_customers')->row();
+		$customer = $this->db->select('mobile, tot_advance, store_credit_balance, gift_card_balance, loyalty_points, credit_limit')->where('id', $customer_id)->get('db_customers')->row();
 		echo json_encode([
 			'due' => $due,
-			'customer_name' => $customer->customer_name ?? '',
 			'mobile' => $customer->mobile ?? '',
-			'email' => $customer->email ?? '',
-			'address' => $customer->address ?? '',
 			'tot_advance' => $customer->tot_advance ?? 0,
 			'store_credit_balance' => $customer->store_credit_balance ?? 0,
 			'gift_card_balance' => $customer->gift_card_balance ?? 0,
@@ -3439,6 +3309,21 @@ class Mobile extends MY_Controller {
 		$customer_id = $input['customer_id'];
 		$payment_type = $input['payment_type'];
 		$action = $input['action'] ?? 'pay';
+		$martpoint_pending_provider = '';
+		if($action === 'martpoint'){
+			$martpoint_pending_provider = strtolower(trim((string)($input['martpoint_provider'] ?? '')));
+			$this->load->model('payment_provider_model', 'mobile_pending_payment_providers');
+			if(!mp_feature_enabled('pos_martpoint_pay')
+				|| !$this->mobile_pending_payment_providers->is_enabled_for_store($martpoint_pending_provider, (int)$store_id)
+				|| parse_amount($input['amount_paid'] ?? 0) > 0
+				|| !empty($input['payment_rows'])){
+				ob_end_clean();
+				echo json_encode(['status'=>'error','message'=>'MartPoint Pay is unavailable for this store or the selected payment is invalid.']);
+				exit;
+			}
+			$input['martpoint_pending_provider'] = $martpoint_pending_provider;
+			$action = 'split';
+		}
 		$cart = $input['cart'] ?? [];
         try {
             $cart = mp_customer_pricing()->validate_cart($store_id, $customer_id, (array)$cart, (string)($input['coupon_code'] ?? ''));
@@ -3483,10 +3368,7 @@ class Mobile extends MY_Controller {
 		$_POST['reference_no'] = '';
 		$_POST['sales_status'] = $is_hold ? 'Pending' : 'Final';
 		$_POST['customer_id'] = $customer_id;
-		if(array_key_exists('customer_address', $input) && ($input['customer_address_loaded'] ?? '') === '1'){
-			$_POST['customer_address'] = $input['customer_address'];
-			$_POST['customer_address_loaded'] = '1';
-		}
+		if($martpoint_pending_provider !== '') $_POST['martpoint_pending_provider'] = $martpoint_pending_provider;
 		$table_id = (int) ($input['table_id'] ?? 0);
 		$_POST['table_id'] = $table_id;
 		// Running tab: Sales_model links the round to the tab the waiter opened.
@@ -3677,8 +3559,6 @@ class Mobile extends MY_Controller {
 		// $_REQUEST is a snapshot taken at request start and is NOT updated when $_POST is
 		// assigned at runtime, so we must mirror $_POST into $_REQUEST or the item loop
 		// finds nothing and the sale is saved without any items.
-		// Receipt delivery uses SMTP and must not hold the cashier's checkout response open.
-		$_POST['defer_mobile_pos_invoice_email'] = '1';
 		foreach($_POST as $k => $v){
 			$_REQUEST[$k] = $v;
 		}
@@ -3834,17 +3714,7 @@ class Mobile extends MY_Controller {
 				if($sc){ $invoice_code = $sc->sales_code; }
 			}
 			ob_end_clean();
-			$response = json_encode(['status' => 'success', 'message' => $msg, 'sales_id' => $sales_id, 'sales_code' => $invoice_code, 'plan_id' => $plan_id, 'whatsapp_url' => $whatsapp['url'] ?? '', 'redirect' => base_url('mobile')]);
-			if(function_exists('fastcgi_finish_request')){
-				echo $response;
-				fastcgi_finish_request();
-				if(function_exists('ignore_user_abort')) ignore_user_abort(true);
-				$this->sales->sendMobilePosInvoiceEmail($sales_id, $store_id);
-				exit;
-			}
-			// Non-FastCGI servers keep the original synchronous delivery behavior.
-			$this->sales->sendMobilePosInvoiceEmail($sales_id, $store_id);
-			echo $response; exit;
+			echo json_encode(['status' => 'success', 'message' => $msg, 'sales_id' => $sales_id, 'sales_code' => $invoice_code, 'plan_id' => $plan_id, 'whatsapp_url' => $whatsapp['url'] ?? '', 'redirect' => base_url('mobile')]); exit;
 		} else {
 			if($restaurant_mode && $restaurant_order_key !== '' && $this->db->field_exists('restaurant_order_key', 'db_sales')){
 				$existing_restaurant_sale = $this->db->where('store_id', $store_id)
@@ -4925,7 +4795,9 @@ class Mobile extends MY_Controller {
 		$data['active'] = 'more';
 		$store_id = get_current_store_id();
 
-		$this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.online_price, a.discount_type, a.discount, a.stock, b.category_name, c.brand_name');
+		// The catalogue lists the regular selling price, not a dated discount
+		// or online checkout price.
+		$this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.stock, b.category_name, c.brand_name');
 		$this->db->from('db_items a');
 		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
 		$this->db->join('db_category b', 'b.id = a.category_id', 'left');
@@ -5486,7 +5358,6 @@ class Mobile extends MY_Controller {
 				['title' => mp_label('customer').'s', 'desc' => mp_label('customer').' register & profiles', 'icon' => 'fa-heartbeat', 'url' => 'mobile/patients', 'physio_perm' => 'patients_view', 'color' => 'teal'],
 				['title' => 'Appointments', 'desc' => 'Clinic bookings & arrivals', 'icon' => 'fa-calendar', 'url' => 'mobile/appointments', 'physio_perm' => 'appointments_view', 'color' => 'purple'],
 				['title' => 'Care Queue', 'desc' => 'Check-in & patient flow', 'icon' => 'fa-list-ol', 'url' => 'mobile/care_queue', 'physio_perm' => 'care_queue_view', 'color' => 'teal'],
-				['title' => 'Visitors Log', 'desc' => 'Visitor tickets, inpatient guests & time logs', 'icon' => 'fa-id-badge', 'url' => 'mobile/visitors', 'physio_perm' => 'visitors_view', 'color' => 'blue'],
 				['title' => 'Sessions', 'desc' => 'Treatment session diary', 'icon' => 'fa-clock-o', 'url' => 'mobile/sessions', 'physio_perm' => 'sessions_view', 'color' => 'orange'],
 				['title' => 'Admissions', 'desc' => 'Inpatient stays & beds', 'icon' => 'fa-bed', 'url' => 'mobile/admissions', 'physio_perm' => 'admissions_view', 'color' => 'blue'],
 				['title' => 'Ward Tasks', 'desc' => 'Nursing & porter work', 'icon' => 'fa-tasks', 'url' => 'mobile/ward_tasks', 'physio_perm' => 'nursing_tasks_view', 'color' => 'teal'],
@@ -5503,7 +5374,6 @@ class Mobile extends MY_Controller {
 				['title' => 'Money Transfers', 'desc' => 'Transfer between accounts', 'icon' => 'fa-exchange', 'url' => 'mobile/finance/money_transfers', 'perm' => 'money_transfer_view', 'color' => 'purple'],
 				['title' => 'Deposits', 'desc' => 'Record cash deposits', 'icon' => 'fa-download', 'url' => 'mobile/finance/money_deposits', 'perm' => 'money_deposit_view', 'color' => 'orange'],
 				['title' => 'Cash Transactions', 'desc' => 'Sales, purchase & expense payments', 'icon' => 'fa-money', 'url' => 'mobile/finance/cash_transactions', 'perm' => 'accounts_view', 'color' => 'teal'],
-				['title' => 'Settlements', 'desc' => 'MartPoint Pay settlements for invoices and online sales', 'icon' => 'fa-bank', 'url' => 'mobile/finance/settlements', 'perm' => 'accounts_view', 'color' => 'green'],
 				['title' => 'Tills / Cash-in-Hand', 'desc' => 'Tills and cash balances', 'icon' => 'fa-inbox', 'url' => 'mobile/finance/tills', 'perm' => 'tills_view', 'color' => 'yellow'],
 				['title' => 'Expense List', 'desc' => 'Track business expenses', 'icon' => 'fa-credit-card', 'url' => 'mobile/finance/expenses', 'perm' => 'expense_view', 'color' => 'red'],
 				['title' => 'Expense Categories', 'desc' => 'Organise expense heads', 'icon' => 'fa-tags', 'url' => 'mobile/finance/expense_categories', 'perm' => 'expense_category_view', 'color' => 'purple'],
@@ -5558,7 +5428,7 @@ class Mobile extends MY_Controller {
 		}
 		$this->load->helper('industry_guide');
 		$more_industry_guide = mp_industry_guide();
-		if($more_industry_guide && !(function_exists('mp_is_central') && mp_is_central())){
+		if($more_industry_guide){
 			array_unshift($menu_groups['Help'], ['title' => $more_industry_guide['title'],
 				'desc' => 'Step-by-step industry walkthrough', 'icon' => 'fa-book',
 				'url' => 'docs/product-design/customer-guide/'.$more_industry_guide['file'],
@@ -7247,10 +7117,6 @@ class Mobile extends MY_Controller {
 
 	public function online_store($page = null, $id = null)
 	{
-		if($page === 'settlements'){
-			redirect('mobile/finance/settlements');
-			return;
-		}
 		$is_store_admin = is_admin() || is_store_admin() || $this->session->userdata('role_id') == 1;
 		$can_view_store = $this->permissions('online_store_view') || $this->permissions('online_store_edit') || $is_store_admin;
 		$can_view_orders = $this->permissions('online_store_orders') && in_array($page, ['orders', 'order', 'payment_statement'], true);
@@ -7359,32 +7225,24 @@ class Mobile extends MY_Controller {
 				$data['from'] = $from;
 				$data['to'] = $to;
 
-				$data['stats'] = $this->storefront_model->getOrderDashboardStats($from, $to, (int)$store_id);
+				$stats = $this->db->query("SELECT COUNT(*) as total_orders, COALESCE(SUM(grand_total),0) as total_revenue, SUM(CASE WHEN order_status='pending' THEN 1 ELSE 0 END) as pending_orders, SUM(CASE WHEN payment_status='paid' THEN 1 ELSE 0 END) as paid_orders FROM db_online_orders WHERE store_id=? AND status=1 AND DATE(created_at) BETWEEN ? AND ?", [$store_id, $from, $to])->row();
+				$data['stats'] = [
+					'total_orders' => (int)$stats->total_orders,
+					'total_revenue' => (float)$stats->total_revenue,
+					'pending_orders' => (int)$stats->pending_orders,
+					'paid_orders' => (int)$stats->paid_orders,
+				];
 				$data['recent_orders'] = $this->db->where('store_id', $store_id)->where('status', 1)->where('DATE(created_at) >=', $from)->where('DATE(created_at) <=', $to)->order_by('id', 'desc')->limit(10)->get('db_online_orders')->result();
 				$data['top_products'] = $this->storefront_model->getTopOnlineProducts(null, 5);
 				$view = 'mobile/online_store/dashboard';
 				break;
 			case 'orders':
-				$this->load->model('online_payments_model', 'onlinepay');
-				$this->onlinepay->reconcileStoreOrders((int)$store_id, 50, (int)$this->session->userdata('inv_userid'));
 				$status = $this->input->get('status', TRUE) ?: null;
-				if(!in_array($status, ['pending','paid','processing','ready','completed','cancelled'], true)) $status = null;
 				$paymentStatus = $this->input->get('payment_status', TRUE) ?: null;
 				if(!in_array($paymentStatus, ['paid','unpaid','partially_paid','failed','refunded'], true)) $paymentStatus = null;
-				$orderFilters = array('from'=>trim((string)$this->input->get('from', TRUE)), 'to'=>trim((string)$this->input->get('to', TRUE)));
-				foreach($orderFilters as $filterKey=>$filterValue){
-					if($filterValue === '') continue;
-					$filterDate = DateTimeImmutable::createFromFormat('!Y-m-d', $filterValue, new DateTimeZone('Africa/Lagos'));
-					$filterErrors = DateTimeImmutable::getLastErrors();
-					if(!$filterDate || ($filterErrors && ($filterErrors['warning_count'] || $filterErrors['error_count'])) || $filterDate->format('Y-m-d') !== $filterValue) $orderFilters[$filterKey] = '';
-				}
-				if($orderFilters['from'] !== '' && $orderFilters['to'] !== '' && $orderFilters['from'] > $orderFilters['to']) $orderFilters = array('from'=>'','to'=>'');
 				$data['current_status'] = $status;
 				$data['current_payment_status'] = $paymentStatus;
-				$data['orders'] = $this->storefront_model->getOrders(null, $status, 500, 0, $paymentStatus, $orderFilters);
-				$data['orders_total'] = $this->storefront_model->countOrders(null, $status, $paymentStatus, $orderFilters);
-				$data['order_summary'] = $this->storefront_model->getOrderSummary(null, $status, $paymentStatus, $orderFilters);
-				$data['order_filters'] = $orderFilters;
+				$data['orders'] = $this->storefront_model->getOrders(null, $status, 50, 0, $paymentStatus);
 				$view = 'mobile/online_store/orders';
 				break;
 			case 'payment_statement':
@@ -7399,7 +7257,6 @@ class Mobile extends MY_Controller {
 				$statement = $this->paystack->martpoint_pay_statement((int)$store_id, $pageNumber, $filters);
 				$data['statement_rows'] = $statement['rows'] ?? [];
 				$data['statement_total'] = (int)($statement['total'] ?? 0);
-				$data['statement_summary'] = (array)($statement['summary'] ?? []);
 				$data['statement_page'] = (int)($statement['page'] ?? $pageNumber);
 				$data['statement_page_count'] = (int)($statement['page_count'] ?? 1);
 				$data['statement_filters'] = $filters;
@@ -7516,17 +7373,6 @@ class Mobile extends MY_Controller {
 				$order_id = (int)$id;
 				$order = $order_id ? $this->storefront_model->getOrder($order_id) : null;
 				if(!$order || (int)$order->store_id !== (int)$store_id){ show_404(); exit; }
-				// Reconcile older manual WhatsApp orders when opened on mobile too.
-				// This links the order to Sales and gives unpaid balances a customer
-				// account so both dashboards can report the amount outstanding.
-				if((string)($order->source_channel ?? '') === 'whatsapp'
-					&& (string)$order->order_status !== 'cancelled'){
-					if($this->storefront_model->ensureSalesLedger((int)$order->id)){
-						$order = $this->storefront_model->getOrder($order_id) ?: $order;
-					} else {
-						log_message('error', 'WhatsApp order '.$order_id.' could not be reconciled to the sales ledger from mobile.');
-					}
-				}
 				$data['order'] = $order;
 				$data['can_edit'] = !empty($data['can_edit_orders']);
 				$this->load->model('online_payments_model', 'onlinepay');
@@ -7884,7 +7730,7 @@ class Mobile extends MY_Controller {
 
 	public function finance($type = 'accounts', $action = 'list', $id = 0)
 	{
-		$valid = ['accounts','money_transfers','money_deposits','cash_transactions','tills','expenses','settlements'];
+		$valid = ['accounts','money_transfers','money_deposits','cash_transactions','tills','expenses'];
 		if(!in_array($type, $valid)){
 			show_404(); exit;
 		}
@@ -7977,22 +7823,6 @@ class Mobile extends MY_Controller {
 				$data['records'] = $this->cash->get_datatables();
 				break;
 
-			case 'settlements':
-				$this->permission_check('accounts_view');
-				$data['page_title'] = 'Settlements';
-				$pageNumber = max(1, (int)$this->input->get('page', TRUE));
-				$filters = array('from'=>trim((string)$this->input->get('from', TRUE)), 'to'=>trim((string)$this->input->get('to', TRUE)));
-				$this->load->model('paystack_model', 'paystack');
-				$settlementData = $this->paystack->martpoint_pay_settlements((int)$store_id, $pageNumber, $filters);
-				$data['settlement_rows'] = $settlementData['rows'] ?? [];
-				$data['settlement_summary'] = (array)($settlementData['summary'] ?? []);
-				$data['settlement_total'] = (int)($settlementData['total'] ?? 0);
-				$data['settlement_page'] = (int)($settlementData['page'] ?? $pageNumber);
-				$data['settlement_page_count'] = (int)($settlementData['page_count'] ?? 1);
-				$data['settlement_filters'] = $filters;
-				$data['settlement_error'] = empty($settlementData['status']) ? ($settlementData['message'] ?? 'Settlement information is unavailable.') : '';
-				break;
-
 			case 'tills':
 				$data['page_title'] = ($action == 'form') ? (($id > 0) ? 'Edit Till' : 'New Till') : 'Tills / Cash-in-Hand';
 				if($action == 'list'){
@@ -8051,7 +7881,7 @@ class Mobile extends MY_Controller {
 				break;
 		}
 
-		$view = $type === 'settlements' ? 'mobile/finance_settlements' : (($action == 'list') ? 'mobile/finance_list' : 'mobile/finance_form');
+		$view = ($action == 'list') ? 'mobile/finance_list' : 'mobile/finance_form';
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
 		header('Pragma: no-cache');
 		header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
@@ -8710,24 +8540,9 @@ class Mobile extends MY_Controller {
 			return;
 		}
 		$sale = $this->db->where('id', $id)->get('db_sales')->row();
-		// The store-wide mobile register includes linked online/WhatsApp orders.
-		// Let cashiers open those order invoices while retaining the existing
-		// own-invoice rule for other users' walk-in sales.
+		// Cashiers without cross-user visibility permission may only open their own invoices.
 		if($sale && is_cashier() && !$this->permissions('show_all_users_sales_invoices')){
-			$is_own_invoice = strtoupper((string)($sale->created_by ?? '')) === strtoupper((string)$this->session->userdata('inv_username'));
-			$is_online_order_invoice = false;
-			$invoice_store_id = (int)($sale->store_id ?? get_current_store_id());
-			if($this->db->table_exists('db_online_orders')){
-				if($this->db->field_exists('online_order_id', 'db_sales') && (int)($sale->online_order_id ?? 0) > 0){
-					$is_online_order_invoice = (bool)$this->db->select('id')->where('id', (int)$sale->online_order_id)
-						->where('store_id', $invoice_store_id)->get('db_online_orders')->row();
-				}
-				if(!$is_online_order_invoice && $this->db->field_exists('sales_id', 'db_online_orders')){
-					$is_online_order_invoice = (bool)$this->db->select('id')->where('sales_id', (int)$sale->id)
-						->where('store_id', $invoice_store_id)->get('db_online_orders')->row();
-				}
-			}
-			if(!$is_own_invoice && !$is_online_order_invoice){
+			if(strtoupper($sale->created_by) !== strtoupper($this->session->userdata('inv_username'))){
 				$this->show_access_denied_page();
 				return;
 			}

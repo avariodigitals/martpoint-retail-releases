@@ -83,24 +83,6 @@ $store_logo_path = mp_get_store_theme_setting(get_current_store_id(), 'store_log
 $store_logo = !empty($store_logo_path) ? $store_logo_path : store_demo_logo();
 $store_website = $res1->store_website;
 $bank_details = mp_get_store_payment_setting(get_current_store_id(), 'bank_details', '');
-$quote_bank_account = null;
-if ($this->db->field_exists('invoice_account_id', 'db_quotation')) {
-    $quote_bank_account = $this->db->select('a.account_name,a.bank_name,a.bank_account_name,a.bank_account_number')
-        ->from('db_quotation q')->join('ac_accounts a', 'a.id=q.invoice_account_id AND a.store_id=q.store_id', 'inner')
-        ->where('q.id', (int)$quotation_id)->where('q.store_id', (int)get_current_store_id())
-        ->where('a.status', 1)->get()->row();
-}
-$quote_bank_name = $quote_bank_account && !empty($quote_bank_account->bank_name) ? trim($quote_bank_account->bank_name) : '';
-$quote_bank_number = $quote_bank_account && !empty($quote_bank_account->bank_account_number) ? trim($quote_bank_account->bank_account_number) : '';
-$quote_account_name = '';
-if ($quote_bank_account) {
-    $quote_account_name = trim((string)$quote_bank_account->bank_account_name);
-    // Some older records stored the account number in both bank fields. Prefer
-    // the ledger account label in that case so the number is not shown twice.
-    if ($quote_account_name === '' || ($quote_bank_number !== '' && strcasecmp($quote_account_name, $quote_bank_number) === 0)) {
-        $quote_account_name = trim((string)$quote_bank_account->account_name);
-    }
-}
 $invoice_terms = mp_get_store_receipt_setting(get_current_store_id(), 'invoice_terms', '');
 
 $q3 = $this->db->query("SELECT b.expire_date,b.customer_previous_due,b.customer_total_due,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,
@@ -246,7 +228,7 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
     $tot_total_cost = 0;
 
     $sectionField = $this->db->field_exists('section_name', 'db_quotationitems') ? 'a.section_name' : "'' AS section_name";
-    $this->db->select("COALESCE(NULLIF(TRIM(a.description),''),NULLIF(TRIM(c.description),''),'') AS description, ".$sectionField.", COALESCE(NULLIF(a.manual_item_name,''),c.item_name) AS item_name, COALESCE(NULLIF(a.part_code,''),c.item_code) AS item_code, a.quotation_qty,
+    $this->db->select("a.description, ".$sectionField.", COALESCE(NULLIF(a.manual_item_name,''),c.item_name) AS item_name, COALESCE(NULLIF(a.part_code,''),c.item_code) AS item_code, a.quotation_qty,
                        a.price_per_unit, b.tax, b.tax_name, a.tax_amt,
                        a.discount_input, a.discount_amt, a.unit_total_cost,
                        a.total_cost, COALESCE(NULLIF(a.unit_label,''),d.unit_name) AS unit_name, c.hsn", false);
@@ -260,7 +242,6 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
     $activeSection = null;
     $sectionTotal = 0;
     foreach($q2->result() as $res2){
-                $res2->total_cost=mp_document_line_amount($res2,'quotation_qty',$hasLegacyLineAmount);
       $section = trim((string)($res2->section_name ?? ''));
       if($oilPlantQuote && $section !== $activeSection){
         if($activeSection !== null && $activeSection !== ''){ ?><tr><td colspan="6" style="text-align:right;font-weight:bold;color:#475569">Section subtotal</td><td class="num" style="font-weight:bold"><?= $CI->currency($sectionTotal); ?></td></tr><?php }
@@ -275,7 +256,7 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
       <?php if($oilPlantQuote): ?><td><?= htmlspecialchars((string)($res2->item_code ?? ''), ENT_QUOTES, 'UTF-8'); ?></td><?php endif; ?>
       <td>
         <?= htmlspecialchars((string)$res2->item_name, ENT_QUOTES, 'UTF-8'); ?>
-        <?php if(!empty($res2->description)): ?><br><small style="font-size: 8pt; color: #6b7280;"><?= nl2br(htmlspecialchars(mp_catalogue_name($res2->description), ENT_QUOTES, 'UTF-8')); ?></small><?php endif; ?>
+        <?php if(!empty($res2->description)): ?><br><small style="font-size: 8pt; color: #6b7280;"><?= nl2br(htmlspecialchars((string)$res2->description, ENT_QUOTES, 'UTF-8')); ?></small><?php endif; ?>
       </td>
       <td class="qty"><?= format_qty($res2->quotation_qty); ?></td>
       <?php if($oilPlantQuote): ?><td class="qty"><?= htmlspecialchars((string)($res2->unit_name ?? ''), ENT_QUOTES, 'UTF-8'); ?></td><?php endif; ?>
@@ -297,11 +278,9 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
 <table class="totals">
   <tr>
     <td width="100%" valign="top" style="padding-right: 10px; font-size: 9pt; color: #374151;">
-      <?php if($quote_bank_account && ($quote_bank_name !== '' || $quote_account_name !== '' || $quote_bank_number !== '')): ?>
+      <?php if(!empty($bank_details)): ?>
         <strong><?= $this->lang->line('bank_details'); ?>:</strong><br>
-        <?php if($quote_bank_name !== ''): ?><div><strong>Bank Name:</strong> <?= htmlspecialchars($quote_bank_name, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-        <?php if($quote_account_name !== ''): ?><div><strong>Account Name:</strong> <?= htmlspecialchars($quote_account_name, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-        <?php if($quote_bank_number !== ''): ?><div><strong>Account Number:</strong> <?= htmlspecialchars($quote_bank_number, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
+        <?= nl2br($bank_details); ?>
       <?php endif; ?>
     </td>
     <td align="right" valign="top">

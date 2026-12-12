@@ -104,6 +104,7 @@ if (!function_exists('mp_get_feature_flags')) {
             'online_store'              => 'Online Store',
             'qr_ordering'               => 'QR Ordering',
             'payplan'                   => 'PayPlan / Installments',
+            'pos_martpoint_pay'         => 'Show MartPoint Pay on POS screen',
             'loyalty'                   => 'Loyalty & Rewards',
             'gift_cards'                => 'Gift Cards',
             'store_credit'              => 'Store Credit',
@@ -341,6 +342,7 @@ if (!function_exists('mp_get_feature_registry')) {
         'pos_retail_button'        => ['section'=>'counter', 'always'=>true],
         'pos_wholesale_button'     => ['section'=>'counter', 'families'=>['trade','retail']],
         'pos_receipt_reprint'      => ['section'=>'counter', 'always'=>true],
+        'pos_martpoint_pay'        => ['section'=>'counter', 'always'=>true, 'hint'=>'Let the cashier collect an online payment from a ready provider and apply it to the sale after provider confirmation.'],
 
         // Products & inventory.
         'item_variants'            => ['section'=>'inventory', 'families'=>['retail','beauty','food','auto']],

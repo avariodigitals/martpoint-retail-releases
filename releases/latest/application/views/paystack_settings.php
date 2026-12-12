@@ -77,27 +77,37 @@
 <?php if(empty($central_managed)): ?>
       <section class="mp-settings-section">
       <h4 class="mp-settings-section-title"><i class="fa fa-random"></i> Payment fee policy</h4>
-      <div class="alert alert-info mp-settings-note">Central controls the MartPoint charge added to the buyer's checkout total. The percentage and per-payment cap are set here; there is no fixed fee. Paystack's processing fee is added separately by the Paystack Dashboard setting.</div>
+      <div class="alert alert-info mp-settings-note">For a per-fleet choice, set the Paystack fee bearer to MartPoint and turn Paystack Dashboard “Pass fees to customers” off. Central's platform charge can then be added to the buyer's total or deducted from a fleet payout using that fleet's Checkout charge option. The platform charge must include enough to cover Paystack processing if MartPoint is paying that cost.</div>
       <div class="form-group">
         <label class="col-sm-3 control-label">Platform charge</label>
         <div class="col-sm-6">
           <div class="input-group" style="max-width:250px;">
-            <input type="number" min="0" max="100" step="0.01" class="form-control" name="platform_fee_percent" value="<?=htmlspecialchars((string)$platform_fee_percent, ENT_QUOTES, 'UTF-8');?>">
+            <input type="number" min="0" max="100" step="0.00001" class="form-control" name="platform_fee_percent" value="<?=htmlspecialchars((string)$platform_fee_percent, ENT_QUOTES, 'UTF-8');?>">
             <span class="input-group-addon">%</span>
           </div>
-          <small class="help-block">Percentage of each payment. No fixed fee.</small>
+          <small class="help-block">Percentage of the listed payment amount. No fixed fee. Example: 5.66038% of ₦5,300 is ₦300.00.</small>
           <label for="platform_fee_cap" style="margin-top:10px;">Maximum fee per payment (₦)</label>
           <input type="number" min="0" step="0.01" class="form-control" id="platform_fee_cap" name="platform_fee_cap" value="<?=htmlspecialchars((string)$platform_fee_cap, ENT_QUOTES, 'UTF-8');?>" style="max-width:250px;">
         </div>
         <input type="hidden" name="platform_fee_fixed" value="0">
         <div class="col-sm-6 col-sm-offset-3"><small class="help-block" id="paystack-fee-example"></small></div>
       </div>
+      <div class="form-group">
+        <label class="col-sm-3 control-label" for="paystack_fee_bearer">Separate Fees: who pays Paystack's processing fee?</label>
+        <div class="col-sm-6">
+          <select class="form-control" id="paystack_fee_bearer" name="fee_bearer">
+            <option value="platform" <?= $fee_bearer === 'platform' ? 'selected' : ''; ?>>MartPoint main account</option>
+            <option value="merchant" <?= $fee_bearer === 'merchant' ? 'selected' : ''; ?>>Fleet owner's Paystack subaccount</option>
+          </select>
+          <small class="help-block">Use MartPoint main account for this setup. The bearer applies across Paystack's enabled local methods (card, transfer, bank and USSD), so Paystack's processing cost comes from MartPoint's platform share. Turn Paystack Dashboard “Pass fees to customers” off; then each fleet's Checkout charge option can decide whether the platform charge is added to the buyer's total or deducted from the fleet payout. This keeps that choice per fleet without adding a separate Paystack fee at checkout.</small>
+        </div>
+      </div>
       </section>
 <?php else: ?>
       <div class="alert alert-info mp-settings-note mp-managed-note">
         <strong>Choose how your store and buyer share checkout charges.</strong><br>
 <?php if($central_paystack_configured): ?>
-        Central sets the percentage and maximum charge. Your choice below determines whether the buyer pays the platform share or it comes from your payout. The payment-processing charge is shown at checkout.
+        Central sets the platform percentage and cap. Use “Buyer pays” to add the charge to the listed price, or “Fleet pays” to deduct it from your settlement. Paystack processing is paid from MartPoint's share; the Central charge should be high enough to cover it. Paystack's native pass-through is account-wide, so Central turns it off for this per-fleet option.
 <?php else: ?>
         These choices will be available after online payments are activated centrally.
 <?php endif; ?>
@@ -107,10 +117,10 @@
         <label class="col-sm-3 control-label" for="checkout_fee_policy">Checkout charge option</label>
         <div class="col-sm-6">
           <select class="form-control" id="checkout_fee_policy" name="checkout_fee_policy">
-            <option value="buyer_pays_all" <?= $checkout_fee_policy === 'buyer_pays_all' ? 'selected' : ''; ?>>Buyer pays all checkout charges</option>
-            <option value="shared" <?= $checkout_fee_policy === 'shared' ? 'selected' : ''; ?>>Store pays the platform share; buyer pays processing</option>
+            <option value="buyer_pays_all" <?= $checkout_fee_policy === 'buyer_pays_all' ? 'selected' : ''; ?>>Buyer pays the platform charge; it covers processing too</option>
+            <option value="shared" <?= $checkout_fee_policy === 'shared' ? 'selected' : ''; ?>>Fleet pays the platform charge from its payout</option>
           </select>
-          <small class="help-block">Your listed price remains the order value. Central applies the configured percentage and cap to each payment.</small>
+          <small class="help-block">With Paystack fee pass-through off and MartPoint as the fee bearer, the buyer pays only the listed price in the fleet-pays option. The buyer-pays option adds the Central platform charge to the listed price; MartPoint pays Paystack from that charge.</small>
           <div style="margin-top:12px;"><button type="button" id="save_checkout_fee_policy" class="mp-btn-primary" <?= empty($payout) ? 'disabled title="Save a payout account first"' : ''; ?>>Save checkout option</button></div>
         </div>
       </div>
@@ -189,8 +199,8 @@
         </div>
       </div>
       <div class="mp-settings-actions" style="margin-top:18px!important;">
-        <button type="button" id="save_settings" class="mp-btn-primary">Save Paystack credentials</button>
-        <span class="mp-form-hint" style="align-self:center;">Credentials are checked against the selected Test or Live mode.</span>
+        <button type="button" id="save_settings" class="mp-btn-primary">Save Paystack settings</button>
+        <span class="mp-form-hint" style="align-self:center;">Saves the fee payer and platform charge with your credentials, which are checked against the selected Test or Live mode.</span>
       </div>
       </section>
 <?php endif; ?>
@@ -217,7 +227,7 @@
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:16px;margin:16px 0;">
           <div style="font-weight:600;margin-bottom:8px;">How online payouts work</div>
           <div>The buyer sees the final total before confirming payment.</div>
-          <div class="text-muted" style="font-size:13px;margin-top:6px;">If the store pays the platform share, it is deducted from the payout. If the buyer pays all checkout charges, the store payout uses the full listed order price.</div>
+          <div class="text-muted" style="font-size:13px;margin-top:6px;">If the fleet pays the platform charge, it is deducted from the payout. If the buyer pays the charge, it is added to the listed order price. MartPoint pays Paystack's processing fee from its share when Dashboard pass-through is off.</div>
         </div>
         <label style="display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.5;">
           <input type="checkbox" id="martpoint-pay-terms-accept" value="1" style="margin-top:4px;">
@@ -242,7 +252,7 @@ $(function(){
   function updatePlatformFeeSummary(){
     var percent = parseFloat($('[name="platform_fee_percent"]').val()) || 0;
     var cap = parseFloat($('[name="platform_fee_cap"]').val()) || 0;
-    $('#paystack-fee-example').text(percent.toLocaleString(undefined, {maximumFractionDigits: 2})
+    $('#paystack-fee-example').text(percent.toLocaleString(undefined, {maximumFractionDigits: 5})
       + '% of each successful payment, capped at ₦' + cap.toLocaleString(undefined, {maximumFractionDigits: 2}) + '. No fixed fee.');
   }
   $('[name="platform_fee_percent"], [name="platform_fee_cap"]').on('input change', updatePlatformFeeSummary);

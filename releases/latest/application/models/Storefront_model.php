@@ -9,6 +9,7 @@ class Storefront_model extends CI_Model {
 
 	private static $themesSeeded = false;
 	private $verifiedCustomers = [];
+	private $businessDates = [];
 
 	/** Why the last status change was refused, in staff's words. */
 	public $last_status_error = '';
@@ -2583,7 +2584,7 @@ class Storefront_model extends CI_Model {
 			$price = Customer_pricing_model::adjust($base, $policy['direction'], $policy['percent'], $policy['decimals']);
 		} elseif(empty($prod->is_bundle)){
 			if($policy['source'] === 'customer') $price = Customer_pricing_model::adjust($base, $policy['direction'], $policy['percent'], $policy['decimals']);
-			$today = date('Y-m-d');
+			$today = $this->_storeBusinessDate($storeId);
 			$discountDatesActive = mp_item_discount_dates_active($prod, $today);
 			$discount = $discountDatesActive ? (float)($prod->discount ?? 0) : 0;
 			$discountType = strtolower((string)($prod->discount_type ?? ''));
@@ -2606,6 +2607,23 @@ class Storefront_model extends CI_Model {
 			'price'=>max(0, round($price, $policy['decimals'])), 'effective_tier'=>$tier]);
 		$quote['version'] = hash('sha256', json_encode($quote));
 		return $quote;
+	}
+
+	/** Return the merchant-local calendar date used for date-limited promotions. */
+	private function _storeBusinessDate($storeId){
+		$storeId = (int)$storeId;
+		if(isset($this->businessDates[$storeId])) return $this->businessDates[$storeId];
+		$timezoneName = '';
+		try {
+			$store = $this->db->select('timezone')->where('id', $storeId)->get('db_store')->row();
+			$timezoneName = trim((string)($store->timezone ?? ''));
+		} catch(Throwable $e) { /* Legacy stores may not have a readable timezone column. */ }
+		try {
+			$timezone = new DateTimeZone($timezoneName !== '' ? $timezoneName : date_default_timezone_get());
+		} catch(Throwable $e) {
+			$timezone = new DateTimeZone('UTC');
+		}
+		return $this->businessDates[$storeId] = (new DateTimeImmutable('now', $timezone))->format('Y-m-d');
 	}
 
 	public function getProductEffectivePrice($product){

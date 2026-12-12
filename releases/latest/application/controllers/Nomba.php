@@ -100,6 +100,12 @@ class Nomba extends MY_Controller {
 		if(!$this->provider_selected_for_store('nomba')){echo json_encode(array('status'=>false,'message'=>'Nomba is not enabled for this store.'));return;}
 		$storeId=(int)get_current_store_id();$amount=(float)$this->input->post('amount');$salesId=(int)$this->input->post('sales_id');$customerId=(int)$this->input->post('customer_id');
 		if($amount<=0){echo json_encode(array('status'=>false,'message'=>'Invalid payment amount.'));return;}
+		$sale=$this->db->where('id',$salesId)->where('store_id',$storeId)->where('sales_status','Final')->get('db_sales')->row();
+		if(!$sale){echo json_encode(array('status'=>false,'message'=>'The POS sale could not be found for this store.'));return;}
+		$paid=$this->db->query('SELECT COALESCE(SUM(payment),0) AS amount FROM db_salespayments WHERE store_id=? AND sales_id=? AND status=1 AND COALESCE(confirmation_status,1)=1',array($storeId,$salesId))->row();
+		$due=max(0,round((float)$sale->grand_total-(float)($paid->amount??0),2));
+		if($due<=0||round($amount,2)>$due){echo json_encode(array('status'=>false,'message'=>'The payment amount exceeds this sale’s outstanding balance.'));return;}
+		$customerId=(int)$sale->customer_id;
 		$customer=$this->db->where('id',$customerId)->get('db_customers')->row();
 		$customerEmail=trim((string)$this->input->post('email',true));if(!filter_var($customerEmail,FILTER_VALIDATE_EMAIL))$customerEmail=(string)($customer->email??'');
 		if(!filter_var($customerEmail,FILTER_VALIDATE_EMAIL)){echo json_encode(array('status'=>false,'message'=>'A valid customer email is required.'));return;}

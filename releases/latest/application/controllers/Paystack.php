@@ -403,6 +403,18 @@ class Paystack extends MY_Controller {
 		$platform_fee_fixed = Paystack_model::PLATFORM_FEE_FIXED;
 		$fee_bearer = $this->input->post('fee_bearer', TRUE);
 		if($fee_bearer === NULL){ $fee_bearer = $currentSettings->fee_bearer ?? 'platform'; }
+		if(!in_array($fee_bearer, array('platform', 'merchant'), true)){
+			http_response_code(422);
+			echo 'Choose whether the MartPoint main account or the fleet subaccount pays Paystack processing fees.';
+			return;
+		}
+		$settingsTable = $this->db->table_exists('db_payment_gateway_accounts')
+			? 'db_payment_gateway_accounts' : 'db_paystack_settings';
+		if(!$this->db->field_exists('fee_bearer', $settingsTable)){
+			http_response_code(422);
+			echo 'Apply the Paystack subaccounts database update before changing who pays processing fees.';
+			return;
+		}
 		$CUR_DATE = $this->data['CUR_DATE'];
 		$CUR_TIME = $this->data['CUR_TIME'];
 		$CUR_USERNAME = $this->data['CUR_USERNAME'];
@@ -433,6 +445,7 @@ class Paystack extends MY_Controller {
 			if($saved && hash_equals((string)($saved->secret_key ?? ''), $secret_key)
 				&& hash_equals((string)($saved->public_key ?? ''), $public_key)
 				&& (int)($saved->test_mode ?? -1) === $test_mode
+				&& (string)($saved->fee_bearer ?? '') === $fee_bearer
 				&& abs((float)($saved->platform_fee_percent ?? -1) - $platform_fee_percent) < 0.00005
 				&& abs((float)($saved->platform_fee_cap ?? -1) - $platform_fee_cap) < 0.005){
 				$table = $this->db->table_exists('db_payment_gateway_accounts')

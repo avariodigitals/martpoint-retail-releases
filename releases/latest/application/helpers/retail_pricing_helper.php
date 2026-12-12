@@ -45,7 +45,31 @@ function mp_item_discount_dates_active($item, $as_of_date = null) {
         $start = $end = null;
     }
 
-    $today = $as_of_date ?: date('Y-m-d');
+    $storeId = is_array($item) ? (int)($item['store_id'] ?? 0) : (is_object($item) ? (int)($item->store_id ?? 0) : 0);
+    $today = $as_of_date ?: mp_store_business_date($storeId ?: null);
     return (empty($start) || $start <= $today)
         && (empty($end) || $end >= $today);
+}
+
+/** Calendar date for store-owned sale windows, independent of the PHP host timezone. */
+function mp_store_business_date($store_id = null) {
+    static $cache = [];
+    $storeId = (int)($store_id ?: (function_exists('get_current_store_id') ? get_current_store_id() : 0));
+    if ($storeId > 0 && isset($cache[$storeId])) return $cache[$storeId];
+    $timezoneName = '';
+    try {
+        $ci =& get_instance();
+        if (isset($ci->db) && $ci->db->table_exists('db_store') && $ci->db->field_exists('timezone', 'db_store')) {
+            $store = $ci->db->select('timezone')->where('id', $storeId)->get('db_store')->row();
+            $timezoneName = trim((string)($store->timezone ?? ''));
+        }
+    } catch (Throwable $e) { /* Older installs fall back to the configured PHP timezone. */ }
+    try {
+        $timezone = new DateTimeZone($timezoneName !== '' ? $timezoneName : date_default_timezone_get());
+    } catch (Throwable $e) {
+        $timezone = new DateTimeZone('UTC');
+    }
+    $today = (new DateTimeImmutable('now', $timezone))->format('Y-m-d');
+    if ($storeId > 0) $cache[$storeId] = $today;
+    return $today;
 }

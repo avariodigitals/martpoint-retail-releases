@@ -118,6 +118,12 @@ class Kitchen_model extends CI_Model {
         // (not just today — so existing sales appear immediately after enabling KDS)
         $has_table_col = $this->db->field_exists('table_id', 'db_kitchen_orders') && $this->db->field_exists('table_id', 'db_sales');
         $has_warehouse_col = $this->db->field_exists('warehouse_id', 'db_kitchen_orders');
+        // Online orders have their own idempotent KDS path below. Their sales
+        // ledger rows may be created before the order is accepted, so do not
+        // treat those accounting rows as counter tickets.
+        $online_sale_filter = $this->db->field_exists('online_order_id', 'db_sales')
+            ? " AND (s.online_order_id IS NULL OR s.online_order_id = 0)"
+            : '';
         $kitchen_sale_filter = $this->route_column_available()
             ? " AND EXISTS (
                     SELECT 1 FROM db_salesitems si
@@ -134,19 +140,19 @@ class Kitchen_model extends CI_Model {
                     WHERE s.store_id = ?
                       AND s.sales_status = 'Final'
                       AND ko.id IS NULL
-                      AND s.status = 1" . $kitchen_sale_filter;
+                      AND s.status = 1" . $online_sale_filter . $kitchen_sale_filter;
         } elseif ($has_table_col) {
             $sql = "INSERT INTO db_kitchen_orders (sales_id, store_id, table_id, kds_status, created_at)
                     SELECT s.id, s.store_id, s.table_id, 'new', NOW()
                     FROM db_sales s
                     LEFT JOIN db_kitchen_orders ko ON ko.sales_id = s.id
-                    WHERE s.store_id = ? AND s.sales_status = 'Final' AND ko.id IS NULL AND s.status = 1" . $kitchen_sale_filter;
+                    WHERE s.store_id = ? AND s.sales_status = 'Final' AND ko.id IS NULL AND s.status = 1" . $online_sale_filter . $kitchen_sale_filter;
         } elseif ($has_warehouse_col) {
             $sql = "INSERT INTO db_kitchen_orders (sales_id, store_id, warehouse_id, kds_status, created_at)
                     SELECT s.id, s.store_id, s.warehouse_id, 'new', NOW()
                     FROM db_sales s
                     LEFT JOIN db_kitchen_orders ko ON ko.sales_id = s.id
-                    WHERE s.store_id = ? AND s.sales_status = 'Final' AND ko.id IS NULL AND s.status = 1" . $kitchen_sale_filter;
+                    WHERE s.store_id = ? AND s.sales_status = 'Final' AND ko.id IS NULL AND s.status = 1" . $online_sale_filter . $kitchen_sale_filter;
         } else {
             $sql = "INSERT INTO db_kitchen_orders (sales_id, store_id, kds_status, created_at)
                     SELECT s.id, s.store_id, 'new', NOW()
@@ -155,7 +161,7 @@ class Kitchen_model extends CI_Model {
                     WHERE s.store_id = ?
                       AND s.sales_status = 'Final'
                       AND ko.id IS NULL
-                      AND s.status = 1" . $kitchen_sale_filter;
+                      AND s.status = 1" . $online_sale_filter . $kitchen_sale_filter;
         }
         $this->db->query($sql, [$store_id]);
 
@@ -171,7 +177,8 @@ class Kitchen_model extends CI_Model {
                 LEFT JOIN db_kitchen_orders ko ON ko.online_order_id = o.id
                 WHERE o.store_id = ?
                   AND o.order_type IN ('product','mixed')
-                  AND o.order_status IN ('pending','paid','processing')
+                  AND (o.order_status IN ('paid','processing')
+                       OR (o.order_status = 'pending' AND (o.payment_status = 'paid' OR o.payment_method = 'pay_on_delivery')))
                   AND ko.id IS NULL
                   AND NOT EXISTS (
                       SELECT 1 FROM db_kitchen_orders linked
@@ -194,7 +201,8 @@ class Kitchen_model extends CI_Model {
                      SET order_status = 'ready', updated_at = NOW()
                      WHERE o.store_id = ?
                        AND o.order_type IN ('product','mixed')
-                       AND o.order_status IN ('paid','processing')
+                       AND (o.order_status IN ('paid','processing')
+                            OR (o.order_status = 'pending' AND o.payment_status = 'paid'))
                        AND NOT EXISTS (
                            SELECT 1 FROM db_online_order_items oi
                            JOIN db_items i ON i.id = oi.item_id

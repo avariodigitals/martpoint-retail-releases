@@ -79,9 +79,45 @@
     </div>
   </div>
 </div>
+<?php if(!empty($martpoint_pay_enabled)): ?>
+<div class="modal-backdrop" id="martpointPayPopup" role="dialog" aria-modal="true" aria-labelledby="martpointPayTitle" style="z-index:1200;">
+  <div class="modal" style="max-width:520px;">
+    <h3 id="martpointPayTitle">MartPoint Pay</h3>
+    <p style="color:var(--mp-muted);margin:8px 0 16px;">Choose a connected provider. The sale stays pending until the provider confirms the payment.</p>
+    <div id="martpointPayProviderList" style="display:grid;gap:10px;">
+      <?php foreach((array)($martpoint_pay_providers ?? []) as $provider => $label): ?>
+        <button type="button" class="btn-secondary martpoint-pay-provider" data-provider="<?= html_escape($provider); ?>" style="text-align:left;padding:12px 14px;font-weight:700;">
+          <?= html_escape($label); ?>
+        </button>
+      <?php endforeach; ?>
+      <?php if(empty($martpoint_pay_providers)): ?>
+        <div style="padding:14px;border:1px solid var(--mp-border);border-radius:10px;color:var(--mp-muted);">No payment provider is ready for this store. Configure and enable a provider in Payment Settings.</div>
+      <?php endif; ?>
+    </div>
+    <div id="martpointPayProgress" hidden style="margin-top:16px;padding:14px;border:1px solid var(--mp-border);border-radius:10px;">
+      <strong id="martpointPayProgressTitle">Preparing payment…</strong>
+      <div id="martpointPayProgressCopy" style="margin-top:6px;color:var(--mp-muted);font-size:13px;"></div>
+      <div id="martpointPayTransferDetails" hidden style="margin-top:12px;padding:12px;background:var(--mp-bg);border-radius:8px;line-height:1.7;">
+        <div><strong>Bank:</strong> <span id="martpointPayBank"></span></div>
+        <div><strong>Account name:</strong> <span id="martpointPayAccountName"></span></div>
+        <div><strong>Account number:</strong> <span id="martpointPayAccountNumber" style="font-weight:800;letter-spacing:.04em;"></span></div>
+        <div><strong>Amount:</strong> <span id="martpointPayAmount"></span></div>
+        <div><strong>Account expires:</strong> <span id="martpointPayExpiry"></span></div>
+      </div>
+      <a id="martpointPayCheckoutLink" class="btn-primary" href="#" target="_blank" rel="noopener" hidden style="margin-top:12px;text-decoration:none;">Open customer checkout</a>
+      <button type="button" class="btn-secondary" id="martpointPayInvoiceBtn" hidden style="margin-top:12px;" onclick="openMartpointPayInvoice()">Open invoice</button>
+    </div>
+    <div class="modal-actions" style="margin-top:18px;">
+      <button type="button" class="btn-secondary" onclick="closeMartpointPayPopup()">Close</button>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 <script>
   window.paymentModeOptions = <?= $pos_json(get_payment_modes_select_list(get_current_store_id())) ?>;
   window.accountOptions = <?= $pos_json(get_accounts_select_list()) ?>;
   window.defaultPaymentMode = <?= $pos_json(get_default_payment_mode_code()) ?>;
   window.cashAccountId = <?= $pos_json($till_account_id ?? '') ?>;
+  window.martpointPayEnabled = <?= !empty($martpoint_pay_enabled) ? 'true' : 'false' ?>;
+  window.martpointPayProviders = <?= $pos_json($martpoint_pay_providers ?? []) ?>;
 </script>

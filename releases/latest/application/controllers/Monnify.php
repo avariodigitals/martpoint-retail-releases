@@ -103,10 +103,20 @@ class Monnify extends MY_Controller {
 		);
 		$sales_id = intval($this->input->post('sales_id'));
 		$customer_id = intval($this->input->post('customer_id'));
+		$store_id = (int)get_current_store_id();
+		$store_id = (int)get_current_store_id();
 
 		if($amount <= 0){
 			echo json_encode(array('status'=>false, 'message'=>'Invalid amount'));
 			return;
+		}
+		$sale = null;
+		if($sales_id > 0){
+			$sale = $this->db->where('id',$sales_id)->where('store_id',$store_id)->where('sales_status','Final')->get('db_sales')->row();
+			if(!$sale){ echo json_encode(array('status'=>false,'message'=>'The POS sale could not be found for this store.')); return; }
+			$paid = $this->db->query('SELECT COALESCE(SUM(payment),0) AS amount FROM db_salespayments WHERE store_id=? AND sales_id=? AND status=1 AND COALESCE(confirmation_status,1)=1', array($store_id,$sales_id))->row();
+			$due = max(0,round((float)$sale->grand_total-(float)($paid->amount ?? 0),2));
+			if($due<=0 || round($amount,2)>$due){ echo json_encode(array('status'=>false,'message'=>'The transfer amount exceeds this sale’s outstanding balance.')); return; }
 		}
 
 		$metadata = array(
@@ -150,7 +160,7 @@ class Monnify extends MY_Controller {
 		$metadata = array(
 			'sales_id' => $sales_id,
 			'customer_id' => $customer_id,
-			'store_id' => get_current_store_id()
+			'store_id' => $store_id
 		);
 
 		$init = $this->monnify->init_transaction($amount, $customer, $metadata);
@@ -166,6 +176,26 @@ class Monnify extends MY_Controller {
 
 		$result = $this->monnify->init_bank_transfer($init['payment_reference']);
 		if($result['status']){
+			if($sales_id > 0){
+				$reference = (string)$init['payment_reference'];
+				$entry = array(
+					'store_id'=>$store_id, 'sales_id'=>$sales_id, 'customer_id'=>$customer_id ?: (int)$sale->customer_id,
+					'payment_code'=>function_exists('get_init_code') ? get_init_code('sales_payment',$store_id) : ('MP-'.strtoupper(substr($reference,-12))),
+					'count_id'=>function_exists('get_count_id') ? get_count_id('db_salespayments',$store_id) : 0,
+					'payment_date'=>date('Y-m-d'), 'payment_type'=>'Moniepoint', 'payment_mode_id'=>null,
+					'payment'=>round($amount,2), 'payment_note'=>'Customer transfer via MartPoint Pay',
+					'payment_reference'=>$reference, 'confirmation_status'=>0, 'created_date'=>date('Y-m-d'),
+					'created_time'=>date('h:i:s a'), 'created_by'=>'MartPoint Pay', 'system_ip'=>$this->input->ip_address(),
+					'system_name'=>gethostname() ?: 'MartPoint', 'status'=>0, 'account_id'=>null,
+					'advance_adjusted'=>0, 'cheque_number'=>null, 'cheque_period'=>null, 'cheque_status'=>'Pending'
+				);
+				foreach(array_keys($entry) as $column){ if(!$this->db->field_exists($column,'db_salespayments')) unset($entry[$column]); }
+				if(!$this->db->insert('db_salespayments',$entry)){
+					log_message('error','Monnify POS transfer '.$reference.' was created but could not be linked to sale '.$sales_id.'.');
+					echo json_encode(array('status'=>false,'message'=>'The transfer account was created but could not be attached to the sale. Contact support before accepting payment.'));
+					return;
+				}
+			}
 			$result['amount'] = $amount;
 		}
 		echo json_encode($result);

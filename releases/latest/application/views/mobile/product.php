@@ -1,20 +1,20 @@
 <?php $is_plant = function_exists('mp_get_store_profile') && (mp_get_store_profile()['industry_type'] ?? '') === 'oil_processing_plant'; ?>
-<?php $auto_retail_markup = mp_feature_enabled('auto_retail_markup'); ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<?php $this->load->view('comman/app_icons'); ?>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?> — <?= htmlspecialchars($page_title); ?></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css">
   <style>
     :root { --mp-primary: #0057FF; --mp-primary-dark: #0044CC; --mp-bg: #F1F5F9; --mp-surface: #FFFFFF; --mp-text: #0F172A; --mp-muted: #64748B; --mp-border: #E2E8F0; --mp-success: #10B981; --mp-danger: #EF4444; --mp-warning: #F59E0B; --mp-ink: #1E293B; --safe-bottom: env(safe-area-inset-bottom, 0px); }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--mp-bg); color: var(--mp-text); height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
     #app { max-width: 430px; margin: 0 auto; background: var(--mp-surface); min-height: 100vh; position: relative; }
     .screen { padding: 12px 12px 120px; }
     .topbar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding-top: 8px; }
@@ -178,11 +178,11 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label><?= $is_plant ? 'Quotation / Selling Unit Price' : ($auto_retail_markup ? 'Wholesale Price' : 'Sale Price'); ?> <span class="req">*</span></label>
+              <label><?= $is_plant ? 'Quotation / Selling Unit Price' : 'Sale Price'; ?> <span class="req">*</span></label>
               <input type="number" step="0.01" name="sales_price" id="sales_price" value="<?= $sales_price; ?>" required>
             </div>
             <div class="form-group">
-              <label><?= $is_plant ? 'List Price (optional)' : ($auto_retail_markup ? 'Retail Price' : 'MRP'); ?></label>
+              <label><?= $is_plant ? 'List Price (optional)' : 'MRP'; ?></label>
               <input type="number" step="0.01" name="mrp" id="mrp" value="<?= $mrp; ?>">
             </div>
           </div>
@@ -217,8 +217,7 @@
               <label>Discount Type</label>
               <select class="mp-select" name="discount_type">
                 <option value="Percentage" <?= $discount_type == 'Percentage' ? 'selected' : ''; ?>>Percentage(%)</option>
-                <option value="Fixed" <?= $discount_type == 'Fixed' ? 'selected' : ''; ?>>Amount off</option>
-                <option value="FinalPrice" <?= $discount_type == 'FinalPrice' ? 'selected' : ''; ?>>Set final sale price</option>
+                <option value="Fixed" <?= $discount_type == 'Fixed' ? 'selected' : ''; ?>>Fixed</option>
               </select>
             </div>
             <div class="form-group">
@@ -279,10 +278,10 @@
                     </div>
                     <div class="form-row">
                       <div class="form-group"><label>Profit Margin (%)</label><input type="number" step="0.01" name="td_data_<?= $idx; ?>_5" value="<?= number_format((float)($child->profit_margin ?? 0), 2, '.', ''); ?>" placeholder="0"></div>
-                      <div class="form-group"><label><?= $auto_retail_markup ? 'Wholesale Price' : 'Sale Price'; ?></label><input type="number" step="0.01" name="td_data_<?= $idx; ?>_6" value="<?= number_format((float)$child->sales_price, 2, '.', ''); ?>" placeholder="0.00" required></div>
+                      <div class="form-group"><label>Sale Price</label><input type="number" step="0.01" name="td_data_<?= $idx; ?>_6" value="<?= number_format((float)$child->sales_price, 2, '.', ''); ?>" placeholder="0.00" required></div>
                     </div>
                     <div class="form-row">
-                      <div class="form-group"><label><?= $auto_retail_markup ? 'Retail Price' : 'MRP'; ?></label><input type="number" step="0.01" name="td_data_<?= $idx; ?>_10" value="<?= number_format((float)$child->mrp, 2, '.', ''); ?>" placeholder="0.00"></div>
+                      <div class="form-group"><label>MRP</label><input type="number" step="0.01" name="td_data_<?= $idx; ?>_10" value="<?= number_format((float)$child->mrp, 2, '.', ''); ?>" placeholder="0.00"></div>
                       <div class="form-group"><label>Opening Stock</label><input type="number" step="0.01" name="td_data_<?= $idx; ?>_11" placeholder="0" min="0"></div>
                     </div>
                     <div class="form-row">
@@ -793,6 +792,5 @@
   <?php $this->load->view('mobile/bottom_nav', ['active' => 'more']); ?>
   <?php $this->load->view('mobile/mp_alert'); ?>
   <?php $this->load->view('mobile/chat'); ?>
-  <?php $this->load->view('inventory/retail_markup_script'); ?>
 </body>
 </html>

@@ -27,25 +27,9 @@ class Customers extends MY_Controller {
 
 	public function index()
 	{
-		if(!$this->permissions('customers_view') && !(is_cashier() && $this->permissions('pos'))){
-			$this->permission_check('customers_view');
-			return;
-		}
+		$this->permission_check('customers_view');
 		$data=$this->data;
 		$data['page_title']=mp_label('customer').'s List';
-		if(is_cashier() && !$this->permissions('customers_view')){
-			$data['page_title'] = 'Customer Contacts';
-			$data['customers'] = $this->db->select('id, customer_name, mobile, email, address')
-				->where('store_id', (int)get_current_store_id())
-				->where('status', 1)
-				->where('delete_bit !=', 1)
-				->where('id !=', (int)get_walk_in_customer_id())
-				->order_by('customer_name', 'asc')
-				->get('db_customers')->result();
-			$data['content'] = $this->load->view('customers/desktop/cashier_contacts', $data, TRUE);
-			$this->load->view('mp_layout', $data);
-			return;
-		}
 		$data['content']=$this->load->view('customers/desktop/list',$data,TRUE);
 		$this->load->view('mp_layout',$data);
 	}
@@ -98,74 +82,11 @@ class Customers extends MY_Controller {
 		}
 		
 		$store_id = get_current_store_id();
-		// POS quick-add should reuse a customer when either the exact name or
-		// normalized phone already exists in this store. Name-only matching is
-		// intentional here because the cashier explicitly chose this identity.
-		$nameKey = strtolower(preg_replace('/\\s+/', ' ', trim((string)$customer_name)));
-		$phoneKey = preg_replace('/\\D+/', '', (string)$mobile);
-		$exact = $this->db->select('id, customer_name, mobile, email, address')->from('db_customers c')
-			->where('c.store_id', (int)$store_id)->where('c.status', 1)
-			->group_start()
-				->where('LOWER(TRIM(c.customer_name)) =', $nameKey)
-				->or_group_start();
-		if($phoneKey !== ''){
-			$exact->where("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.mobile, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') =", $phoneKey, false);
-			if($this->db->field_exists('phone', 'db_customers')) $exact->or_where("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') =", $phoneKey, false);
-		}else{
-			$exact->where('c.id =', -1);
-		}
-		$exact->group_end()
-			->group_end()->order_by('c.id', 'asc')->limit(1)->get()->row();
-		if($exact){
-			echo json_encode(array(
-				'status' => 'success', 'existing' => true,
-				'message' => 'Existing customer selected',
-				'customer_id' => (int)$exact->id,
-				'customer_name' => $exact->customer_name,
-				'mobile' => $exact->mobile,
-				'email' => $exact->email,
-				'address' => $exact->address,
-			));
-			exit;
-		}
-		$matches = $this->customers->find_duplicate_customers($store_id, array(
-			'customer_name' => $customer_name,
-			'mobile' => $mobile,
-			'email' => $this->input->post('email', TRUE),
-		));
-		if($matches){
-			$first = $matches[0]['customer'];
-			$strong = count($matches) === 1 && $matches[0]['confidence'] === 'strong';
-			if($strong){
-				echo json_encode(array(
-					'status' => 'success', 'existing' => true,
-					'message' => 'Existing customer selected',
-					'customer_id' => (int)$first->id,
-					'customer_name' => $first->customer_name,
-				));
-			} else {
-				$candidates = array();
-				$labels = array();
-				foreach(array_slice($matches, 0, 5) as $match){
-					$c = $match['customer'];
-					$candidates[] = array('id'=>(int)$c->id,'name'=>$c->customer_name,'mobile'=>$c->mobile,'email'=>$c->email);
-					$labels[] = trim((string)$c->customer_name).' (#'.(int)$c->id.')';
-				}
-				echo json_encode(array(
-					'status' => 'duplicate',
-					'message' => 'Possible matching customer: '.implode(', ', $labels).'. Select the existing record or review it before adding another.',
-				'candidates' => $candidates,
-				));
-			}
-			exit;
-		}
 		
 		// Insert customer
 		$customer_data = [
 			'customer_name' => $customer_name,
 			'mobile' => $mobile,
-			'email' => trim((string)$this->input->post('email', TRUE)),
-			'address' => trim((string)$this->input->post('address', TRUE)),
 			'store_id' => $store_id,
 			'status' => 1
 		];
@@ -178,10 +99,7 @@ class Customers extends MY_Controller {
 				'status' => 'success',
 				'message' => 'Customer added successfully',
 				'customer_id' => (int)$customer_id,
-				'customer_name' => $customer_name,
-				'mobile' => $mobile,
-				'email' => $customer_data['email'],
-				'address' => $customer_data['address']
+				'customer_name' => $customer_name
 			]);
 		} else {
 			echo json_encode(['status' => 'error', 'message' => 'Failed to add customer']);
@@ -189,11 +107,6 @@ class Customers extends MY_Controller {
 		exit;
 	}
 	public function update($id){
-		if(is_cashier()){
-			$this->permission_check('pos');
-			redirect('customers/cashier_contact_edit/'.(int)$id);
-			return;
-		}
 		$this->belong_to('db_customers',$id);
 		$this->permission_check('customers_edit');
 		$data=$this->data;
@@ -204,10 +117,6 @@ class Customers extends MY_Controller {
 		$this->load->view('mp_layout',$data);
 	}
 	public function update_customers(){
-		if(is_cashier()){
-			echo 'Cashiers can update only customer address and email.';
-			return;
-		}
 		$this->form_validation->set_rules('customer_name', 'Customer Name', 'trim|required');
 		$this->form_validation->set_rules('mobile', 'Mobile', 'trim|required');
 		
@@ -231,10 +140,6 @@ class Customers extends MY_Controller {
 
 	public function ajax_list()
 	{
-		if(!$this->permissions('customers_view')){
-			$this->permission_check('customers_view');
-			return;
-		}
 		$list = $this->customers->get_datatables();
 		$profile = function_exists('mp_get_store_profile') ? mp_get_store_profile() : [];
 		$showMembershipStatus = (($profile['industry_type'] ?? '') === 'supplements_wellness')
@@ -307,9 +212,7 @@ class Customers extends MY_Controller {
 					if($this->permissions('customers_view')&& $customers->delete_bit!=1)
 					$str2.='<a title="View Profile" href="'.base_url().'customers/profile/'.$customers->id.'"><i class="fa fa-user-circle"></i></a>';
 
-					if(is_cashier() && $customers->delete_bit!=1 && !is_walk_in_customer($customers->id))
-					$str2.='<a title="Update customer address and email" class="mp-edit" href="'.base_url().'customers/cashier_contact_edit/'.$customers->id.'"><i class="fa fa-envelope"></i></a>';
-					elseif(!is_cashier() && $this->permissions('customers_edit') && $customers->delete_bit!=1)
+					if($this->permissions('customers_edit')&& $customers->delete_bit!=1)
 					$str2.='<a title="Edit Record ?" class="mp-edit" href="'.base_url().'customers/update/'.$customers->id.'"><i class="fa fa-edit"></i></a>';
 
 					if($this->permissions('cust_adv_payments_view'))
@@ -342,85 +245,6 @@ class Customers extends MY_Controller {
 				);
 		//output to json format
 		echo json_encode($output);
-	}
-
-	public function cashier_contact_edit($id)
-	{
-		if(!is_cashier() || !$this->permissions('pos')){
-			show_error('You do not have permission to update customer contact details.', 403);
-			return;
-		}
-		$id = (int)$id;
-		if(is_walk_in_customer($id)){
-			show_404();
-			return;
-		}
-		$customer = $this->db->select('id, customer_name, mobile, email, address')
-			->where('id', $id)
-			->where('store_id', (int)get_current_store_id())
-			->where('status', 1)
-			->where('delete_bit !=', 1)
-			->get('db_customers')
-			->row();
-		if(!$customer){
-			show_404();
-			return;
-		}
-
-		$data = $this->data;
-		$data['customer'] = $customer;
-		$data['page_title'] = 'Update Customer Contact';
-		if($this->input->get('screen') === 'mobile'){
-			$this->load->view('mobile/cashier_customer_contact', $data);
-			return;
-		}
-		$data['content'] = $this->load->view('customers/desktop/cashier_contact_form', $data, TRUE);
-		$this->load->view('mp_layout', $data);
-	}
-
-	public function cashier_contact_save()
-	{
-		if(!is_cashier() || !$this->permissions('pos')){
-			show_error('You do not have permission to update customer contact details.', 403);
-			return;
-		}
-		$id = (int)$this->input->post('customer_id', TRUE);
-		$mobile_view = $this->input->post('mobile_view', TRUE) === '1';
-		$redirect = $mobile_view
-			? 'customers/cashier_contact_edit/'.$id.'?screen=mobile'
-			: 'customers/cashier_contact_edit/'.$id;
-
-		if($id < 1 || is_walk_in_customer($id)){
-			show_404();
-			return;
-		}
-		$email = trim((string)$this->input->post('email', TRUE));
-		if($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)){
-			$this->session->set_flashdata('failed', 'Enter a valid email address or leave it blank.');
-			redirect($redirect);
-			return;
-		}
-		$address = trim((string)$this->input->post('address', TRUE));
-		$customer = $this->db->select('id')
-			->where('id', $id)
-			->where('store_id', (int)get_current_store_id())
-			->where('status', 1)
-			->where('delete_bit !=', 1)
-			->get('db_customers')
-			->row();
-		if(!$customer){
-			show_404();
-			return;
-		}
-		if(!$this->db->where('id', $id)->where('store_id', (int)get_current_store_id())
-			->update('db_customers', ['address' => $address, 'email' => $email])){
-			log_message('error', 'Cashier customer contact update failed for customer '.$id.' in store '.(int)get_current_store_id());
-			$this->session->set_flashdata('failed', 'Could not update the customer address and email.');
-			redirect($redirect);
-			return;
-		}
-		$this->session->set_flashdata('success', 'Customer address and email updated.');
-		redirect($mobile_view ? 'mobile/customers' : 'customers');
 	}
 	public function export_csv(){
 		$this->permission_check('export_customers');
@@ -900,17 +724,8 @@ class Customers extends MY_Controller {
 			echo json_encode(array());
 			return;
 		}
-		$requested_store_id = (int)$this->input->post('store_id', TRUE);
-		$store_id = (store_module() && is_admin() && $requested_store_id > 0)
-			? $requested_store_id : (int)get_current_store_id();
-		$fields = is_cashier()
-			? 'id, customer_name, mobile, email, address'
-			: 'id, customer_name, mobile, email, phone, address, nin_bvn, nin_verified, nin_verified_at, nin_waived';
-		$row = $this->db->select($fields)
+		$row = $this->db->select('id, customer_name, mobile, email, phone, address, nin_bvn, nin_verified, nin_verified_at, nin_waived')
 						->where('id', $customer_id)
-						->where('store_id', $store_id)
-						->where('status', 1)
-						->where('delete_bit !=', 1)
 						->get('db_customers')
 						->row_array();
 		echo json_encode($row ?: array());

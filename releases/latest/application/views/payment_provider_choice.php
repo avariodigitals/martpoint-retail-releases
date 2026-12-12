@@ -9,10 +9,10 @@
       <label class="col-sm-3 control-label">Who pays the total fee?</label>
       <div class="col-sm-6">
         <select class="form-control" id="store-payment-fee-payer">
-          <option value="customer" <?=($fee_payer??'customer')==='customer'?'selected':'';?>>Customer (shown as one MartPoint Pay fee)</option>
-          <option value="merchant" <?=($fee_payer??'customer')==='merchant'?'selected':'';?>>Fleet owner (deducted from settlement)</option>
+          <option value="customer" <?=($fee_payer??'customer')==='customer'?'selected':'';?>>Buyer pays the combined MartPoint Pay fee</option>
+          <option value="merchant" <?=($fee_payer??'customer')==='merchant'?'selected':'';?>>Fleet pays the fee from its settlement</option>
         </select>
-        <small class="help-block">Used when Central enables Inclusive Fees for a provider. Separate Fees continues with each provider’s existing fee settings and pass-through behavior. Availability also depends on Central’s approved provider settlement setup.</small>
+        <small class="help-block">This per-store choice takes effect only after Central enables Inclusive Fees for the payment provider. In that mode, buyers see one combined MartPoint Pay fee, or the fee is deducted from the fleet settlement; for Paystack, the processing cost then comes from MartPoint’s share. Separate Fees keeps the existing provider behavior and cannot switch Paystack’s account-wide native pass-through separately for each fleet. Central approval and an active pricing rule are required.</small>
       </div>
     </div>
     <div class="form-group">

@@ -419,9 +419,9 @@ class Items_model extends CI_Model {
 		foreach (['discount_start_date','discount_end_date'] as $dateField) {
 			$dateValue = ${$dateField};
 			$dateObj = $dateValue ? DateTime::createFromFormat('!Y-m-d', $dateValue) : null;
-			if ($dateValue && (!$dateObj || $dateObj->format('Y-m-d') !== $dateValue)) ${$dateField} = null;
+			if ($dateValue && (!$dateObj || $dateObj->format('Y-m-d') !== $dateValue)) return 'Enter discount dates in YYYY-MM-DD format.';
 		}
-		if ($discount_start_date && $discount_end_date && $discount_end_date < $discount_start_date) $discount_end_date = null;
+		if ($discount_start_date && $discount_end_date && $discount_end_date < $discount_start_date) return 'Discount end date must be on or after the start date.';
 		$mrp = str_replace(',','',$this->input->post('mrp', TRUE));
 		$batch_lot = $this->input->post('batch_lot', TRUE);
 		$expire_date = $this->input->post('expire_date', TRUE);

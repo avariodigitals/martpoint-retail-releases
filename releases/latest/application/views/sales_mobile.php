@@ -3,8 +3,6 @@
 <html>
 
 <head>
-<?php $this->load->view('sales/commercial_assets'); ?>
-
 <!-- FORM CSS CODE -->
 <?php include"comman/code_css.php"; ?>
 <!-- </copy> -->
@@ -254,9 +252,6 @@ padding-right: 2px;
     width: 38px; height: 38px; border-radius: 50%; background: #E0E7FF; color: #0057FF;
     display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px;
   }
-  .mp-sale-help-mobile { margin: 10px 16px; padding: 10px 14px; border: 1px solid #CBD5E1; border-radius: 12px; background: #F8FAFC; color: #0F172A; }
-  .mp-sale-help-mobile summary { cursor: pointer; color: #174EA6; font-weight: 700; }
-  .mp-sale-help-mobile ol { margin: 8px 0 0; padding-left: 22px; line-height: 1.55; }
   .mp-mobile-box { background: #fff; border-radius: 16px; padding: 16px; margin: 12px 16px; border: 1px solid #E2E8F0; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
   .mp-form-label { font-size: 14px; font-weight: 500; color: #0F172A; margin-bottom: 6px; display: block; }
   #sales-form .form-control, #sales-form .select2-container--default .select2-selection--single { border-radius: 14px; border: 1px solid #E2E8F0; min-height: 54px; font-size: 16px; background: #fff; }
@@ -293,7 +288,7 @@ padding-right: 2px;
 </head>
 
 
-<body class="mp-document-scope hold-transition skin-blue sidebar-mini">
+<body class="hold-transition skin-blue sidebar-mini">
 <div class="wrapper">
  
  
@@ -382,20 +377,12 @@ padding-right: 2px;
   <div class="content-wrapper">
     <div class="mp-mobile-topbar">
       <div>
-        <div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint',ENT_QUOTES,'UTF-8'); ?></div>
+        <?php if($bm_mobile_invoice): ?><div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint',ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
         <h1><?= $bm_mobile_invoice?(isset($sales_id)?'Edit invoice':'Create invoice'):'Quick Sale'; ?></h1>
         <div class="sub"><?= $init_code . ' ' . $count_id; ?></div>
       </div>
-      <div class="avatar" title="Signed in as <?= htmlspecialchars($this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User', ENT_QUOTES, 'UTF-8'); ?>" aria-label="User <?= htmlspecialchars($this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User', ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars(strtoupper(substr($this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'U',0,2)), ENT_QUOTES, 'UTF-8'); ?></div>
+      <div class="avatar"><?= strtoupper(substr($this->session->userdata('display_name') ?: 'U',0,2)); ?></div>
     </div>
-    <details class="mp-sale-help-mobile">
-      <summary><i class="fa fa-question-circle" aria-hidden="true"></i> How to complete a sale</summary>
-      <ol>
-        <li>Choose a customer or keep Walk-in Customer.</li>
-        <li>Search for an item or scan its barcode, then review the cart.</li>
-        <li>Check discounts and totals, then use the payment controls to finish.</li>
-      </ol>
-    </details>
     <!-- **********************MODALS***************** -->
     <?php include"modals/modal_customer.php"; ?>
     <?php include"modals/modal_item.php"; ?>
@@ -437,10 +424,7 @@ padding-right: 2px;
                            <input type="hidden" id="base_url" value="<?php echo $base_url;; ?>">
                            <input type="hidden" value='1' id="hidden_rowcount" name="hidden_rowcount">
                            <input type="hidden" value='0' id="hidden_update_rowid" name="hidden_update_rowid">
-                           <section class="invoice-header-controls" aria-label="Invoice status and payment account">
-                             <?php $this->load->view('sales/invoice_controls', array('invoice_record'=>isset($sales_id) ? $q2->row() : null)); ?>
-                             <?php $invoice_account_mobile = true; $this->load->view('sales/invoice_payment_account'); ?>
-                           </section>
+                           <input type="hidden" value='Final' id="sales_status" name="sales_status">
 
                           <?php if(isset($quotation_id)) {?>
                            <input type="hidden" id="quotation_id" name="quotation_id" value="<?php echo $quotation_id;; ?>">
@@ -507,7 +491,7 @@ padding-right: 2px;
                                        <span class="input-group-addon pointer" data-toggle="modal" data-target="#customer-modal" title="New <?= mp_label('customer'); ?>?"><i class="fa fa-user-plus text-primary fa-lg"></i></span>
                                     </div>
                                     <div id="walkin-warning" class="alert alert-warning" style="display:none;margin-top:6px;padding:6px 10px;font-size:12px;">
-                                      <i class="fa fa-exclamation-triangle"></i> <strong>Walk-in <?= mp_label('customer'); ?>:</strong> This invoice can be saved unpaid. Use a named customer for clearer customer history.
+                                      <i class="fa fa-exclamation-triangle"></i> <strong>Walk-in <?= mp_label('customer'); ?>:</strong> Must pay in full — any payment method allowed. Credit is not allowed.
                                     </div>
                                     <span id="customer_id_msg" style="display:none" class="text-danger"></span>
                                     <lable><?= $this->lang->line('previous_due'); ?> :<label class="customer_previous_due text-red" style="font-size: 18px;">0.00</label></lable>
@@ -554,8 +538,8 @@ padding-right: 2px;
                                           <div class="input-group">
                                                 <span class="input-group-addon" title="Price Type"><i class="fa fa-tag"></i></span>
                                                 <select class="form-control" id="price_type" name="price_type" style="min-width:120px;">
-                                                  <option value="wholesale">Wholesale</option>
-                                                  <option value="retail" selected>Retail (MRP)</option>
+                                                  <option value="wholesale" selected>Wholesale</option>
+                                                  <option value="retail">Retail (MRP)</option>
                                                 </select>
                                           </div>
                                           <div class="input-group" style="margin-top:4px;">
@@ -772,7 +756,7 @@ padding-right: 2px;
                                                         echo "<tr class='text-center text-bold' id='payment_row_".$res3->id."'>";
                                                         echo "<td>".$i."</td>";
                                                         echo "<td>".show_date($res3->payment_date)."</td>";
-                                                        echo "<td>".htmlspecialchars(payment_mode_label($res3->payment_type), ENT_QUOTES, 'UTF-8')."</td>";
+                                                        echo "<td>".$res3->payment_type."</td>";
                                                         echo "<td>".$res3->payment_note."</td>";
                                                         echo "<td class='text-right' id='paid_amt_$i'>".store_number_format($res3->payment)."</td>";
                                                         echo '<td><i class="fa fa-trash text-red pointer" onclick="delete_payment('.$res3->id.')"> Delete</i></td>';
@@ -888,9 +872,9 @@ padding-right: 2px;
                                                 </div>
                                                 <div class="col-xs-12">
                                                     <label for="account_id"><?= $this->lang->line('account'); ?></label>
-                                                    <select class="form-control select2" id='account_id' name="account_id" data-default-account="<?= (int)get_store_details()->default_account_id; ?>">
+                                                    <select class="form-control select2" id='account_id' name="account_id">
                                                       <option value="">-None-</option>
-                                                        <?= get_accounts_select_list(!empty($saved_invoice_account_id) ? $saved_invoice_account_id : get_store_details()->default_account_id);?>
+                                                        <?= get_accounts_select_list(get_store_details()->default_account_id);?>
                                                     </select>
                                                     <span id="account_id_msg" style="display:none" class="text-danger"></span>
                                                 </div>
@@ -963,8 +947,11 @@ padding-right: 2px;
                                    //Change Return
                                     $send_sms_checkbox='disabled';
                                     if($CI->is_sms_enabled()){
-                                      // Customer SMS is an explicit opt-in for each document.
-                                      $send_sms_checkbox='';
+                                      if(!isset($sales_id)){
+                                        $send_sms_checkbox='checked';  
+                                      }else{
+                                        $send_sms_checkbox='';
+                                      }
                                     }
 
                               ?>
@@ -1053,7 +1040,7 @@ padding-right: 2px;
 <!-- Bootstrap WYSIHTML5 -->
 <script src="<?php echo $theme_link; ?>plugins/bootstrap-wysihtml5/bootstrap3-wysihtml5.all.min.js"></script>
 
-<script src="<?php echo $theme_link; ?>js/sales.js?v=<?= (int)@filemtime(FCPATH.'theme/js/sales.js'); ?>"></script>
+<script src="<?php echo $theme_link; ?>js/sales.js?v=14"></script>
 <script src="<?php echo $theme_link; ?>js/ajaxselect/customer_select_ajax.js"></script>  
       <script>
 
@@ -1191,16 +1178,16 @@ padding-right: 2px;
            var tax_amount = $("#td_data_"+i+"_11").val();
 
            var qty=$("#td_data_"+i+"_3").val();
-           var sales_price=mpDocumentNumber($("#td_data_"+i+"_10").val());
+           var sales_price=parseFloat($("#td_data_"+i+"_10").val());
            $("#td_data_"+i+"_4").val(sales_price);
            /*Discounr*/
            var discount_amt=$("#td_data_"+i+"_8").val();
-               discount_amt   =(isNaN(mpDocumentNumber(discount_amt)))    ? 0 : mpDocumentNumber(discount_amt);
+               discount_amt   =(isNaN(parseFloat(discount_amt)))    ? 0 : parseFloat(discount_amt);
 
-           var amt=mpDocumentNumber(qty) * sales_price;//Taxable
+           var amt=parseFloat(qty) * sales_price;//Taxable
 
            var total_amt=amt-discount_amt;
-           total_amt = (tax_type=='Inclusive') ? total_amt : mpDocumentNumber(total_amt) + mpDocumentNumber(tax_amount);
+           total_amt = (tax_type=='Inclusive') ? total_amt : parseFloat(total_amt) + parseFloat(tax_amount);
            
            //Set Unit cost
            $("#td_data_"+i+"_9").val('').val(to_Fixed(total_amt));
@@ -1213,7 +1200,7 @@ padding-right: 2px;
 
          /*Calculate Coupon Discount Amount*/
          const discount_coupon_tot = function(subtotal) {
-             var coupon_value=mpDocumentNumber($(".coupon_value").text());
+             var coupon_value=parseFloat($(".coupon_value").text());
                  coupon_value = isNaN(coupon_value) ? 0 : coupon_value;
 
              var coupon_type=$(".coupon_type").text();
@@ -1235,9 +1222,9 @@ padding-right: 2px;
            
 
            var rowcount=$("#hidden_rowcount").val();
-           var subtotal=mpDocumentNumber(0);
+           var subtotal=parseFloat(0);
            
-           var other_charges_per_amt=mpDocumentNumber(0);
+           var other_charges_per_amt=parseFloat(0);
            var other_charges_total_amt=0;
            var taxable=0;
           if($("#other_charges_input").val()!=null && $("#other_charges_input").val()!=''){
@@ -1249,8 +1236,8 @@ padding-right: 2px;
                other_charges_per_amt=(other_charges_tax_id * other_charges_input)/100;
              }
              
-             taxable=mpDocumentNumber(other_charges_per_amt)+mpDocumentNumber(other_charges_input);//Other charges input
-             other_charges_total_amt=mpDocumentNumber(other_charges_per_amt)+mpDocumentNumber(other_charges_input);
+             taxable=parseFloat(other_charges_per_amt)+parseFloat(other_charges_input);//Other charges input
+             other_charges_total_amt=parseFloat(other_charges_per_amt)+parseFloat(other_charges_input);
            }
            else{
              //$("#other_charges_amt").html('0.00');
@@ -1266,12 +1253,12 @@ padding-right: 2px;
              if(document.getElementById("td_data_"+i+"_3")){
                //customer_id must exist
                if($("#td_data_"+i+"_3").val()!=null && $("#td_data_"+i+"_3").val()!=''){
-                    actual_taxable=actual_taxable+ + +(mpDocumentNumber($("#td_data_"+i+"_13").val()) * mpDocumentNumber($("#td_data_"+i+"_3").val()));
-                    subtotal=subtotal+ + +mpDocumentNumber($("#td_data_"+i+"_9").val());
+                    actual_taxable=actual_taxable+ + +(parseFloat($("#td_data_"+i+"_13").val()) * parseFloat($("#td_data_"+i+"_3").val()));
+                    subtotal=subtotal+ + +parseFloat($("#td_data_"+i+"_9").val());
                     if($("#td_data_"+i+"_7").val()>=0){
                       tax_amt=tax_amt+ + +$("#td_data_"+i+"_7").val();
                     }   
-                    total_quantity +=mpDocumentNumber($("#td_data_"+i+"_3").val());
+                    total_quantity +=parseFloat($("#td_data_"+i+"_3").val());
                 }
                    
              }//if end
@@ -1302,7 +1289,7 @@ padding-right: 2px;
 
              //discount_to_all_amt
             // if($("#discount_to_all_input").val()!=null && $("#discount_to_all_input").val()!=''){
-                 var discount_input=mpDocumentNumber($("#discount_to_all_input").val());
+                 var discount_input=parseFloat($("#discount_to_all_input").val());
                  discount_input = isNaN(discount_input) ? 0 : discount_input;
                  var discount=0;
                  if(discount_input>0){
@@ -1321,7 +1308,7 @@ padding-right: 2px;
                  else{
                     //discount += $("#")
                  }
-                   discount=mpDocumentNumber(discount);
+                   discount=parseFloat(discount);
                    
                     $("#coupon_discount_amt").html(to_Fixed(coupon_amt));  
                     $("#discount_to_all_amt").html(to_Fixed(discount));  
@@ -1333,7 +1320,7 @@ padding-right: 2px;
          
              $("#round_off_amt").html(to_Fixed(subtotal_diff)); 
              $("#total_amt").html(to_Fixed(subtotal_round)); 
-             if(save_operation() && !document.getElementById('standard_invoice_editor')){
+             if(save_operation()){
                $("#amount").val(to_Fixed(subtotal_round));
              }
              $("#hidden_total_amt").val(to_Fixed(subtotal_round)); 
@@ -1348,7 +1335,7 @@ padding-right: 2px;
              $("#hidden_discount_to_all_amt").html('0.00'); 
              $("#subtotal_amt").html('0.00'); 
              $("#other_charges_amt").html('0.00');
-               if(!document.getElementById('standard_invoice_editor'))$("#amount").val('0.00');
+               $("#amount").val('0.00');
            }
            
           // adjust_payments();
@@ -1367,7 +1354,7 @@ padding-right: 2px;
      
 
     function enable_or_disable_item_discount(){
-      /*var discount_input=mpDocumentNumber($("#discount_to_all_input").val());
+      /*var discount_input=parseFloat($("#discount_to_all_input").val());
       discount_input = isNaN(discount_input) ? 0 : discount_input;
       if(discount_input>0){
         $(".item_discount").attr({
@@ -1426,7 +1413,7 @@ padding-right: 2px;
       var tax_id = $("#popup_tax_id").val();
       var description = $("#popup_description").val();
       var tax_name = ($('option:selected', "#popup_tax_id").attr('data-tax-value'));
-      var tax = mpDocumentNumber($('option:selected', "#popup_tax_id").attr('data-tax'));
+      var tax = parseFloat($('option:selected', "#popup_tax_id").attr('data-tax'));
 
       /*Discounr*/
       var item_discount_input = $("#item_discount_input").val();
@@ -1451,18 +1438,18 @@ padding-right: 2px;
       var tax = $("#tr_tax_value_"+row_id).val(); //%
       var qty=$("#td_data_"+row_id+"_3").val();
           qty = (isNaN(qty)) ? 0 :qty;
-      var sales_price = mpDocumentNumber($("#td_data_"+row_id+"_10").val());
+      var sales_price = parseFloat($("#td_data_"+row_id+"_10").val());
           sales_price = (isNaN(sales_price)) ? 0 :sales_price;
           sales_price = sales_price * qty;
 
       /*Discount*/
       var item_discount_type = $("#item_discount_type_"+row_id).val();
-      var item_discount_input = mpDocumentNumber($("#item_discount_input_"+row_id).val());
+      var item_discount_input = parseFloat($("#item_discount_input_"+row_id).val());
           item_discount_input = (isNaN(item_discount_input)) ? 0 :item_discount_input;
 
       //Calculate discount      
       var discount_amt=(item_discount_type=='Percentage') ? ((sales_price) * item_discount_input)/100 : (item_discount_input*qty);
-      sales_price-=mpDocumentNumber(discount_amt);
+      sales_price-=parseFloat(discount_amt);
 
       var tax_amount = (tax_type=='Inclusive') ? calculate_inclusive(sales_price,tax) : calculate_exclusive(sales_price,tax);
       
@@ -1537,6 +1524,6 @@ padding-right: 2px;
         });
       </script>
       <?php $this->load->view('mobile/bottom_nav', ['active' => 'sale']); ?>
-      <?php $this->load->view('mobile/chat'); ?>
+      <?php if($bm_mobile_invoice): $this->load->view('mobile/chat'); endif; ?>
 </body>
 </html>

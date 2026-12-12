@@ -46,12 +46,12 @@ body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; color: #1f2937; 
 .items .qty { text-align: center; }
 .items .sl { width: 5%; text-align: center; }
 
-.totals { width: 100%; margin-top: 12px; page-break-inside: avoid; }
+.totals { width: 100%; margin-top: 12px; }
 .totals td { padding: 4px; }
 .totals-inner { width: 100%; border-collapse: collapse; }
 .totals-inner td { padding: 5px 4px; font-size: 9.5pt; border-bottom: 0.5pt solid #e5e7eb; }
-.totals-inner .label { text-align: right; color: #374151; width: 55%; white-space: nowrap; }
-.totals-inner .value { text-align: right; font-weight: bold; width: 45%; min-width: 100px; white-space: nowrap; }
+.totals-inner .label { text-align: right; color: #374151; white-space: nowrap; }
+.totals-inner .value { text-align: right; font-weight: bold; width: 100%; min-width: 120px; white-space: nowrap; }
 .totals-inner .grand td { font-size: 12pt; color: #111827; border-top: 1pt solid #111827; border-bottom: none; padding-top: 8px; }
 
 .note-table { margin-top: 14px; }
@@ -83,29 +83,12 @@ $company_vat_no = $res1->vat_no;
 $store_logo_path = mp_get_store_theme_setting(get_current_store_id(), 'store_logo');
 $store_logo = !empty($store_logo_path) ? $store_logo_path : store_demo_logo();
 $store_website = $res1->store_website;
-$invoice_bank_account = null;
-if ($this->db->field_exists('invoice_account_id', 'db_sales') && $this->db->field_exists('bank_account_number', 'ac_accounts')) {
-  $selected = $this->db->select('invoice_account_id')->where('id', (int)$sales_id)->where('store_id', (int)$res1->id)->get('db_sales')->row();
-  if ($selected && (int)$selected->invoice_account_id > 0) {
-    $invoice_bank_account = $this->db->where('id', (int)$selected->invoice_account_id)->where('store_id', (int)$res1->id)->get('ac_accounts')->row();
-  }
-}
-$invoice_bank_name = $invoice_bank_account && !empty($invoice_bank_account->bank_name) ? trim($invoice_bank_account->bank_name) : '';
-$invoice_bank_number = $invoice_bank_account && !empty($invoice_bank_account->bank_account_number) ? trim($invoice_bank_account->bank_account_number) : '';
-$invoice_account_name = '';
-if ($invoice_bank_account) {
-  $invoice_account_name = trim((string)$invoice_bank_account->bank_account_name);
-  // Some older records stored the account number in both bank fields. Prefer
-  // the ledger account label in that case so the number is not shown twice.
-  if ($invoice_account_name === '' || ($invoice_bank_number !== '' && strcasecmp($invoice_account_name, $invoice_bank_number) === 0)) {
-    $invoice_account_name = trim((string)$invoice_bank_account->account_name);
-  }
-}
+$bank_details = mp_get_store_payment_setting(get_current_store_id(), 'bank_details', '');
 $sales_invoice_footer_text = mp_get_store_receipt_setting(get_current_store_id(), 'sales_invoice_footer_text', '');
 $invoice_terms = mp_get_store_receipt_setting(get_current_store_id(), 'invoice_terms', '');
 
 $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.customer_previous_due,b.customer_total_due,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,
-                           a.opening_balance,a.country_id,a.state_id,a.city,a.created_by,
+                           a.opening_balance,a.country_id,a.state_id,a.created_by,
                            a.postcode,a.address,b.sales_date,b.created_time,b.reference_no,
                            b.sales_code,b.sales_note,b.sales_status,b.invoice_terms,
                            coalesce(b.grand_total,0) as grand_total,
@@ -134,77 +117,8 @@ $customer_phone = $res3->phone;
 $customer_email = $res3->email;
 $customer_country = get_country($res3->country_id);
 $customer_state = get_state($res3->state_id);
-$customer_city = $res3->city;
 $customer_address = $res3->address;
 $customer_postcode = $res3->postcode;
-$customer_address_parts = array_filter([
-  trim((string)$customer_address),
-  trim((string)$customer_city),
-  trim((string)$customer_state),
-  trim((string)$customer_country),
-  trim((string)$customer_postcode),
-]);
-$shipping_address_parts = [];
-$print_store_id = (int)($res3->store_id ?? get_current_store_id());
-$print_shipping_address = '';
-if($this->db->table_exists('db_online_orders') && $this->db->field_exists('customer_address', 'db_online_orders')){
-  $onlineOrderRow = null;
-  if($this->db->field_exists('online_order_id', 'db_sales')){
-    $saleOrderRow = $this->db->select('online_order_id')->where('id', (int)$sales_id)
-      ->where('store_id', $print_store_id)->get('db_sales')->row();
-    $onlineOrderId = (int)($saleOrderRow->online_order_id ?? 0);
-    if($onlineOrderId > 0){
-      $onlineOrderRow = $this->db->select('customer_address')->where('id', $onlineOrderId)
-        ->where('store_id', $print_store_id)->get('db_online_orders')->row();
-    }
-  }
-  if(!$onlineOrderRow && $this->db->field_exists('sales_id', 'db_online_orders')){
-    $onlineOrderRow = $this->db->select('customer_address')->where('sales_id', (int)$sales_id)
-      ->where('store_id', $print_store_id)->order_by('id', 'desc')->limit(1)->get('db_online_orders')->row();
-  }
-  if(!$onlineOrderRow && $this->db->field_exists('order_code', 'db_online_orders')){
-    $orderCodes = array_values(array_unique(array_filter([
-      trim((string)($res3->sales_code ?? '')),
-      trim((string)($res3->reference_no ?? ''))
-    ])));
-    if($orderCodes){
-      $legacyQuery = $this->db->select('customer_address')->where('store_id', $print_store_id)
-        ->where_in('order_code', $orderCodes);
-      if($this->db->field_exists('sales_id', 'db_online_orders')){
-        $legacyQuery->group_start()->where('sales_id', 0)->or_where('sales_id IS NULL', null, false)->group_end();
-      }
-      $onlineOrderRow = $legacyQuery->order_by('id', 'desc')->limit(1)->get('db_online_orders')->row();
-    }
-  }
-  $print_shipping_address = trim((string)($onlineOrderRow->customer_address ?? ''));
-}
-if($print_shipping_address !== ''){
-  $shipping_address_parts = [$print_shipping_address];
-} else {
-  $saleShippingId = 0;
-  if($this->db->field_exists('shippingaddress_id', 'db_sales')){
-    $saleAddressRow = $this->db->select('shippingaddress_id')->where('id', (int)$sales_id)
-      ->where('store_id', $print_store_id)->get('db_sales')->row();
-    $saleShippingId = (int)($saleAddressRow->shippingaddress_id ?? 0);
-  }
-  if($saleShippingId <= 0) $saleShippingId = (int)($res3->shippingaddress_id ?? 0);
-  if($saleShippingId > 0 && $this->db->table_exists('db_shippingaddress')){
-    $shippingFields = $this->db->select('a.address,a.city,a.postcode,s.state,c.country')
-      ->from('db_shippingaddress a')->join('db_states s', 's.id = a.state_id', 'left')
-      ->join('db_country c', 'c.id = a.country_id', 'left')->where('a.id', $saleShippingId);
-    if($this->db->field_exists('store_id', 'db_shippingaddress')) $shippingFields->where('a.store_id', $print_store_id);
-    $shippingRow = $shippingFields->get()->row();
-    if($shippingRow){
-      $shipping_address_parts = array_values(array_filter([
-        trim((string)($shippingRow->address ?? '')),
-        trim((string)($shippingRow->city ?? '')),
-        trim((string)($shippingRow->state ?? '')),
-        trim((string)($shippingRow->country ?? '')),
-        trim((string)($shippingRow->postcode ?? '')),
-      ]));
-    }
-  }
-}
 $customer_gst_no = $res3->gstin;
 $customer_tax_number = $res3->tax_number;
 $sales_date = $res3->sales_date;
@@ -250,8 +164,7 @@ $tot_discount_to_all_amt = $res3->tot_discount_to_all_amt;
 $round_off = $res3->round_off;
 $payment_status = $res3->payment_status;
 
-$confirmed_payment_filter = $this->db->field_exists('confirmation_status','db_salespayments') ? ' AND COALESCE(confirmation_status,1)=1' : '';
-$q_payments = $this->db->query('SELECT * FROM db_salespayments WHERE sales_id=? AND store_id=? AND status=1'.$confirmed_payment_filter.' ORDER BY id', [(int)$sales_id,(int)$res1->id]);
+$q_payments = $this->db->query("SELECT * FROM db_salespayments WHERE sales_id='$sales_id' ORDER BY id");
 $first_payment = $q_payments->row();
 
 // Map payment-mode codes (and legacy names) to human-readable names
@@ -260,7 +173,7 @@ foreach($this->db->where('store_id', get_current_store_id())->where('status', 1)
     $pm_map[strtolower($pm->code)] = $pm->name;
     $pm_map[strtolower($pm->name)] = $pm->name;
 }
-$payment_method = ($q_payments->num_rows() > 0) ? ($pm_map[strtolower($first_payment->payment_type)] ?? payment_mode_label($first_payment->payment_type)) : 'Unpaid';
+$payment_method = ($q_payments->num_rows() > 0) ? ($pm_map[strtolower($first_payment->payment_type)] ?? $first_payment->payment_type) : 'Unpaid';
 $payment_note_display = '';
 if($q_payments->num_rows() > 0 && !empty($first_payment->payment_note)){
     $pn = $first_payment->payment_note;
@@ -268,7 +181,6 @@ if($q_payments->num_rows() > 0 && !empty($first_payment->payment_note)){
 }
 $paid_amount = 0;
 foreach($q_payments->result() as $p){ $paid_amount += $p->payment; }
-if($sales_status==='Final') $payment_status = $paid_amount >= $grand_total ? 'Paid' : ($paid_amount > 0 ? 'Partial' : 'Unpaid');
 
 $logo_data = mp_store_logo_round_base64($store_logo, 120);
 ?>
@@ -326,17 +238,12 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
         <?php if(!empty($customer_mobile)): ?><?= $this->lang->line('mobile'); ?>: <?= $customer_mobile; ?><?php endif; ?>
         <?php if(!empty($customer_mobile) && !empty($customer_email)): ?> | <?php endif; ?>
         <?php if(!empty($customer_email)): ?>Email: <?= $customer_email; ?><?php endif; ?>
-        <?php if(!empty($customer_address_parts)): ?><br><?= $this->lang->line('address'); ?>: <?= htmlspecialchars(implode(', ', $customer_address_parts), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
-        <?php if(!empty($shipping_address_parts)): ?><br><strong>Shipping:</strong> <?= htmlspecialchars(implode(', ', $shipping_address_parts), ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
         <?php if(!empty($customer_gst_no) && gst_number()): ?> | <?= $this->lang->line('gst_number'); ?>: <?= $customer_gst_no; ?><?php endif; ?>
       </div>
     </td>
     <td style="text-align: right;">
       <div class="party-title" style="font-size:8pt; color:#6b7280; text-transform:uppercase;"><?= $this->lang->line('payment_status'); ?></div>
-      <?php $status_text = trim((string)$payment_status); $method_text = trim((string)$payment_method); ?>
-      <div class="party-name" style="font-size:11pt; font-weight:bold; color:#111827; margin-top:2px;">
-        <?= htmlspecialchars($status_text, ENT_QUOTES, 'UTF-8'); ?><?php if($method_text !== '' && strcasecmp($method_text, $status_text) !== 0): ?> : <?= htmlspecialchars($method_text, ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
-      </div>
+      <div class="party-name" style="font-size:11pt; font-weight:bold; color:#111827; margin-top:2px;"><?= $payment_status; ?> : <?= $payment_method; ?></div>
       <?php if(!empty($payment_note_display)): ?>
       <div class="party-detail" style="font-size:8pt; color:#6b7280; margin-top:2px;">Note: <?= $payment_note_display; ?></div>
       <?php endif; ?>
@@ -400,15 +307,13 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
 <table class="totals">
   <tr>
     <td valign="top" style="padding-right: 10px; font-size: 9pt; color: #374151;">
-      <?php if($invoice_bank_account && ($invoice_bank_name !== '' || $invoice_account_name !== '' || $invoice_bank_number !== '')): ?>
+      <?php if(!empty($bank_details)): ?>
         <strong><?= $this->lang->line('bank_details'); ?>:</strong><br>
-        <?php if($invoice_bank_name !== ''): ?><div><strong>Bank Name:</strong> <?= htmlspecialchars($invoice_bank_name, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-        <?php if($invoice_account_name !== ''): ?><div><strong>Account Name:</strong> <?= htmlspecialchars($invoice_account_name, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
-        <?php if($invoice_bank_number !== ''): ?><div><strong>Account Number:</strong> <?= htmlspecialchars($invoice_bank_number, ENT_QUOTES, 'UTF-8'); ?></div><?php endif; ?>
+        <?= nl2br($bank_details); ?>
       <?php endif; ?>
     </td>
     <td align="right" valign="top" style="white-space: nowrap; text-align: right; width: 50%; vertical-align: top;">
-      <table class="totals-inner">
+      <table class="totals-inner" align="right">
         <tr><td class="label"><?= $this->lang->line('subtotal'); ?></td><td class="value"><?= $CI->currency($subtotal); ?></td></tr>
         <tr><td class="label"><?= $this->lang->line('other_charges'); ?></td><td class="value"><?= $CI->currency($other_charges_amt); ?></td></tr>
         <?php if(!empty($coupon_code)): ?>
@@ -434,18 +339,6 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
   </tr>
 </table>
 
-<?php if(!empty($invoice_payment_url) && $sales_status === 'Final' && ($grand_total - $paid_amount) > 0): ?>
-<table class="note-table" style="margin-top: 14px; page-break-inside: avoid;">
-  <tr><td style="background:#eff6ff; border-color:#bfdbfe;">
-    <strong>Pay your outstanding balance</strong><br>
-    <span>Pay the outstanding balance securely online:</span><br>
-    <a href="<?= htmlspecialchars($invoice_payment_url, ENT_QUOTES, 'UTF-8'); ?>" style="display:inline-block; margin-top:6px; padding:8px 14px; background:#155eef; color:#ffffff; font-weight:bold; text-decoration:none; border-radius:4px;">
-      Pay with MartPoint
-    </a>
-  </td></tr>
-</table>
-<?php endif; ?>
-
 <?php if(!empty($download_url) && $q_payments->num_rows() > 0): ?>
 <table class="items" style="margin-top: 14px;">
   <thead>
@@ -464,7 +357,7 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
       <td class="sl"><?= $pi++; ?></td>
       <td><?= show_date($p->payment_date); ?></td>
       <td>
-        <?= htmlspecialchars($pm_map[strtolower($p->payment_type)] ?? payment_mode_label($p->payment_type), ENT_QUOTES, 'UTF-8'); ?>
+        <?= $pm_map[strtolower($p->payment_type)] ?? $p->payment_type; ?>
         <?php if(!empty($p->cheque_number)): ?><br><small>Cheque no.: <?= $p->cheque_number; ?></small><?php endif; ?>
       </td>
       <td><?= get_account_name($p->account_id); ?></td>

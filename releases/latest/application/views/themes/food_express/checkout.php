@@ -242,6 +242,7 @@ $fxSelectedOutlet = count($fxOutlets) === 1 ? (int)$fxOutlets[0]->id : 0;
   </div>
 </div>
 
+<div id="fx-whatsapp-choice" style="display:none;position:fixed;inset:0;z-index:10000;padding:20px;background:rgba(15,23,42,.58);align-items:center;justify-content:center"><section role="dialog" aria-modal="true" aria-labelledby="fx-whatsapp-choice-title" style="position:relative;width:min(100%,460px);padding:26px;border-radius:16px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.24)"><button type="button" aria-label="Close" onclick="fxCloseWhatsappChoice()" style="position:absolute;right:12px;top:8px;border:0;background:transparent;font-size:28px">&times;</button><h2 id="fx-whatsapp-choice-title" style="margin:0 30px 10px 0">Would you like to pay now?</h2><p style="color:#64748b;line-height:1.55">Pay online now, or send your order to the store on WhatsApp. WhatsApp orders are created as unpaid.</p><div style="display:grid;gap:10px;margin-top:20px"><button type="button" onclick="fxConfirmPayNow()" style="min-height:48px;border:0;border-radius:9px;background:var(--fx-green,#2563eb);color:#fff;font:inherit;font-weight:700">Pay now</button><button type="button" onclick="fxConfirmWhatsappOrder()" style="min-height:48px;border:0;border-radius:9px;background:#25d366;color:#fff;font:inherit;font-weight:700">No, order via WhatsApp</button></div></section></div>
 <script src="https://js.paystack.co/v1/inline.js"></script>
 <script>
 const FX_OUTLETS = <?= json_encode(array_map(function($outlet){ return ['id' => (int)$outlet->id, 'name' => (string)$outlet->warehouse_name]; }, $fxOutlets), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
@@ -325,16 +326,23 @@ document.querySelectorAll('input[name="delivery_method"]').forEach(radio => {
 const checkoutForm = document.getElementById('checkout-form');
 let fxWhatsappWindow = null;
 let fxPaymentOverride = '';
-function fxStartWhatsappOrder(){
-  if(!<?= (!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)) ? 'true' : 'false'; ?>) return;
-  if(!checkoutForm?.reportValidity()) return;
+function fxOpenWhatsappChoice(){const modal=document.getElementById('fx-whatsapp-choice');if(modal){modal.style.display='flex';document.body.style.overflow='hidden';}}
+function fxCloseWhatsappChoice(){const modal=document.getElementById('fx-whatsapp-choice');if(modal){modal.style.display='none';document.body.style.overflow='';}}
+function fxConfirmPayNow(){const radios=Array.from(checkoutForm.querySelectorAll('[name="payment_method"]'));const gateway=radios.find(input=>input.checked&&input.value!=='pay_on_delivery')||radios.find(input=>input.value!=='pay_on_delivery');if(!gateway){showToast('Online payment is not available for this store. Choose another checkout option.');return;}fxCloseWhatsappChoice();gateway.checked=true;fxPaymentOverride=gateway.value;checkoutForm.requestSubmit();}
+function fxConfirmWhatsappOrder(){
+  if(!checkoutForm?.reportValidity())return;
   if(!checkoutForm.querySelector('[name="delivery_method"]:checked')){showToast('Choose delivery or pickup to continue');return;}
   if(FX_OUTLETS.length>1&&!fxSelectedOutlet){showToast('Please choose a fulfilment location');return;}
   if(!JSON.parse(localStorage.getItem('sf_cart_'+STORE_ID)||'[]').length){showToast('Your cart is empty');return;}
+  fxCloseWhatsappChoice();
   fxWhatsappWindow=window.open('about:blank','_blank');
   const whatsappButton=document.getElementById('fx-whatsapp-order');if(whatsappButton)whatsappButton.disabled=true;
   fxPaymentOverride='whatsapp';
-  checkoutForm?.requestSubmit();
+  checkoutForm.requestSubmit();
+}
+function fxStartWhatsappOrder(){
+  if(!<?= (!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)) ? 'true' : 'false'; ?>) return;
+  fxOpenWhatsappChoice();
 }
 if(checkoutForm){
   checkoutForm.addEventListener('submit', async function(event){
@@ -375,21 +383,6 @@ if(checkoutForm){
       }
       cart.splice(0,cart.length,...result.items);
     }catch(error){if(fxWhatsappWindow&&!fxWhatsappWindow.closed)fxWhatsappWindow.close();fxWhatsappWindow=null;showToast(error.message);return;}
-    let whatsappUrl='';
-    if(paymentMethod==='whatsapp'){
-      let message='Hello, I would like to place an order from <?= htmlspecialchars(addslashes($store->store_name ?? 'your store')); ?>.\n\nItems:\n';
-      let subtotal=0;
-      cart.forEach(item=>{const line=sfCartLineTotal(item);subtotal+=line;message+=String(item.qty||0)+' x '+(item.name||'Item')+' — '+formatMoney(line)+'\n';(item.addons||[]).forEach(addon=>{message+='   + '+(addon.qty||1)+' x '+addon.name+'\n';});if(item.note)message+='   Note: '+item.note+'\n';});
-      const deliveryText=document.getElementById('checkout-delivery')?.textContent.trim()||'To be confirmed';
-      message+='\nSubtotal: '+formatMoney(subtotal)+'\nDelivery: '+deliveryText+'\nTotal: '+formatMoney(subtotal+fxCheckoutDeliveryFee)+'\n\nName: '+(firstName+' '+lastName).trim()+'\nPhone: '+phone;
-      if(email) message+='\nEmail: '+email;
-      if(address||city||state||area) message+='\nAddress: '+[address,city,state,area].filter(Boolean).join(', ');
-      message+='\nFulfilment: '+deliveryMethod;
-      if(notes) message+='\nNotes: '+notes;
-      message+='\n\nThank you.';
-      const number='<?= preg_replace('/[^0-9]/','',$settings->whatsapp_number ?? ''); ?>';
-      if(number) whatsappUrl='https://wa.me/'+number+'?text='+encodeURIComponent(message);
-    }
     const data = new FormData();
     data.append('store_id', STORE_ID);
     data.append('customer_name', (firstName + ' ' + lastName).trim());
@@ -415,7 +408,13 @@ if(checkoutForm){
       .then(result => {
         if(result.csrf_hash && csrf) csrf.value = result.csrf_hash;
         if(!result.status){ throw new Error(result.message || 'We could not place your order.'); }
-        if(whatsappUrl){ if(fxWhatsappWindow&&!fxWhatsappWindow.closed) fxWhatsappWindow.location.href=whatsappUrl; else window.open(whatsappUrl,'_blank','noopener'); fxWhatsappWindow=null; }
+        if(paymentMethod==='whatsapp'){
+          localStorage.removeItem('sf_cart_'+STORE_ID);localStorage.removeItem('sf_checkout_key_'+STORE_ID);
+          if(fxWhatsappWindow&&!fxWhatsappWindow.closed&&result.whatsapp_url)fxWhatsappWindow.location.href=result.whatsapp_url;
+          else if(fxWhatsappWindow&&!fxWhatsappWindow.closed)fxWhatsappWindow.close();
+          fxWhatsappWindow=null;
+          if(result.redirect_url){window.location.href=result.redirect_url;return;}
+        }
         if(result.payment_required){
           if(result.gateway === 'payaza'){ startPayazaCheckout(result,submitButton,email); return; }
           if((result.gateway === 'monnify'||result.gateway === 'nomba') && result.redirect_url){ window.location.href = result.redirect_url; return; }

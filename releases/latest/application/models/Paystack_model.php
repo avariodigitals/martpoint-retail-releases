@@ -816,7 +816,7 @@ class Paystack_model extends CI_Model {
 		$percent = $this->configured_platform_fee_percent($settings);
 		$fee_cap = $this->configured_platform_fee_cap($settings);
 		$fixed = self::PLATFORM_FEE_FIXED;
-		return $acceptance->terms_version === 'martpoint-pay-fees-2026-12-v6'
+		return $acceptance->terms_version === 'martpoint-pay-fees-2026-12-v7'
 			&& abs((float)$acceptance->platform_fee_percent - $percent) < 0.00005
 			&& abs((float)($acceptance->platform_fee_cap ?? self::DEFAULT_PLATFORM_FEE_CAP) - $fee_cap) < 0.005
 			&& abs((float)$acceptance->platform_fee_fixed - $fixed) < 0.005
@@ -964,10 +964,10 @@ class Paystack_model extends CI_Model {
 		$fixed = self::PLATFORM_FEE_FIXED;
 		$example_amount = 10000.00;
 		$example_platform_fee = min($fee_cap, round($example_amount * $percent / 100, 2));
-		$terms = 'Central sets the platform charge at '.number_format($percent, 2, '.', '').'% of the order, capped at NGN '.number_format($fee_cap, 2, '.', '').', with no fixed fee. The selected checkout policy is '.($fee_policy === 'shared' ? 'the store pays the platform charge from its payout while the buyer pays the payment processing charge' : 'the buyer pays all checkout charges, including the platform charge').'. On NGN 10,000, the platform charge is NGN '.number_format($example_platform_fee, 2, '.', '').'.';
+		$terms = 'Central sets the platform charge at '.number_format($percent, 5, '.', '').'% of the order, capped at NGN '.number_format($fee_cap, 2, '.', '').', with no fixed fee. The selected checkout policy is '.($fee_policy === 'shared' ? 'the fleet pays the platform charge from its payout; MartPoint pays Paystack processing from its share when Dashboard pass-through is off' : 'the buyer pays the platform charge added to the listed order price; MartPoint pays Paystack processing from its share when Dashboard pass-through is off').'. Paystack Dashboard pass-through is account-wide and must be off for this per-fleet option. On NGN 10,000, the platform charge is NGN '.number_format($example_platform_fee, 2, '.', '').'.';
 		return $this->db->insert('db_payment_subaccount_acceptances', array(
 			'provider'=>'paystack', 'store_id'=>(int)$store_id,
-			'terms_version'=>'martpoint-pay-fees-2026-12-v6',
+			'terms_version'=>'martpoint-pay-fees-2026-12-v7',
 			'platform_fee_percent'=>$percent, 'platform_fee_fixed'=>$fixed,
 			'platform_fee_cap'=>$fee_cap,
 			'fee_bearer'=>'platform', 'checkout_fee_policy'=>$fee_policy, 'example_amount'=>$example_amount,

@@ -2,12 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-<?php $this->load->view('comman/app_icons'); ?>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <title><?= htmlspecialchars($SITE_TITLE ?? 'MartPoint', ENT_QUOTES, 'UTF-8'); ?> — Customers</title>
+  <title><?= $store_name ?? $SITE_TITLE ?? 'MartPoint'; ?> — Customers</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css">
@@ -72,29 +71,18 @@
       <div class="topbar">
         <a href="<?= base_url('mobile'); ?>" class="back"><i class="fa fa-chevron-left"></i></a>
         <div class="topbar-titles">
-          <div class="store-name"><?= htmlspecialchars($SITE_TITLE ?? 'MartPoint', ENT_QUOTES, 'UTF-8'); ?></div>
+          <div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?></div>
           <h1>Customers</h1>
         </div>
         <?php if(permissions('customers_add')): ?>
         <a href="<?= base_url('mobile/add_customer'); ?>" class="add-btn"><i class="fa fa-plus"></i></a>
         <?php endif; ?>
       </div>
-      <?php if($this->session->flashdata('success')): ?>
-      <div class="summary-card" style="padding:12px 14px; margin-bottom:12px;"><?= htmlspecialchars($this->session->flashdata('success'), ENT_QUOTES, 'UTF-8'); ?></div>
-      <?php endif; ?>
 
-      <?php if(empty($cashier_contacts_only)): ?><div class="summary-card">
+      <div class="summary-card">
         <div class="label">Active Customers</div>
         <div class="value"><?= count($customers); ?></div>
-      </div><?php endif; ?>
-      <?php if(mp_feature_enabled('fashion_size_requests') && permissions('customers_edit')): ?>
-      <form method="post" action="<?= base_url('fashion_measurements/create_request'); ?>" class="summary-card" style="text-align:left;margin-top:10px">
-        <input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>"><input type="hidden" name="mobile_view" value="1"><strong>Send a remote size request</strong>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;font-size:13px"><label><input type="radio" name="size_standard" value="UK" checked> UK</label><label><input type="radio" name="size_standard" value="US"> US</label><label><input type="radio" name="unit" value="cm" checked> cm</label><label><input type="radio" name="unit" value="in"> inches</label></div>
-        <button class="btn-block" type="submit">Create private link</button>
-      </form>
-      <?php $sizeRequestLink=$this->session->flashdata('size_request_link'); if($sizeRequestLink): ?><div class="summary-card" style="margin-top:8px"><strong>Link ready</strong><input style="width:100%;margin-top:8px;padding:10px;border:1px solid var(--mp-border);border-radius:8px" readonly value="<?= htmlspecialchars($sizeRequestLink); ?>" onclick="this.select();document.execCommand('copy');"></div><?php endif; ?>
-      <?php endif; ?>
+      </div>
 
       <div class="search-bar">
         <i class="fa fa-search"></i>
@@ -132,7 +120,6 @@
                 <?php endif; ?>
               </div>
 
-              <?php if(empty($cashier_contacts_only)): ?>
               <div class="customer-stats">
                 <div>
                   <div class="stat-label">Previous Due</div>
@@ -153,16 +140,13 @@
                 </div>
 <?php endif; ?>
               </div>
-              <?php endif; ?>
 
               <div class="customer-actions">
-                <?php if(permissions('customers_view')): ?><a href="<?= base_url('mobile/customer_profile/' . $c->id); ?>" class="action view"><i class="fa fa-user"></i> View</a><?php endif; ?>
-                <?php if(is_cashier() && permissions('pos') && !is_walk_in_customer($c->id)): ?>
-                  <a href="<?= base_url('customers/cashier_contact_edit/' . $c->id . '?screen=mobile'); ?>" class="action edit"><i class="fa fa-edit"></i> Edit Contact</a>
-                <?php elseif(!is_cashier() && permissions('customers_edit')): ?>
+                <a href="<?= base_url('mobile/customer_profile/' . $c->id); ?>" class="action view"><i class="fa fa-user"></i> View</a>
+                <?php if(permissions('customers_edit')): ?>
                   <a href="<?= base_url('mobile/edit_customer/' . $c->id); ?>" class="action edit"><i class="fa fa-edit"></i> Edit</a>
                 <?php endif; ?>
-                <?php if(empty($cashier_contacts_only) && $previous_due > 0): ?>
+                <?php if($previous_due > 0): ?>
                   <a href="<?= base_url('customers'); ?>" class="action pay"><i class="fa fa-money"></i> Due</a>
                 <?php endif; ?>
                 <?php if(!empty($c->mobile)): ?>
@@ -197,7 +181,7 @@
       });
     }
   </script>
-  <?php $this->load->view('mobile/bottom_nav', ['active' => 'customers']); ?>
+  <?php $this->load->view('mobile/bottom_nav', ['active' => 'more']); ?>
   <?php $this->load->view('mobile/chat'); ?>
 </body>
 </html>

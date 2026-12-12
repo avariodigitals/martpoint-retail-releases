@@ -485,6 +485,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         <button class="btn-secondary" id="split_pay" type="button">Split Pay</button>
         <button class="btn-secondary" id="pay_plan" type="button">PayPlan</button>
         <button class="btn-primary" id="pay_sale" type="button" style="background:var(--mp-success);">Pay</button>
+        <?php if(!empty($martpoint_pay_enabled)): ?>
+        <button class="btn-primary" id="martpoint_pay_sale" type="button" style="grid-column:1/-1;background:#D97706;">MartPoint Pay</button>
+        <?php endif; ?>
       </div>
       </div>
       </div>
@@ -695,13 +698,39 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     </div>
   </div>
 
+  <?php if(!empty($martpoint_pay_enabled)): ?>
+  <div class="modal" id="martpoint_provider_modal" role="dialog" aria-modal="true" aria-labelledby="martpoint_provider_title">
+    <div class="modal-box" style="text-align:left;">
+      <button class="modal-close" type="button" aria-label="Close" onclick="$('#martpoint_provider_modal').removeClass('active')">&times;</button>
+      <h3 id="martpoint_provider_title">MartPoint Pay</h3>
+      <p style="color:var(--mp-muted);font-size:13px;">Choose a provider enabled for this store. The invoice will settle after provider confirmation.</p>
+      <div id="martpoint_provider_options" style="display:grid;gap:10px;">
+        <?php foreach((array)($martpoint_pay_providers ?? []) as $provider => $label): ?>
+        <button type="button" class="btn-secondary mobile-martpoint-provider" data-provider="<?= html_escape($provider); ?>" style="padding:12px;text-align:left;"><?= html_escape($label); ?></button>
+        <?php endforeach; ?>
+        <?php if(empty($martpoint_pay_providers)): ?>
+        <div style="padding:12px;border:1px solid var(--mp-border);border-radius:10px;color:var(--mp-muted);">No payment provider is ready. Configure one in Payment Settings.</div>
+        <?php endif; ?>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <div class="modal" id="pay_modal">
     <div class="modal-box">
       <button class="modal-close" type="button" aria-label="Close">&times;</button>
-      <h3>Payment Successful</h3>
+      <h3 id="pay_modal_title">Payment Successful</h3>
       <p id="pay_message"><?= $mp_is_pharmacy ? 'Dispensing record saved.' : 'Sale saved.'; ?></p>
-      <button class="btn btn-primary" id="btn_print" type="button">Print Receipt</button>
-      <button class="btn btn-secondary" id="btn_share" type="button">Share Receipt</button>
+      <div id="martpoint_pay_transfer" hidden style="margin:12px 0;padding:12px;border:1px solid var(--mp-border);border-radius:10px;text-align:left;line-height:1.7;">
+        <div><strong>Bank:</strong> <span id="martpoint_pay_bank"></span></div>
+        <div><strong>Account name:</strong> <span id="martpoint_pay_account_name"></span></div>
+        <div><strong>Account number:</strong> <span id="martpoint_pay_account_number" style="font-weight:800;"></span></div>
+        <div><strong>Amount:</strong> <span id="martpoint_pay_amount"></span></div>
+        <div><strong>Expires:</strong> <span id="martpoint_pay_expiry"></span></div>
+      </div>
+      <a id="martpoint_pay_checkout_link" class="btn btn-primary" href="#" target="_blank" rel="noopener" hidden style="text-decoration:none;">Open secure checkout</a>
+      <button class="btn btn-primary" id="btn_print" type="button" style="display:none;">Print Receipt</button>
+      <button class="btn btn-secondary" id="btn_share" type="button" style="display:none;">Share Receipt</button>
       <button class="btn btn-secondary" id="btn_done" type="button" style="margin-bottom:0;">Done</button>
     </div>
   </div>
@@ -720,6 +749,13 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     var lastWhatsAppUrl = '';
     var csrf_name = '<?= $this->security->get_csrf_token_name(); ?>';
     var csrf_hash = '<?= $this->security->get_csrf_hash(); ?>';
+    var martpointPayEnabled = <?= !empty($martpoint_pay_enabled) ? 'true' : 'false'; ?>;
+    var martpointPayProviders = <?= json_encode($martpoint_pay_providers ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
+    var mobileMartpointProvider = '';
+    var mobileMartpointPollTimer = null;
+    var mobileMartpointExpiryTimer = null;
+    var mobileMartpointSaleId = 0;
+    var mobileMartpointInitiated = false;
     var currency = '<?= $this->session->userdata("currency"); ?>';
     var mobileWarehouseId = <?= (int)($warehouse_id ?? 0); ?>;
     var isPharmacyMobile = <?= $mp_is_pharmacy ? 'true' : 'false'; ?>;
@@ -1753,7 +1789,8 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         .fail(function(){ showToast('Could not reach the approval service.', 'error'); done(null); });
     }
 
-    function submitSale(action){
+    function submitSale(action, provider){
+      if(action === 'martpoint' && provider) mobileMartpointProvider = provider;
       var customer_id = $('#customer_id').val();
       if(!customer_id){ showToast('Please select a customer', 'warning'); return; }
       if(cart.length === 0){ showToast('Please add at least one item', 'warning'); return; }
@@ -1794,11 +1831,11 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         if(amountPaid > total){
           showToast('Down payment cannot exceed total', 'warning'); return;
         }
-      } else if(action === 'hold'){
+      } else if(action === 'hold' || action === 'martpoint'){
         amountPaid = 0;
       }
 
-      var btn = (action === 'hold' ? '#hold_sale' : (action === 'split' ? '#split_pay' : (action === 'plan' ? '#pay_plan' : '#pay_sale')));
+      var btn = (action === 'hold' ? '#hold_sale' : (action === 'martpoint' ? '#martpoint_pay_sale' : (action === 'split' ? '#split_pay' : (action === 'plan' ? '#pay_plan' : '#pay_sale'))));
       var original = $(btn).text();
       $(btn).prop('disabled', true).text('Processing...');
       $('#payment_confirm, #payment_cancel').prop('disabled', true);
@@ -1815,6 +1852,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         payment_type: $('#payment_mode_select').val(),
         account_id: $('#account_id_select').val(),
         action: action,
+        martpoint_provider: action === 'martpoint' ? mobileMartpointProvider : '',
         warehouse_id: mobileWarehouseId,
         discount: (parseFloat($('#discount').val()) || 0) + (parseFloat($('#redeem_discount').val()) || 0),
         discount_approval_log: (mpDiscountApproval && Math.abs(mpDiscountApproval.amount - ((parseFloat($('#discount').val()) || 0) + (parseFloat($('#redeem_discount').val()) || 0))) < 0.005) ? mpDiscountApproval.log_id : 0,
@@ -1831,8 +1869,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         shipping: shippingFeeId ? { id: shippingFeeId } : null
         ,restaurant_order_key: window.__mpRestaurantOrderKey || (window.__mpRestaurantOrderKey = 'pos-' + Date.now() + '-' + Math.random().toString(36).slice(2))
       };
-      if(action === 'split'){
+      if(action === 'split' || action === 'martpoint'){
         payload.payment_rows = getPaymentRows();
+        if(action === 'martpoint') payload.payment_rows = [];
       }
       if(action === 'plan'){
         payload.bnpl = {
@@ -1888,13 +1927,27 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
             // The next invoice starts off the tab this one was charged to.
             mpTabId = 0;
             mpLoadTabs();
-            if(action === 'pay' && res.sales_id){
+            if((action === 'pay' || action === 'martpoint') && res.sales_id){
               lastSalesId = res.sales_id;
               lastWhatsAppUrl = res.whatsapp_url || '';
               $('#payment_modal').removeClass('active');
               $('#payment_confirm, #payment_cancel').prop('disabled', false);
-              $('#pay_message').text('Invoice ' + (res.sales_code || ('#' + res.sales_id)) + ' saved.');
-              $('#pay_modal').addClass('active');
+              if(action === 'martpoint'){
+                mobileMartpointSaleId = Number(res.sales_id);
+                mobileMartpointInitiated = false;
+                $('#pay_modal_title').text('MartPoint Pay');
+                $('#pay_message').text('Invoice ' + (res.sales_code || ('#' + res.sales_id)) + ' saved. Preparing the selected provider…');
+                $('#martpoint_pay_transfer').prop('hidden', true);
+                $('#martpoint_pay_checkout_link').prop('hidden', true);
+                $('#btn_print, #btn_share').hide();
+                $('#pay_modal').addClass('active');
+                startMobileMartpointProvider(res.sales_id, mobileMartpointProvider);
+              } else {
+                $('#pay_modal_title').text('Payment Successful');
+                $('#btn_print, #btn_share').show();
+                $('#pay_message').text('Invoice ' + (res.sales_code || ('#' + res.sales_id)) + ' saved.');
+                $('#pay_modal').addClass('active');
+              }
             } else {
               window.location.href = res.redirect;
             }
@@ -1934,6 +1987,139 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         }
       });
     }
+
+    function mobileMartpointPost(path, values){
+      values = values || {};
+      values[csrf_name] = csrf_hash;
+      return $.ajax({url:base_url + path.replace(/^\//,''), type:'POST', data:values, dataType:'json'}).then(function(result){
+        if(!result || result.status === false) return $.Deferred().reject({responseJSON:result}).promise();
+        return result;
+      });
+    }
+
+    function mobileMartpointPoll(salesId){
+      if(mobileMartpointPollTimer) clearTimeout(mobileMartpointPollTimer);
+      var poll = function(){
+        $.getJSON(base_url + 'pos/martpoint_pay_status/' + encodeURIComponent(salesId))
+          .done(function(state){
+            if(state && state.status && state.settled){
+              if(mobileMartpointPollTimer) clearTimeout(mobileMartpointPollTimer);
+              $('#pay_modal_title').text('Payment Successful');
+              $('#pay_message').text('Payment confirmed and applied to invoice ' + salesId + '.');
+              $('#martpoint_pay_transfer').prop('hidden', true);
+              $('#martpoint_pay_checkout_link').prop('hidden', true);
+              $('#btn_print, #btn_share').show();
+              showToast('MartPoint Pay confirmed. The invoice is settled.', 'success');
+              return;
+            }
+            mobileMartpointPollTimer = setTimeout(poll, 3500);
+          })
+          .fail(function(){ mobileMartpointPollTimer = setTimeout(poll, 5000); });
+      };
+      mobileMartpointPollTimer = setTimeout(poll, 1500);
+    }
+
+    function mobileMartpointStart(salesId, provider){
+      if(mobileMartpointInitiated){
+        $('#pay_modal_title').text('MartPoint Pay — Payment Pending');
+        $('#pay_message').text('This invoice already has a payment attempt. Wait for provider confirmation before starting another payment.');
+        $('#pay_modal').addClass('active');
+        mobileMartpointPoll(salesId);
+        return;
+      }
+      if(!martpointPayEnabled || !Object.prototype.hasOwnProperty.call(martpointPayProviders, provider)){
+        $('#pay_message').text('This provider is no longer enabled for the store. Check Payment Settings.');
+        return;
+      }
+      var customerId = parseInt($('#customer_id').val(),10) || 0;
+      var email = $.trim($('#customer_email').val() || '');
+      if(!email) email = window.prompt('Enter the customer email for the payment:') || '';
+      if(!email){ $('#pay_message').text('A customer email is required. This invoice remains unpaid.'); return; }
+      var name = $('#customer_id option:selected').text() || 'Customer';
+      var phone = $.trim($('#customer_contact_summary').text() || '');
+      var amount = getCartTotal();
+      var path = provider === 'paystack' ? 'paystack/generate_link'
+        : provider === 'nomba' ? 'nomba/generate_link'
+        : provider === 'payaza' ? 'payaza/generate_link'
+        : 'monnify/generate_transfer_account';
+      $('#pay_message').text('Connecting to ' + (martpointPayProviders[provider] || provider) + '…');
+      mobileMartpointPost(path, {
+        amount:amount, sales_id:salesId, customer_id:customerId, email:email,
+        phone:phone, customer_name:name
+      }).done(function(result){
+        mobileMartpointInitiated = true;
+        $('#pay_modal_title').text('MartPoint Pay — Payment Pending');
+        $('#pay_message').text('The sale is saved and will settle automatically after the provider confirms payment.');
+        if(provider === 'monnify'){
+          $('#martpoint_pay_bank').text(result.bank_name || 'Bank transfer');
+          $('#martpoint_pay_account_name').text(result.account_name || '');
+          $('#martpoint_pay_account_number').text(result.account_number || '');
+          $('#martpoint_pay_amount').text(formatMoney(amount));
+          var expiry = result.expiry_time || 'One-time account';
+          var expiryAt = Date.parse(expiry);
+          if(mobileMartpointExpiryTimer) clearInterval(mobileMartpointExpiryTimer);
+          if(Number.isFinite(expiryAt)){
+            var tick = function(){
+              var seconds = Math.max(0, Math.floor((expiryAt - Date.now()) / 1000));
+              $('#martpoint_pay_expiry').text(seconds > 0 ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') + ' remaining' : 'Expired');
+            };
+            tick(); mobileMartpointExpiryTimer = setInterval(tick,1000);
+          } else { $('#martpoint_pay_expiry').text(expiry); }
+          $('#martpoint_pay_transfer').prop('hidden', false);
+        } else if(provider === 'payaza'){
+          var launch = function(){
+            if(!window.PayazaCheckout) throw new Error('Payaza checkout could not load.');
+            var checkout = PayazaCheckout.setup({
+              merchant_key:result.merchant_key, connection_mode:result.connection_mode,
+              checkout_amount:Number(result.amount || amount), currency_code:'NGN',
+              email_address:result.email || email, first_name:result.first_name || name,
+              last_name:result.last_name || 'Customer', phone_number:result.phone || phone || '0000000000',
+              transaction_reference:result.reference, split_accounts:[{code:result.split_account_code}],
+              additional_details:{sales_id:String(salesId)},
+              callback:function(){
+                $.getJSON(base_url + 'payaza/verify_checkout?reference=' + encodeURIComponent(result.reference))
+                  .always(function(){ mobileMartpointPoll(salesId); });
+              },
+              onClose:function(){ mobileMartpointPoll(salesId); }
+            });
+            checkout.showPopup();
+          };
+          if(window.PayazaCheckout) launch();
+          else $.getScript('https://checkout-v2.payaza.africa/js/v1/bundle.js').done(launch).fail(function(){ $('#pay_message').text('Payaza checkout could not load. This sale remains unpaid.'); });
+        } else {
+          var checkoutUrl = result.authorization_url || result.checkout_url || result.payment_url || '';
+          if(!checkoutUrl){ $('#pay_message').text('The provider did not return a checkout link. The sale remains unpaid.'); return; }
+          $('#martpoint_pay_checkout_link').attr('href',checkoutUrl).prop('hidden',false);
+        }
+        mobileMartpointPoll(salesId);
+      }).fail(function(xhr){
+        mobileMartpointInitiated = true;
+        var message = xhr && xhr.responseJSON && xhr.responseJSON.message;
+        $('#pay_message').text(message || 'The provider request may have been received. Check this invoice before starting another payment.');
+        mobileMartpointPoll(salesId);
+      });
+    }
+
+    $('#martpoint_pay_sale').on('click', function(){
+      if(!martpointPayEnabled) return;
+      if(mobileMartpointSaleId && mobileMartpointInitiated){
+        $('#pay_modal_title').text('MartPoint Pay — Payment Pending');
+        $('#pay_message').text('This invoice already has a payment attempt. It will settle automatically after provider confirmation.');
+        $('#pay_modal').addClass('active');
+        mobileMartpointPoll(mobileMartpointSaleId);
+        return;
+      }
+      if(mobileMartpointSaleId){ $('#martpoint_provider_modal').addClass('active'); return; }
+      if(!customerPricingReady || cart.some(function(item){return item.price===null;})){showToast('Refresh customer pricing before payment.','warning');return;}
+      if(!$('#customer_id').val() || !cart.length){showToast('Select a customer and add items first.','warning');return;}
+      $('#martpoint_provider_modal').addClass('active');
+    });
+    $(document).on('click', '.mobile-martpoint-provider', function(){
+      var provider = String($(this).data('provider') || '');
+      $('#martpoint_provider_modal').removeClass('active');
+      if(mobileMartpointSaleId){ mobileMartpointStart(mobileMartpointSaleId, provider); }
+      else submitSale('martpoint', provider);
+    });
 
     $('#pay_sale').on('click', function(){ openPayment('pay'); });
     $('#hold_sale').on('click', function(){ submitSale('hold'); });

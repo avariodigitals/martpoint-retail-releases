@@ -1116,7 +1116,13 @@ class Sales_model extends CI_Model {
 		// POS-style checkout still requires walk-in full payment. Standard invoices
 		// carry their own receivable/payment history and may be saved unpaid.
 		$walkin_paid = ($amount=='' || $amount==0) ? 0 : floatval($amount);
-		if(!$standard_invoice && !$isInvoiceDraft && is_walk_in_customer($customer_id) && ($walkin_paid + (float)$invoiceFlow['paid']) < $tot_total_amt){
+		$martpoint_pending_provider = strtolower(trim((string)$this->input->post('martpoint_pending_provider', TRUE)));
+		$martpoint_pending_allowed = false;
+		if($martpoint_pending_provider !== '' && function_exists('mp_feature_enabled') && mp_feature_enabled('pos_martpoint_pay')){
+			$this->load->model('payment_provider_model', 'sales_pending_payment_providers');
+			$martpoint_pending_allowed = $this->sales_pending_payment_providers->is_enabled_for_store($martpoint_pending_provider, (int)$store_id);
+		}
+		if(!$standard_invoice && !$isInvoiceDraft && !$martpoint_pending_allowed && is_walk_in_customer($customer_id) && ($walkin_paid + (float)$invoiceFlow['paid']) < $tot_total_amt){
 			$this->db->trans_rollback();
 			return "Walk-in Customer cannot have credit! Please create a registered customer profile or collect full payment.";
 		}

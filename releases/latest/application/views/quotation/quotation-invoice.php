@@ -1,5 +1,3 @@
-<div class="mp-document-scope">
-<?php $this->load->view('sales/commercial_assets'); ?>
 <?php $this->load->view('finance/desktop/_styles'); ?>
 <?php $CI =& get_instance();$is_building_commercial=(mp_get_store_profile()['industry_type'] ?? '')==='building_materials'; ?>
 <?php
@@ -24,13 +22,6 @@ $q3=$this->db->query("SELECT b.expire_date, b.sales_status, b.store_id,COALESCE(
                            WHERE b.`id`='$quotation_id' AND b.store_id=".get_current_store_id());
 
 $res3=$q3->row();
-$quoteBankAccount = null;
-if($this->db->field_exists('invoice_account_id', 'db_quotation')){
-  $quoteBankAccount = $this->db->select('a.account_name,a.bank_name,a.bank_account_name,a.bank_account_number')
-    ->from('db_quotation q')->join('ac_accounts a','a.id=q.invoice_account_id AND a.store_id=q.store_id','inner')
-    ->where('q.id',(int)$quotation_id)->where('q.store_id',(int)get_current_store_id())
-    ->where('a.status',1)->get()->row();
-}
 if($res3->store_id!=get_current_store_id()){
   $CI->show_access_denied_page();exit();
 }
@@ -182,7 +173,6 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'quotation/update/';
           <ul class="invoice-meta">
             <li><strong><?= $this->lang->line('reference_no'); ?>:</strong> <?= htmlspecialchars($reference_no); ?></li>
             <li><strong><?= $this->lang->line('expire_date'); ?>:</strong> <?= $expire_date; ?></li>
-            <?php if($quoteBankAccount): ?><li><strong>Account to receive payment:</strong> <?= htmlspecialchars($quoteBankAccount->account_name, ENT_QUOTES, 'UTF-8'); ?> · <?= htmlspecialchars($quoteBankAccount->bank_name, ENT_QUOTES, 'UTF-8'); ?> · <?= htmlspecialchars($quoteBankAccount->bank_account_number, ENT_QUOTES, 'UTF-8'); ?></li><?php endif; ?>
             <li><strong><?= $this->lang->line('payment_status'); ?>:</strong> <?= ucfirst($payment_status); ?></li>
             <?php if($sales_status=='Converted'){ ?>
             <li><strong><?= $this->lang->line('sales_status'); ?>:</strong> <?= $this->lang->line('converted'); ?> &mdash; <a href="<?= base_url('sales/invoice/'.get_sales_id_of_quotation($quotation_id)); ?>">View Sales Invoice</a></li>
@@ -217,7 +207,7 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'quotation/update/';
             $tot_total_cost=0;
 
             $sectionField = $this->db->field_exists('section_name', 'db_quotationitems') ? 'a.section_name' : "'' AS section_name";
-            $q2=$this->db->query("SELECT COALESCE(NULLIF(TRIM(a.description),''),NULLIF(TRIM(c.description),''),'') AS description, ".$sectionField.",COALESCE(NULLIF(a.manual_item_name,''),c.item_name) AS item_name,COALESCE(NULLIF(a.part_code,''),c.item_code) AS item_code,COALESCE(NULLIF(a.unit_label,''),d.unit_name) AS unit_name, a.quotation_qty,a.tax_type,
+            $q2=$this->db->query("SELECT a.description,".$sectionField.",COALESCE(NULLIF(a.manual_item_name,''),c.item_name) AS item_name,COALESCE(NULLIF(a.part_code,''),c.item_code) AS item_code,COALESCE(NULLIF(a.unit_label,''),d.unit_name) AS unit_name, a.quotation_qty,a.tax_type,
                                   a.price_per_unit, b.tax,b.tax_name,a.tax_amt,
                                   a.discount_input,a.discount_amt, a.unit_total_cost,
                                   a.total_cost
@@ -229,7 +219,6 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'quotation/update/';
             $activeSection = null;
             $sectionTotal = 0;
             foreach ($q2->result() as $res2) {
-                $res2->total_cost=mp_document_line_amount($res2,'quotation_qty',$hasLegacyLineAmount);
                 $str = ($res2->tax_type=='Inclusive')? 'Inc.' : 'Exc.';
                 $discount = (empty($res2->discount_input)||$res2->discount_input==0)? '0':$res2->discount_input."%";
                 $discount_amt = (empty($res2->discount_amt)||$res2->discount_input==0)? '0':$res2->discount_amt."";
@@ -245,11 +234,11 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'quotation/update/';
             <tr>
               <?php if($oilPlantQuote): ?>
                 <td><?= ++$i; ?></td><td><?= htmlspecialchars((string)($res2->item_code ?? ''), ENT_QUOTES, 'UTF-8'); ?></td>
-                <td><?= htmlspecialchars((string)$res2->item_name, ENT_QUOTES, 'UTF-8'); ?><?= mp_document_description($res2->description); ?></td>
+                <td><?= htmlspecialchars((string)$res2->item_name, ENT_QUOTES, 'UTF-8'); ?><?php if(!empty($res2->description)): ?><span class="item-desc"><?= nl2br(htmlspecialchars($res2->description, ENT_QUOTES, 'UTF-8')); ?></span><?php endif; ?></td>
                 <td class="num"><?= format_qty($res2->quotation_qty); ?></td><td><?= htmlspecialchars((string)($res2->unit_name ?? ''), ENT_QUOTES, 'UTF-8'); ?></td>
                 <td class="num"><?= $CI->currency($res2->price_per_unit); ?></td><td class="num"><?= $CI->currency($res2->total_cost); ?></td>
               <?php else: ?>
-                <td><?= ++$i; ?></td><td><?= htmlspecialchars($res2->item_name); ?><?= mp_document_description($res2->description); ?></td>
+                <td><?= ++$i; ?></td><td><?= htmlspecialchars($res2->item_name); ?><?php if(!empty($res2->description)) { ?><span class="item-desc">[<?= nl2br(htmlspecialchars($res2->description)); ?>]</span><?php } ?></td>
                 <td class="num"><?= $CI->currency($res2->price_per_unit); ?></td><td class="num"><?= format_qty($res2->quotation_qty); ?></td><td class="num"><?= $CI->currency($res2->price_per_unit * $res2->quotation_qty); ?></td>
                 <td class="num"><?= store_number_format($res2->tax); ?>%<br><?= htmlspecialchars($res2->tax_name ?? ''); ?> [<?= $str; ?>]</td><td class="num"><?= $CI->currency($res2->tax_amt); ?></td><td class="num"><?= $discount; ?></td><td class="num"><?= $CI->currency($discount_amt); ?></td><td class="num"><?= $CI->currency($res2->unit_total_cost); ?></td><td class="num"><?= $CI->currency($res2->total_cost); ?></td>
               <?php endif; ?>
@@ -349,5 +338,3 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'quotation/update/';
 
 <?php if($is_building_commercial): ?></div><?php endif; ?>
 <script>$(".quotation_list-active-li").addClass("active");</script>
-
-</div>

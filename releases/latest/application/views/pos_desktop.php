@@ -1873,7 +1873,12 @@ $pos_json = static function ($value) {
           <button type="button" class="pay-action" style="flex: 1;" onclick="holdCurrentCart()" id="holdCartBtn">Hold</button>
           <button type="button" class="pay-action" style="flex: 1;" onclick="openHoldPopup()">Hold List</button>
         </div>
-        <button class="pay-btn" id="payBtn" disabled onclick="openPaymentPopup('pay')">Pay</button>
+        <div class="cart-pay-primary-actions" style="display:flex;gap:8px;">
+          <button class="pay-btn" id="payBtn" disabled onclick="openPaymentPopup('pay')" style="flex:1;">Pay</button>
+          <?php if(!empty($martpoint_pay_enabled)): ?>
+          <button class="pay-btn" id="martpointPayBtn" disabled onclick="openMartpointPayPopup()" style="flex:1;background:var(--mp-pay);" aria-label="Pay with MartPoint Pay">MartPoint Pay</button>
+          <?php endif; ?>
+        </div>
         <div class="pay-actions">
           <button class="pay-action" id="splitBtn" onclick="openPaymentPopup('split')" disabled>Split Pay</button>
           <button class="pay-action" id="planBtn" onclick="openPaymentPopup('plan')" disabled>PayPlan</button>
@@ -2156,6 +2161,8 @@ $pos_json = static function ($value) {
     let catalogueAbortController = null;
     let catalogueSearchTimer = null;
     const baseUrl = <?= $pos_json(rtrim(base_url(), '/')) ?>;
+    const martpointPayEnabled = <?= !empty($martpoint_pay_enabled) ? 'true' : 'false' ?>;
+    const martpointPayProviders = <?= $pos_json($martpoint_pay_providers ?? []) ?>;
     const POS_DECIMALS = <?= (int)decimals() ?>;
     const POS_QTY_DECIMALS = <?= max(0, min(4, (int)qty_decimal())) ?>;
     const POS_QTY_STEP = POS_QTY_DECIMALS > 0 ? Number('0.' + '0'.repeat(Math.max(0, POS_QTY_DECIMALS - 1)) + '1') : 1;
@@ -2163,6 +2170,14 @@ $pos_json = static function ($value) {
     const WAREHOUSE_ID = <?= $pos_json((string)$warehouse_id) ?>;
     const WALKIN_CUSTOMER_ID = <?= $pos_json((string)$walkin_customer_id) ?>;
     const csrfToken = <?= $pos_json($this->security->get_csrf_hash()) ?>;
+    const csrfName = <?= $pos_json($this->security->get_csrf_token_name()) ?>;
+    let martpointPaySalesId = 0;
+    let martpointPayPollTimer = null;
+    let martpointPayInvoiceUrl = '';
+    let martpointPayBusy = false;
+    let martpointPayInitiated = false;
+    let martpointPayIdempotencyKey = '';
+    let martpointPayExpiryTimer = null;
     const stopSellingExpired = <?= (int)($stop_selling_expired ?? 1) ?>;
     const showSaleStockLabels = <?= !empty($show_sale_stock_labels) ? 'true' : 'false' ?>;
     const medicalNoteId = <?= (int)($medical_note_id ?? 0) ?>;
@@ -3152,6 +3167,10 @@ $pos_json = static function ($value) {
       }
       currentLoadedHoldId = null;
       holdLoadedAt = null;
+      martpointPaySalesId = 0;
+      martpointPayInitiated = false;
+      martpointPayIdempotencyKey = '';
+      if (martpointPayPollTimer) clearTimeout(martpointPayPollTimer);
       
       clearPosSalesNote();
       cart.length = 0;
@@ -3646,6 +3665,11 @@ $pos_json = static function ($value) {
       const canPay = cart.length > 0 && (!clockInRequired || clockedIn);
       document.getElementById('payBtn').disabled = !canPay;
       document.getElementById('payBtn').textContent = cart.length === 0 ? 'Pay' : `Pay ${formatMoney(total)}`;
+      const martpointPayBtn = document.getElementById('martpointPayBtn');
+      if (martpointPayBtn) {
+        martpointPayBtn.disabled = !canPay || !martpointPayEnabled;
+        martpointPayBtn.textContent = cart.length === 0 ? 'MartPoint Pay' : `MartPoint Pay ${formatMoney(total)}`;
+      }
       document.getElementById('splitBtn').disabled = !canPay;
       document.getElementById('planBtn').disabled = !canPay;
       
@@ -4705,7 +4729,12 @@ $pos_json = static function ($value) {
   </script>
   <?php $this->load->view('pos/components/hold_popup'); ?>
   <?php $this->load->view('pos/components/sales_list_popup', ['pos_receipt_reprint' => $mp_pos_receipt_reprint]); ?>
-  <?php $this->load->view('pos/components/payment_popup', ['pos_json' => $pos_json]); ?>
+  <?php $this->load->view('pos/components/payment_popup', [
+    'pos_json' => $pos_json,
+    'martpoint_pay_enabled' => $martpoint_pay_enabled ?? false,
+    'martpoint_pay_providers' => $martpoint_pay_providers ?? [],
+    'till_account_id' => $till_account_id ?? ''
+  ]); ?>
   <script>
   (function() {
     function findHeaderBtn(text) {
@@ -4906,6 +4935,232 @@ $pos_json = static function ($value) {
       });
       updatePaymentBalance();
     };
+
+    window.openMartpointPayPopup = function() {
+      if (!martpointPayEnabled) return;
+      const popup = document.getElementById('martpointPayPopup');
+      if (!popup) return;
+      popup.classList.add('active');
+      if (martpointPaySalesId && martpointPayInitiated) {
+        martpointPayShowProgress('Payment pending', 'This invoice is already awaiting provider confirmation. It will settle automatically when payment is confirmed.');
+        return;
+      }
+      document.getElementById('martpointPayProviderList').hidden = false;
+      document.getElementById('martpointPayProgress').hidden = true;
+      document.getElementById('martpointPayProgressTitle').textContent = 'Preparing payment…';
+      document.getElementById('martpointPayProgressCopy').textContent = '';
+      document.getElementById('martpointPayTransferDetails').hidden = true;
+      document.getElementById('martpointPayCheckoutLink').hidden = true;
+      document.getElementById('martpointPayInvoiceBtn').hidden = true;
+    };
+
+    window.closeMartpointPayPopup = function() {
+      const popup = document.getElementById('martpointPayPopup');
+      if (popup) popup.classList.remove('active');
+    };
+
+    function martpointPayShowProgress(title, copy) {
+      document.getElementById('martpointPayProviderList').hidden = true;
+      document.getElementById('martpointPayProgress').hidden = false;
+      document.getElementById('martpointPayProgressTitle').textContent = title;
+      document.getElementById('martpointPayProgressCopy').textContent = copy || '';
+    }
+
+    async function martpointPayPost(path, values) {
+      const body = new URLSearchParams();
+      Object.keys(values).forEach(function(key) {
+        if (values[key] !== undefined && values[key] !== null) body.set(key, String(values[key]));
+      });
+      body.set(csrfName, csrfToken);
+      const response = await fetch(baseUrl + path, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Accept': 'application/json' },
+        body: body.toString()
+      });
+      const result = await response.json();
+      if (!response.ok || !result || result.status === false) throw new Error((result && result.message) || 'Could not prepare this payment.');
+      return result;
+    }
+
+    async function martpointPayCustomer(customerId) {
+      if (!customerId) return {};
+      const body = new URLSearchParams({ customer_id: String(customerId) });
+      body.set(csrfName, csrfToken);
+      const response = await fetch(baseUrl + '/customers/get_customer_details', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'Accept': 'application/json' },
+        body: body.toString()
+      });
+      if (!response.ok) return {};
+      try { return await response.json(); } catch (e) { return {}; }
+    }
+
+    async function martpointPayEnsureSale(provider) {
+      if (martpointPaySalesId) return martpointPaySalesId;
+      const customerId = parseInt(document.getElementById('customerSelect').value, 10) || 0;
+      const payload = buildSalePayload('split', 0, []);
+      payload.action = 'martpoint';
+      payload.martpoint_provider = provider;
+      if (!martpointPayIdempotencyKey) martpointPayIdempotencyKey = 'pos-mp-pay-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      payload.pos_idempotency_key = martpointPayIdempotencyKey;
+      payload.restaurant_order_key = martpointPayIdempotencyKey;
+      payload[csrfName] = csrfToken;
+      const response = await fetch(baseUrl + '/mobile/save', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success' || !result.sales_id) {
+        throw new Error(result.message || 'The sale could not be saved for payment.');
+      }
+      martpointPaySalesId = Number(result.sales_id);
+      return martpointPaySalesId;
+    }
+
+    function martpointPayOpenInvoice() {
+      if (martpointPayInvoiceUrl) window.open(martpointPayInvoiceUrl, '_blank', 'noopener');
+      else if (martpointPaySalesId) window.open(baseUrl + '/sales/print_invoice_pos/' + martpointPaySalesId, '_blank', 'noopener');
+    }
+    window.openMartpointPayInvoice = martpointPayOpenInvoice;
+
+    function martpointPayPoll(salesId) {
+      if (martpointPayPollTimer) clearTimeout(martpointPayPollTimer);
+      const poll = async function() {
+        if (!document.getElementById('martpointPayPopup')) return;
+        try {
+          const response = await fetch(baseUrl + '/pos/martpoint_pay_status/' + encodeURIComponent(salesId), {
+            credentials: 'same-origin', headers: { 'Accept': 'application/json' }
+          });
+          const state = await response.json();
+          if (state && state.status && state.settled) {
+            clearTimeout(martpointPayPollTimer);
+            martpointPayInvoiceUrl = state.invoice_url || '';
+            martpointPayShowProgress('Payment confirmed', 'The sale is settled. Open the invoice to print or share it.');
+            document.getElementById('martpointPayInvoiceBtn').hidden = false;
+            showToast('Payment confirmed', 'MartPoint Pay has settled this sale.', 'success');
+            openPostSaleModal(salesId, '');
+            return;
+          }
+        } catch (e) { /* Keep checking; the provider may still be processing the transfer. */ }
+        martpointPayPollTimer = setTimeout(poll, 3500);
+      };
+      martpointPayPollTimer = setTimeout(poll, 1500);
+    }
+
+    async function martpointPayLaunchPayaza(result, customer, amount) {
+      const launch = function() {
+        if (!window.PayazaCheckout) throw new Error('Payaza checkout could not load.');
+        const checkout = PayazaCheckout.setup({
+          merchant_key: result.merchant_key, connection_mode: result.connection_mode,
+          checkout_amount: Number(result.amount || amount), currency_code: 'NGN',
+          email_address: result.email || customer.email, first_name: result.first_name || 'Customer',
+          last_name: result.last_name || 'Customer', phone_number: result.phone || customer.mobile || '0000000000',
+          transaction_reference: result.reference, split_accounts: [{ code: result.split_account_code }],
+          additional_details: { sales_id: String(martpointPaySalesId) },
+          callback: function() {
+            martpointPayShowProgress('Checking payment', 'Waiting for Payaza to confirm the transaction…');
+            fetch(baseUrl + '/payaza/verify_checkout?reference=' + encodeURIComponent(result.reference), {
+              credentials: 'same-origin', headers: { 'Accept': 'application/json' }
+            }).finally(function() { martpointPayPoll(martpointPaySalesId); });
+          },
+          onClose: function() { martpointPayShowProgress('Payment pending', 'Checkout closed. This sale will settle automatically when Payaza confirms payment.'); }
+        });
+        checkout.showPopup();
+      };
+      if (window.PayazaCheckout) return launch();
+      await new Promise(function(resolve, reject) {
+        const script = document.createElement('script');
+        script.src = 'https://checkout-v2.payaza.africa/js/v1/bundle.js';
+        script.onload = resolve; script.onerror = function() { reject(new Error('Payaza checkout could not load.')); };
+        document.head.appendChild(script);
+      });
+      launch();
+    }
+
+    async function startMartpointPay(provider) {
+      if (martpointPayBusy) return;
+      if (!Object.prototype.hasOwnProperty.call(martpointPayProviders, provider)) {
+        openAlertModal('Provider unavailable', 'This provider is not enabled for the current store.');
+        return;
+      }
+      martpointPayBusy = true;
+      const buttons = document.querySelectorAll('.martpoint-pay-provider');
+      buttons.forEach(function(button) { button.disabled = true; });
+      martpointPayShowProgress('Saving sale', 'The invoice will remain unpaid until the provider confirms payment.');
+      let providerRequestStarted = false;
+      try {
+        const salesId = await martpointPayEnsureSale(provider);
+        const amount = parseFloat(document.getElementById('grandTotal').textContent.replace(/[₦,]/g, '')) || 0;
+        const customerId = parseInt(document.getElementById('customerSelect').value, 10) || 0;
+        const customer = await martpointPayCustomer(customerId);
+        let email = String(customer.email || '').trim();
+        if (!email) {
+          email = window.prompt('Enter the customer email for the payment:') || '';
+        }
+        if (!email) throw new Error('A customer email is required to start this payment.');
+        const details = {
+          amount: amount, sales_id: salesId, customer_id: customerId, email: email,
+          phone: customer.mobile || '', customer_name: customer.customer_name || ''
+        };
+        const path = provider === 'paystack' ? '/paystack/generate_link'
+          : provider === 'nomba' ? '/nomba/generate_link'
+          : provider === 'payaza' ? '/payaza/generate_link'
+          : '/monnify/generate_transfer_account';
+        providerRequestStarted = true;
+        const result = await martpointPayPost(path, details);
+        martpointPayInitiated = true;
+        if (provider === 'monnify') {
+          document.getElementById('martpointPayBank').textContent = result.bank_name || 'Bank transfer';
+          document.getElementById('martpointPayAccountName').textContent = result.account_name || '';
+          document.getElementById('martpointPayAccountNumber').textContent = result.account_number || '';
+          document.getElementById('martpointPayAmount').textContent = formatMoney(amount);
+          if (martpointPayExpiryTimer) clearInterval(martpointPayExpiryTimer);
+          const expiresAt = Date.parse(result.expiry_time || '');
+          const expiryLabel = document.getElementById('martpointPayExpiry');
+          if (Number.isFinite(expiresAt)) {
+            const updateExpiry = function() {
+              const seconds = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+              expiryLabel.textContent = seconds > 0
+                ? Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' remaining'
+                : 'Expired';
+            };
+            updateExpiry();
+            martpointPayExpiryTimer = setInterval(updateExpiry, 1000);
+          } else {
+            expiryLabel.textContent = result.expiry_time || 'One-time account';
+          }
+          document.getElementById('martpointPayTransferDetails').hidden = false;
+          martpointPayShowProgress('Transfer to this account', 'Waiting for the provider to confirm the exact payment. Keep this screen open; the invoice settles automatically.');
+        } else if (provider === 'payaza') {
+          martpointPayShowProgress('Payaza checkout is ready', 'Complete the payment in the secure Payaza checkout window.');
+          await martpointPayLaunchPayaza(result, { email: email, mobile: customer.mobile || '' }, amount);
+        } else {
+          const checkoutUrl = result.authorization_url || result.checkout_url || result.payment_url || '';
+          if (!checkoutUrl) throw new Error('The provider did not return a checkout link.');
+          const link = document.getElementById('martpointPayCheckoutLink');
+          link.href = checkoutUrl;
+          link.hidden = false;
+          martpointPayShowProgress('Checkout is ready', 'Open the secure provider checkout for the customer. This invoice settles after payment confirmation.');
+        }
+        martpointPayPoll(salesId);
+      } catch (error) {
+        if (providerRequestStarted) {
+          martpointPayInitiated = true;
+          martpointPayShowProgress('Payment status is being checked', 'The provider request may have been received. Keep this invoice open and check its status before starting another payment.');
+          if (martpointPaySalesId) martpointPayPoll(martpointPaySalesId);
+        } else {
+          martpointPayShowProgress('Could not start payment', error.message || 'Please retry or choose another enabled provider.');
+          document.getElementById('martpointPayProviderList').hidden = false;
+        }
+      } finally {
+        martpointPayBusy = false;
+        buttons.forEach(function(button) { button.disabled = false; });
+      }
+    }
+    document.querySelectorAll('.martpoint-pay-provider').forEach(function(button) {
+      button.addEventListener('click', function() { startMartpointPay(button.getAttribute('data-provider')); });
+    });
 
     window.openPaymentPopup = function(mode) {
       const grandTotalText = document.getElementById('grandTotal').textContent;

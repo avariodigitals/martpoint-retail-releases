@@ -97,6 +97,19 @@ body.mp-restaurant {
   color: var(--rs-text) !important;
 }
 
+/* Selected controls can inherit a merchant supplied primary color. Keep the
+   selection readable when that color is too light to support white text. */
+body.mp-restaurant .ro-pick-pill.is-on,
+body.mp-restaurant .ro-pick-item.is-on,
+body.mp-restaurant .ro-seg a.active,
+body.mp-restaurant .ro-fchip.active {
+  background: var(--rs-primary-050) !important;
+  border-color: var(--rs-primary-050) !important;
+  color: var(--rs-primary-700) !important;
+  box-shadow: none !important;
+}
+body.mp-restaurant .ro-pick-item.is-on .ro-pick-note { color: var(--rs-primary-700) !important; }
+
 /* Header picks up the canvas so the cream runs edge to edge. */
 body.mp-restaurant .mp-header { background: var(--rs-canvas) !important; border-bottom-color: var(--rs-line) !important; }
 body.mp-restaurant .mp-brand h1 { color: var(--rs-primary) !important; letter-spacing: -.015em !important; }

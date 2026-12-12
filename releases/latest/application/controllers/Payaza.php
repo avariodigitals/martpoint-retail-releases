@@ -85,6 +85,12 @@ class Payaza extends MY_Controller {
 		$this->load->model('payment_provider_model','payment_providers');$storeId=(int)get_current_store_id();
 		if(!$this->payment_providers->is_enabled_for_store('payaza',$storeId)){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'Payaza is not enabled for this store.')));return;}
 		$amount=(float)$this->input->post('amount');$salesId=(int)$this->input->post('sales_id');$customerId=(int)$this->input->post('customer_id');$email=trim((string)$this->input->post('email',true));$phone=trim((string)$this->input->post('phone',true));$name=trim((string)$this->input->post('customer_name',true));
+		$sale=$this->db->where('id',$salesId)->where('store_id',$storeId)->where('sales_status','Final')->get('db_sales')->row();
+		if(!$sale){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'The POS sale could not be found for this store.')));return;}
+		$paid=$this->db->query('SELECT COALESCE(SUM(payment),0) AS amount FROM db_salespayments WHERE store_id=? AND sales_id=? AND status=1 AND COALESCE(confirmation_status,1)=1',array($storeId,$salesId))->row();
+		$due=max(0,round((float)$sale->grand_total-(float)($paid->amount??0),2));
+		if($due<=0||round($amount,2)>$due){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'The payment amount exceeds this sale’s outstanding balance.')));return;}
+		$customerId=(int)$sale->customer_id;
 		$customer=$customerId?$this->db->where('id',$customerId)->get('db_customers')->row():null;if(!filter_var($email,FILTER_VALIDATE_EMAIL))$email=(string)($customer->email??'');if(!$name)$name=(string)($customer->customer_name??'');if(!$phone)$phone=(string)($customer->mobile??'');
 		if($amount<=0||!filter_var($email,FILTER_VALIDATE_EMAIL)){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'A positive amount and valid customer email are required.')));return;}
 		if(!$this->db->table_exists('db_payaza_payments')){$this->output->set_content_type('application/json')->set_output(json_encode(array('status'=>false,'message'=>'Payaza payment ledger is not installed. Run the latest payment-provider migration first.')));return;}

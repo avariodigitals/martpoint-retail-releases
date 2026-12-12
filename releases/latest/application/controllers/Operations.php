@@ -1627,18 +1627,34 @@ class Operations extends MY_Controller {
             $this->form_validation->set_rules('category_id', 'Category', 'trim|required');
 
             if ($this->form_validation->run() == TRUE) {
-                $result = $this->items->save_record(['command'=>'save']);
-                if ($result === 'success' || strpos($result, 'success') !== false) {
-                    $this->session->set_flashdata('success', 'Menu item added! It is now available in POS search.');
-                    redirect('operations/kitchen');
+                $category_id = (int)$this->input->post('category_id', TRUE);
+                $unit_id = (int)$this->input->post('unit_id', TRUE);
+                $tax_id = (int)$this->input->post('tax_id', TRUE);
+                $category = $this->db->where('id', $category_id)->where('store_id', $store_id)->where('status', 1)->get('db_category')->row();
+                $unit = $unit_id ? $this->db->where('id', $unit_id)->where('store_id', $store_id)->get('db_units')->row() : true;
+                $taxQuery = $tax_id ? $this->db->where('id', $tax_id)->where('store_id', $store_id) : null;
+                if ($taxQuery && $this->db->field_exists('status', 'db_tax')) $taxQuery->where('status', 1);
+                $tax = $taxQuery ? $taxQuery->get('db_tax')->row() : true;
+                if (!$category || !$unit || !$tax) {
+                    $data['error'] = 'Choose a category, unit, and tax that belong to this store.';
                 } else {
-                    $data['error'] = $result;
+                    $result = $this->items->save_record(['command'=>'save']);
+                    if ($result === 'success' || strpos($result, 'success') !== false) {
+                        $this->session->set_flashdata('success', 'Menu item added! It is now available in POS search.');
+                        redirect('operations/kitchen');
+                    } else {
+                        $data['error'] = $result;
+                    }
                 }
             }
         }
 
-        $data['categories'] = $this->db->where('status', 1)->get('db_category')->result();
+        $data['categories'] = $this->db->where('store_id', $store_id)->where('status', 1)->get('db_category')->result();
+        $this->db->where('store_id', $store_id);
+        if ($this->db->field_exists('status', 'db_units')) $this->db->where('status', 1);
         $data['units'] = $this->db->get('db_units')->result();
+        $this->db->where('store_id', $store_id);
+        if ($this->db->field_exists('status', 'db_tax')) $this->db->where('status', 1);
         $data['taxes'] = $this->db->get('db_tax')->result();
         $this->_render('Menu Items', 'operations/menu_items', $data);
     }
@@ -1865,7 +1881,9 @@ class Operations extends MY_Controller {
         $categoryId = (int)$this->input->post('category');
         $search = trim($this->input->post('search'));
 
-        $this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.online_price, a.discount_type, a.discount, a.stock, a.status, b.category_name, c.brand_name');
+        // The catalogue lists the regular selling price, not a dated discount
+        // or online checkout price.
+        $this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.stock, a.status, b.category_name, c.brand_name');
         $this->db->from('db_items a');
         $this->db->join('db_category b', 'b.id = a.category_id', 'left');
         $this->db->join('db_brands c', 'c.id = a.brand_id', 'left');
@@ -1886,18 +1904,6 @@ class Operations extends MY_Controller {
         $data = [];
         $no = 1;
         foreach($items as $item){
-            $effectivePrice = $item->sales_price;
-            if(strtolower((string)$item->discount_type) === 'finalprice' && $item->discount > 0){
-                $effectivePrice = min((float)$item->sales_price, (float)$item->discount);
-            } elseif($item->discount_type == 'Fixed' && $item->discount > 0){
-                $effectivePrice = max(0, $item->sales_price - $item->discount);
-            } elseif($item->discount_type == 'Percentage' && $item->discount > 0){
-                $effectivePrice = max(0, $item->sales_price - ($item->sales_price * $item->discount / 100));
-            }
-            if($item->online_price > 0){
-                $effectivePrice = min($effectivePrice, $item->online_price);
-            }
-
             $row = [];
             $row[] = $no++;
             $row[] = htmlspecialchars($item->item_code ?: '-');
@@ -1905,8 +1911,6 @@ class Operations extends MY_Controller {
             $row[] = htmlspecialchars($item->category_name ?: '-');
             $row[] = htmlspecialchars($item->brand_name ?: '-');
             $row[] = '<span class="price-display" data-item-id="'.$item->id.'">'.store_number_format($item->sales_price).'</span>';
-            $row[] = $item->discount > 0 ? '<span class="label label-warning">'.htmlspecialchars($item->discount_type.': '.$item->discount).'</span>' : '<span class="text-muted">-</span>';
-            $row[] = '<strong>'.store_number_format($effectivePrice).'</strong>';
             $row[] = $item->stock !== null ? (int)$item->stock : '-';
             $data[] = $row;
         }
@@ -2087,11 +2091,15 @@ class Operations extends MY_Controller {
          * exactly as it did before, with nothing half-built on it. */
         $sections_on = mp_feature_enabled('waiter_assignment') && $this->tables->has_waiter_column();
 
-        // Handle delete
-        $del_id = $this->input->get('delete');
-        if (!empty($del_id)) {
-            $this->tables->delete((int)$del_id, $store_id);
-            $this->session->set_flashdata('success', 'Table deleted.');
+        $can_manage_tables = $this->permissions('store_edit');
+
+        // Configuration changes require edit permission and CSRF-protected POST.
+        if ($this->input->post('delete_table')) {
+            $this->permission_check('store_edit');
+            $del_id = (int)$this->input->post('table_id', TRUE);
+            $table = $this->tables->get_by_id($del_id, $store_id);
+            $deleted = $table && $this->tables->delete($del_id, $store_id);
+            $this->session->set_flashdata($deleted ? 'success' : 'error', $deleted ? 'Table deleted.' : 'Table could not be found.');
             redirect('operations/table_management');
         }
 
@@ -2099,6 +2107,7 @@ class Operations extends MY_Controller {
          * given out at the start of the night — one table at a time is too slow
          * when the garden is sixteen seats. */
         if ($sections_on && $this->input->post('assign_section')) {
+            $this->permission_check('store_edit');
             $zone = $this->tables->set_zone_waiter($store_id,
                 (string) $this->input->post('zone_name', TRUE),
                 (int) $this->input->post('zone_waiter_id', TRUE));
@@ -2108,6 +2117,7 @@ class Operations extends MY_Controller {
 
         // Handle save (add / edit)
         if ($this->input->post('save_table')) {
+            $this->permission_check('store_edit');
             $this->form_validation->set_rules('table_name', 'Table Name', 'trim|required');
             $this->form_validation->set_rules('capacity', 'Capacity', 'trim|integer');
 
@@ -2146,6 +2156,7 @@ class Operations extends MY_Controller {
         $data['sections'] = $sections_on ? $this->tables->section_summary($store_id) : [];
         $data['waiter_names'] = $sections_on ? $this->tables->waiter_names($store_id) : [];
         $data['section_staff'] = $sections_on ? $this->_tab_staff_options($store_id) : [];
+        $data['can_manage_tables'] = $can_manage_tables;
 
         $edit_id = $this->input->get('edit');
         if (!empty($edit_id)) {

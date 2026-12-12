@@ -35,7 +35,6 @@ if ($is_central_install) {
 $is_central = $hide_retail_menus;
 $industry = mp_get_store_profile()['industry_type'] ?? 'general_retail';
 $is_pharmacy = in_array($industry, ['pharmacy', 'medical_store', 'healthcare'], true);
-$is_supplements_wellness = $industry === 'supplements_wellness';
 $CI->load->helper('industry_guide');
 $sidebar_industry_guide = mp_industry_guide($industry);
 $is_car = $industry === 'car_dealership';
@@ -55,7 +54,6 @@ $is_printing = function_exists('mp_is_print_shop') && mp_is_print_shop();
 // never see links to screens that do not apply to them.
 $is_building_workspace = ($industry === 'building_materials')
   || in_array((string)($garden_sidebar_profile['theme_key'] ?? ''), ['framework_atelier', 'vector_systems'], true);
-$is_lumiere_workspace = in_array((string)($garden_sidebar_profile['theme_key'] ?? ''), ['lumiere', 'skinora'], true);
 // RestaurantOS workspace: the restaurant/food presets get their own rail,
 // built from mp_restaurant_nav_items() so every link carries the permission
 // its destination controller checks. Shared business groups below still
@@ -152,7 +150,7 @@ $mp_icons = [
         <?php endif; ?>
       <?php endif; ?>
       <?php endif; ?>
-      <?php if($sidebar_industry_guide && !$is_oil_processing && !$is_central_install): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= htmlspecialchars($sidebar_industry_guide['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php endif; ?>
+      <?php if($sidebar_industry_guide && !$is_oil_processing): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= htmlspecialchars($sidebar_industry_guide['title'], ENT_QUOTES, 'UTF-8'); ?></a><?php endif; ?>
     </div>
 
     <?php
@@ -205,19 +203,6 @@ $mp_icons = [
     </div>
     <?php endif; ?>
     <?php endif; ?>
-    <?php if($is_supplements_wellness): ?>
-    <?php $sec('Supplements & wellness'); ?>
-    <div class="mp-nav-section supplements-nav-primary">
-      <a href="<?= base_url('dashboard'); ?>" class="mp-nav-item<?= $mp_open(['dashboard'])?' active':''; ?>"><span class="mp-nav-icon"><?= $mp_icons['dashboard']; ?></span> Overview</a>
-      <?php if($CI->permissions('sales_add') || $CI->permissions('sales_view')): ?><a href="<?= base_url('pos'); ?>" class="mp-nav-item pos-active-li"><span class="mp-nav-icon"><?= $mp_icons['pos']; ?></span> Member checkout</a><?php endif; ?>
-      <?php if($CI->permissions('customers_view')): ?><a href="<?= base_url('customers'); ?>" class="mp-nav-item customers_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['customers']; ?></span> Members &amp; customers</a><?php endif; ?>
-      <?php if($CI->permissions('items_view')): ?><a href="<?= base_url('items'); ?>" class="mp-nav-item items-list-active-li"><span class="mp-nav-icon"><?= $mp_icons['inventory']; ?></span> Products &amp; inventory</a><?php endif; ?>
-      <?php if($CI->permissions('purchase_view')): ?><a href="<?= base_url('purchase'); ?>" class="mp-nav-item purchase-active-li"><span class="mp-nav-icon"><i class="fa fa-truck"></i></span> Purchasing</a><?php endif; ?>
-      <?php if(($CI->permissions('online_store_orders') || $CI->permissions('online_store_view') || is_store_admin() || $this->session->userdata('role_id') == 1) && mp_feature_enabled('online_store')): ?><a href="<?= base_url('online_store/orders'); ?>" class="mp-nav-item online_store-orders-active-li"><span class="mp-nav-icon"><?= $mp_icons['online']; ?></span> Online orders</a><?php endif; ?>
-      <?php if($CI->permissions('sales_report')): ?><a href="<?= base_url('reports/sales_and_payments'); ?>" class="mp-nav-item report-sales-and-payments-active-li"><span class="mp-nav-icon"><?= $mp_icons['reports']; ?></span> Reports</a><?php endif; ?>
-      <a href="<?= base_url('supplements_workspace/more'); ?>" class="mp-nav-item<?= $mp_open(['supplements_workspace'])?' active':''; ?>"><span class="mp-nav-icon"><i class="fa fa-th-large"></i></span> More</a>
-    </div>
-    <?php endif; ?>
     <?php if($is_building_workspace): ?>
     <?php $sec('Command'); ?>
     <div class="mp-nav-section">
@@ -268,7 +253,6 @@ $mp_icons = [
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#18A66A;"><?= $mp_icons['finance']; ?></span> Finance <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
         <?php if($CI->permissions('sales_view')): ?><a href="<?= base_url('sales'); ?>" class="mp-nav-item sales-list-active-li"><span class="mp-nav-icon"><?= $mp_icons['sales']; ?></span> Invoices &amp; Collections</a><?php endif; ?>
-        <?php if($CI->permissions('accounts_view')): ?><a href="<?= base_url('accounts/settlements'); ?>" class="mp-nav-item accounts-settlements-active-li"><span class="mp-nav-icon"><i class="fa fa-bank"></i></span> Settlements</a><?php endif; ?>
         <?php if($CI->permissions('profit_report')): ?><a href="<?= base_url('reports/profit_loss'); ?>" class="mp-nav-item report-profit-loss-active-li"><span class="mp-nav-icon"><i class="fa fa-pie-chart"></i></span> Project Costing</a><?php endif; ?>
         <?php if($CI->permissions('sales_report')): ?><a href="<?= base_url('reports/sales_and_payments'); ?>" class="mp-nav-item report-sales-and-payments-active-li"><span class="mp-nav-icon"><?= $mp_icons['reports']; ?></span> Financial Reports</a><?php endif; ?>
       </div>
@@ -531,11 +515,10 @@ $mp_icons = [
     <?php endif; ?>
 
     <!-- Sales -->
-    <?php if((!$is_creator) && ($CI->permissions('pos') || $CI->permissions('sales_add') || $CI->permissions('sales_view') || $CI->permissions('sales_return_view') || $CI->permissions('quotation_add') || $CI->permissions('quotation_view') || ($is_oil_processing && $CI->permissions('tax_view')))): ?>
+    <?php if((!$is_creator) && ($CI->permissions('sales_add') || $CI->permissions('sales_view') || $CI->permissions('sales_return_view') || $CI->permissions('quotation_add') || $CI->permissions('quotation_view') || ($is_oil_processing && $CI->permissions('tax_view')))): ?>
     <div class="mp-nav-section"><div class="mp-nav-group" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#F97316;"><?= $mp_icons['sales']; ?></span> Sales <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
-        <?php if($CI->permissions('pos') && !$is_building_workspace && !$is_printing && !$is_oil_processing): ?><a href="<?= base_url('pos'); ?>" class="mp-nav-item pos-active-li"><span class="mp-nav-icon"><?= $mp_icons['pos']; ?></span> POS Checkout</a><?php endif; ?>
         <?php if($CI->permissions('sales_add')): ?><a href="<?= base_url('sales/add'); ?>" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['plus']; ?></span> <?= $is_oil_processing ? 'New Customer Invoice' : 'New Sale'; ?></a><?php endif; ?>
         <?php if($CI->permissions('sales_view')): ?><a href="<?= base_url('sales'); ?>" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= $is_oil_processing ? 'Customer Invoices' : 'Sales History'; ?></a><?php endif; ?>
         <?php if($CI->permissions('sales_payment_view')): ?><a href="<?= base_url('sales_payments/'); ?>" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Sales Payments</a><?php endif; ?>
@@ -650,11 +633,10 @@ $mp_icons = [
     <?php endif; ?>
 
     <!-- Customers -->
-    <?php if((!$is_creator) && ($CI->permissions('customers_add') || $CI->permissions('customers_view') || $CI->permissions('suppliers_add') || $CI->permissions('suppliers_view') || $CI->permissions('import_customers') || $CI->permissions('import_suppliers') || $CI->permissions('cust_adv_payments_add') || $CI->permissions('cust_adv_payments_view') || (mp_feature_enabled('leads') && $CI->permissions('leads_view')) || (is_cashier() && $CI->permissions('pos')))): ?>
+    <?php if((!$is_creator) && ($CI->permissions('customers_add') || $CI->permissions('customers_view') || $CI->permissions('suppliers_add') || $CI->permissions('suppliers_view') || $CI->permissions('import_customers') || $CI->permissions('import_suppliers') || $CI->permissions('cust_adv_payments_add') || $CI->permissions('cust_adv_payments_view') || (mp_feature_enabled('leads') && $CI->permissions('leads_view')))): ?>
     <div class="mp-nav-section"><div class="mp-nav-group<?= $mp_open(['customers','customer_groups']) ? ' open' : ''; ?>" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#7C3AED;"><?= $mp_icons['customers']; ?></span> <?= mp_label('customer'); ?>s <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
-        <?php if(is_cashier() && $CI->permissions('pos')): ?><a href="<?= base_url('customers'); ?>" class="mp-nav-item customers_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Customers</a><?php endif; ?>
         <?php if($CI->permissions('customers_add')): ?><a href="<?= base_url('customers/add'); ?>" class="mp-nav-item customers_add-active-li"><span class="mp-nav-icon"><?= $mp_icons['plus']; ?></span> New <?= mp_label('customer'); ?></a><?php endif; ?>
         <?php if($CI->permissions('customers_view')): ?><a href="<?= base_url('customers'); ?>" class="mp-nav-item customers_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= mp_label('customer'); ?> List</a><?php endif; ?>
         <?php if($CI->permissions('customers_view')): ?><a href="<?= base_url('customer_groups'); ?>" class="mp-nav-item customer_groups-active-li<?= $mp_open(['customer_groups']) ? ' active' : ''; ?>"><span class="mp-nav-icon"><i class="fa fa-tags"></i></span> Customer Pricing Groups</a><?php endif; ?>
@@ -677,7 +659,7 @@ $mp_icons = [
           // this reads as (!$is_creator && accounts_add) || expense_view || ...
           // — every permission after the first escapes the guard, and the group
           // shows for anyone holding it. ?>
-    <?php if((!$is_creator) && (((($CI->permissions('accounts_add') || $CI->permissions('accounts_view') || $CI->permissions('journal_add') || $CI->permissions('journal_view') || $CI->permissions('money_transfer_view') || $CI->permissions('money_deposit_view') || $CI->permissions('cash_transactions')) && accounts_module()) || $CI->permissions('accounts_view')) || $CI->permissions('expense_view') || $CI->permissions('expense_category_view') || $CI->permissions('tills_view'))): ?>
+    <?php if((!$is_creator) && ((($CI->permissions('accounts_add') || $CI->permissions('accounts_view') || $CI->permissions('journal_add') || $CI->permissions('journal_view') || $CI->permissions('money_transfer_view') || $CI->permissions('money_deposit_view') || $CI->permissions('cash_transactions')) && accounts_module()) || $CI->permissions('expense_view') || $CI->permissions('expense_category_view') || $CI->permissions('tills_view'))): ?>
     <div class="mp-nav-section"><div class="mp-nav-group" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#E11D48;"><?= $mp_icons['finance']; ?></span> Finance <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
@@ -688,7 +670,6 @@ $mp_icons = [
           <?php if($CI->permissions('money_deposit_view')): ?><a href="<?= base_url('money_deposit'); ?>" class="mp-nav-item money_deposit_list-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Deposits</a><?php endif; ?>
           <?php if($CI->permissions('cash_transactions')): ?><a href="<?= base_url('accounts/cash_transactions'); ?>" class="mp-nav-item cash_transactions-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Cash Transactions</a><?php endif; ?>
         <?php endif; ?>
-        <?php if($CI->permissions('accounts_view')): ?><a href="<?= base_url('accounts/settlements'); ?>" class="mp-nav-item accounts-settlements-active-li"><span class="mp-nav-icon"><i class="fa fa-bank"></i></span> Settlements</a><?php endif; ?>
         <?php if($CI->permissions('tills_view')): ?><a href="<?= base_url('tills'); ?>" class="mp-nav-item tills-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Tills</a><?php endif; ?>
         <?php if($CI->permissions('expense_view')): ?><a href="<?= base_url('expense'); ?>" class="mp-nav-item expense-list-active-li"><span class="mp-nav-icon"><i class="fa fa-credit-card"></i></span> Expense List</a><?php endif; ?>
         <?php if($CI->permissions('expense_category_view')): ?><a href="<?= base_url('expense/category'); ?>" class="mp-nav-item expense-category-list-active-li"><span class="mp-nav-icon"><i class="fa fa-tags"></i></span> Expense Categories</a><?php endif; ?>
@@ -696,23 +677,8 @@ $mp_icons = [
     </div></div>
     <?php endif; ?>
 
-    <?php if(!mp_is_central() && (is_business_owner() || is_store_admin() || is_admin() || (function_exists('is_store_owner_account') && is_store_owner_account()) || $CI->permissions('send_email') || $CI->permissions('send_sms'))): ?>
-    <?php $aiAdsOpen=$CI->uri->segment(1)==='marketing'&&$CI->uri->segment(2)==='ai_ads'; ?>
-    <div class="mp-nav-section"><div class="mp-nav-group <?= $aiAdsOpen?'open':''; ?>" onclick="this.classList.toggle('open')">
-      <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#5B35C5;"><i class="fa fa-bullhorn"></i></span> AI Ads <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
-      <div class="mp-nav-submenu">
-        <a href="<?= base_url('marketing/ai_ads'); ?>" class="mp-nav-item ai-ads-overview-active-li"><span class="mp-nav-icon"><?= $mp_icons['dashboard']; ?></span> Overview</a>
-        <a href="<?= base_url('marketing/ai_ads/connection'); ?>" class="mp-nav-item ai-ads-connection-active-li"><span class="mp-nav-icon"><i class="fa fa-facebook-square"></i></span> Meta Connection</a>
-        <a href="<?= base_url('marketing/ai_ads/plans'); ?>" class="mp-nav-item ai-ads-plans-active-li"><span class="mp-nav-icon"><i class="fa fa-credit-card"></i></span> Plan &amp; Usage</a>
-        <a href="<?= base_url('marketing/ai_ads/create'); ?>" class="mp-nav-item ai-ads-create-active-li"><span class="mp-nav-icon"><i class="fa fa-plus-circle"></i></span> Create Ad</a>
-        <a href="<?= base_url('marketing/ai_ads/creative'); ?>" class="mp-nav-item ai-ads-creative-active-li"><span class="mp-nav-icon"><i class="fa fa-picture-o"></i></span> Creative Studio</a>
-        <a href="<?= base_url('marketing/ai_ads/campaigns'); ?>" class="mp-nav-item ai-ads-campaigns-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Campaigns &amp; Results</a>
-      </div>
-    </div></div>
-    <?php endif; ?>
-
     <!-- Marketing -->
-    <?php if((!$is_creator) && !$is_oil_processing && ((is_business_owner() || is_store_admin() || is_admin() || $CI->permissions('discountCouponView') || $CI->permissions('customerCouponView') || $CI->permissions('send_email') || $CI->permissions('send_sms') || $CI->permissions('customers_view')) || ($CI->permissions('loyalty_view') && mp_feature_enabled('loyalty')) || ($CI->permissions('gift_cards_view') && mp_feature_enabled('gift_cards')) || ($CI->permissions('store_credit_view') && mp_feature_enabled('store_credit')))): ?>
+    <?php if((!$is_creator) && !$is_oil_processing && (($CI->permissions('discountCouponView') || $CI->permissions('customerCouponView') || $CI->permissions('send_email') || $CI->permissions('send_sms') || $CI->permissions('customers_view')) || ($CI->permissions('loyalty_view') && mp_feature_enabled('loyalty')) || ($CI->permissions('gift_cards_view') && mp_feature_enabled('gift_cards')) || ($CI->permissions('store_credit_view') && mp_feature_enabled('store_credit')))): ?>
     <div class="mp-nav-section"><div class="mp-nav-group" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#C026D3;"><?= $mp_icons['marketing']; ?></span> Marketing <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
@@ -847,9 +813,8 @@ $mp_icons = [
           <a href="<?= base_url('online_store/testimonials'); ?>" class="mp-nav-item online_store-testimonials-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Testimonials</a>
           <a href="<?= base_url('online_store/instagram'); ?>" class="mp-nav-item online_store-instagram-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Instagram</a>
           <a href="<?= base_url('online_store/journal'); ?>" class="mp-nav-item online_store-journal-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= $is_building_workspace ? 'Applications, projects &amp; insights' : 'Journal articles'; ?></a>
-          <?php if($is_building_workspace || $is_lumiere_workspace): ?><a href="<?= base_url('online_store/theme_content'); ?>" class="mp-nav-item online_store-theme_content-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Theme content</a><?php endif; ?>
+          <?php if($is_building_workspace): ?><a href="<?= base_url('online_store/theme_content'); ?>" class="mp-nav-item online_store-theme_content-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Theme content</a><?php endif; ?>
           <a href="<?= base_url('online_store/content_settings'); ?>" class="mp-nav-item online_store-content_settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Store pages &amp; product features</a>
-          <a href="<?= base_url('online_store/how_to_order'); ?>" class="mp-nav-item online_store-how_to_order-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> How to order</a>
           <a href="<?= base_url('online_store/faqs'); ?>" class="mp-nav-item online_store-faqs-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> FAQs</a>
           <div class="mp-nav-subhead">Configuration</div>
           <a href="<?= base_url('online_store/appearance'); ?>" class="mp-nav-item online_store-appearance-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Appearance</a>
@@ -931,7 +896,7 @@ $mp_icons = [
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#0057FF;"><i class="fa fa-question-circle"></i></span> Help <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
         <a href="<?= base_url('dashboard/help'); ?>" class="mp-nav-item help-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Help Center</a>
-        <?php if($sidebar_industry_guide && !$is_central_install): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Industry Guide</a><?php endif; ?>
+        <?php if($sidebar_industry_guide): ?><a href="<?= base_url('docs/product-design/customer-guide/'.$sidebar_industry_guide['file']); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Industry Guide</a><?php endif; ?>
         <a href="<?= base_url('docs/product-design/customer-guide/index.html?industry='.rawurlencode($industry)); ?>" target="_blank" rel="noopener" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Customer Guide</a>
         <a href="<?= base_url('dashboard/support'); ?>" class="mp-nav-item support-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Support</a>
         <a href="<?= base_url('support/chat'); ?>" class="mp-nav-item support-chat-active-li"><span class="mp-nav-icon"><i class="fa fa-comment"></i></span> Live Chat</a>
@@ -989,17 +954,13 @@ $mp_icons = [
         <?php if($CI->permissions('units_view')): ?><a href="<?= base_url('units/'); ?>" class="mp-nav-item units-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Units List</a><?php endif; ?>
         <?php if($CI->permissions('payment_types_view')): ?><a href="<?= base_url('payment_types/'); ?>" class="mp-nav-item payment_types-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Payment Types</a><?php endif; ?>
         <?php if($CI->permissions('payment_modes_view')): ?><a href="<?= base_url('payment_modes/'); ?>" class="mp-nav-item payment_modes-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Payment Modes</a><?php endif; ?>
-        <?php if($CI->permissions('paystack_settings')): ?><a href="<?= base_url('paystack/settings'); ?>" class="mp-nav-item paystack-settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> MartPoint Pay</a><?php endif; ?>
-        <?php if($CI->permissions('paystack_settings') && function_exists('mp_is_central') && mp_is_central()): ?><a href="<?= base_url('payment_pricing/overview'); ?>" class="mp-nav-item payment-pricing-overview-active-li"><span class="mp-nav-icon"><i class="fa fa-line-chart"></i></span> MartPoint Pay Overview</a><?php endif; ?>
+        <?php if($CI->permissions('paystack_settings')): ?><a href="<?= base_url('paystack/settings'); ?>" class="mp-nav-item paystack-settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Paystack Settings</a><?php endif; ?>
         <?php if($CI->permissions('monnify_settings')): ?><a href="<?= base_url('monnify/settings'); ?>" class="mp-nav-item monnify-settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Monnify Settings</a><?php endif; ?>
-        <?php if($CI->permissions('nomba_settings')): ?><a href="<?= base_url('nomba/settings'); ?>" class="mp-nav-item nomba-settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Nomba Settings</a><?php endif; ?>
-        <?php if($CI->permissions('payaza_settings')): ?><a href="<?= base_url('payaza/settings'); ?>" class="mp-nav-item payaza-settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Payaza Settings</a><?php endif; ?>
         <?php if($CI->permissions('expiry_settings') && mp_feature_enabled('expiry_tracking')): ?><a href="<?= base_url('expiry_settings'); ?>" class="mp-nav-item expiry-settings-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Expiry Settings</a><?php endif; ?>
         <?php if($this->session->userdata('role_id') == 1 || is_store_admin()): ?>
           <a href="<?= base_url('currency/view'); ?>" class="mp-nav-item currency-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Currency List</a>
         <?php endif; ?>
         <?php if($CI->permissions('database_backup')): ?><a href="<?= base_url('users/dbbackup'); ?>" class="mp-nav-item dbbackup-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Database Backup</a><?php endif; ?>
-        <?php if($CI->permissions('license_management')): ?><a href="<?= base_url('subscription_license'); ?>" class="mp-nav-item subscription-license-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> License &amp; Usage</a><?php endif; ?>
         <?php if($CI->permissions('system_updates')): ?><a href="<?= base_url('system_updates'); ?>" class="mp-nav-item system-updates-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> System Update</a><?php endif; ?>
         <?php if($CI->permissions('permission_audit')): ?><a href="<?= base_url('permission_audit'); ?>" class="mp-nav-item permission-audit-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Permission Audit</a><?php endif; ?>
         <?php if($CI->permissions('countries_view')): ?><a href="<?= base_url('country'); ?>" class="mp-nav-item country-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Countries</a><?php endif; ?>
@@ -1024,20 +985,17 @@ $mp_icons = [
 
     <!-- Central — vendor tooling, only renders on the central install -->
     <?php if ($is_central): ?>
-    <div class="mp-nav-section"><a href="<?= base_url('fleet'); ?>" class="mp-nav-item fleet-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Fleet Manager</a></div>
     <div class="mp-nav-section"><div class="mp-nav-group open" onclick="this.classList.toggle('open')">
       <div class="mp-nav-group-toggle"><span class="mp-nav-icon" style="color:#0057FF;"><i class="fa fa-globe"></i></span> Central <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
       <div class="mp-nav-submenu">
+        <a href="<?= base_url('fleet'); ?>" class="mp-nav-item fleet-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Fleet Manager</a>
         <a href="<?= base_url('manifest'); ?>" class="mp-nav-item manifest-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Manifest Generator</a>
-        <a href="<?= base_url('release'); ?>" class="mp-nav-item release-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Build Release</a>
         <a href="<?= base_url('communications_admin'); ?>" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Communications</a>
         <a href="<?= base_url('messaging_admin'); ?>" class="mp-nav-item messaging_admin-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Messaging usage &amp; credits</a>
-        <?php if(function_exists('special_access') && special_access()): ?>
-        <a href="<?= base_url('marketing/ai_ads/platform'); ?>" class="mp-nav-item marketing-ai-ads-active-li"><span class="mp-nav-icon"><i class="fa fa-bullhorn"></i></span> AI Ads Operations</a>
-        <?php endif; ?>
+        <a href="<?= base_url('release'); ?>" class="mp-nav-item release-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Build Release</a>
+        <a href="<?= base_url('users/password_reset'); ?>" class="mp-nav-item change-password-active-li"><span class="mp-nav-icon"><i class="fa fa-lock"></i></span> Change Password</a>
       </div>
     </div></div>
-    <div class="mp-nav-section"><a href="<?= base_url('users/password_reset'); ?>" class="mp-nav-item change-password-active-li"><span class="mp-nav-icon"><i class="fa fa-lock"></i></span> Change Password</a></div>
     <?php endif; ?>
 
     <div class="mp-nav-spacer"></div>

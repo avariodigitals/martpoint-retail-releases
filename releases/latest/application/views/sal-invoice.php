@@ -102,51 +102,9 @@ $shipping_state='';
 $shipping_city='';
 $shipping_address='';
 $shipping_postcode='';
-$sale_shippingaddress_id = 0;
-$online_order_address = '';
-$invoice_store_id = (int)($res3->store_id ?? get_current_store_id());
-if($this->db->field_exists('shippingaddress_id', 'db_sales')){
-  $saleAddressRow = $this->db->select('shippingaddress_id')->where('id', (int)$sales_id)
-    ->where('store_id', $invoice_store_id)->get('db_sales')->row();
-  $sale_shippingaddress_id = (int)($saleAddressRow->shippingaddress_id ?? 0);
-}
-// The checkout/WhatsApp address belongs to this order. Resolve it by the
-// strongest available link first, then use legacy order-code links.
-if($this->db->table_exists('db_online_orders') && $this->db->field_exists('customer_address', 'db_online_orders')){
-  $onlineOrderRow = null;
-  if($this->db->field_exists('online_order_id', 'db_sales')){
-    $saleOrderRow = $this->db->select('online_order_id')->where('id', (int)$sales_id)
-      ->where('store_id', $invoice_store_id)->get('db_sales')->row();
-    $onlineOrderId = (int)($saleOrderRow->online_order_id ?? 0);
-    if($onlineOrderId > 0){
-      $onlineOrderRow = $this->db->select('customer_address')->where('id', $onlineOrderId)
-        ->where('store_id', $invoice_store_id)->get('db_online_orders')->row();
-    }
-  }
-  if(!$onlineOrderRow && $this->db->field_exists('sales_id', 'db_online_orders')){
-    $onlineOrderRow = $this->db->select('customer_address')->where('sales_id', (int)$sales_id)
-      ->where('store_id', $invoice_store_id)->order_by('id', 'desc')->limit(1)->get('db_online_orders')->row();
-  }
-  if(!$onlineOrderRow && $this->db->field_exists('order_code', 'db_online_orders')){
-    $orderCodes = array_values(array_unique(array_filter([
-      trim((string)($res3->sales_code ?? '')),
-      trim((string)($res3->reference_no ?? ''))
-    ])));
-    if($orderCodes){
-      $legacyQuery = $this->db->select('customer_address')->where('store_id', $invoice_store_id)
-        ->where_in('order_code', $orderCodes);
-      if($this->db->field_exists('sales_id', 'db_online_orders')){
-        $legacyQuery->group_start()->where('sales_id', 0)->or_where('sales_id IS NULL', null, false)->group_end();
-      }
-      $onlineOrderRow = $legacyQuery->order_by('id', 'desc')->limit(1)->get('db_online_orders')->row();
-    }
-  }
-  $online_order_address = trim((string)($onlineOrderRow->customer_address ?? ''));
-}
-$shippingaddress_id = $sale_shippingaddress_id > 0 ? $sale_shippingaddress_id : (int)($res3->shippingaddress_id ?? 0);
-if($shippingaddress_id > 0 && $this->db->table_exists('db_shippingaddress')){
+if(!empty($res3->shippingaddress_id)){
     $Q2 = $this->db->select("c.country,s.state,a.city,a.postcode,a.address")
-                    ->where("a.id",$shippingaddress_id)
+                    ->where("a.id",$res3->shippingaddress_id)
                     ->from("db_shippingaddress a")
                     ->join("db_country c","c.id = a.country_id",'left')
                     ->join("db_states s","s.id = a.state_id",'left')
@@ -159,12 +117,6 @@ if($shippingaddress_id > 0 && $this->db->table_exists('db_shippingaddress')){
       $shipping_postcode=$Q2->row()->postcode;
     }
   }
-if($online_order_address !== ''){
-  $shipping_address = $online_order_address;
-  // The order address is a complete free-text checkout address. Do not append
-  // location parts from an older address-book entry to it.
-  $shipping_country = $shipping_state = $shipping_city = $shipping_postcode = '';
-}
 
 $str2 = ($pos==1) ? 'pos/edit/' : 'sales/update/';
 ?>
@@ -215,8 +167,6 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'sales/update/';
 $workflowRow=$CI->db->where('id',(int)$sales_id)->get('db_sales')->row();
 $invoiceDocumentState=$CI->invoice_workflow->status($workflowRow);
 $invoiceIsDraft=$invoiceDocumentState==='draft';
-$invoiceIsCancelled=$invoiceDocumentState==='cancelled';
-if($invoiceIsCancelled) $payment_status='Cancelled';
 ?>
 <div class="mp-page-head">
   <div>
@@ -225,7 +175,7 @@ if($invoiceIsCancelled) $payment_status='Cancelled';
     <div class="mp-page-sub"><?= show_date($sales_date); ?> <?= $created_time; ?> &middot; <?= $this->lang->line('payment_status'); ?>: <?= ucfirst($payment_status); ?> &middot; Document: <?= ucfirst($invoiceDocumentState); ?></div>
   </div>
   <div class="mp-quick-actions">
-    <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
+    <?php if(!$invoiceIsDraft && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
       <button type="button" class="mp-qa-btn" onclick="pay_now(<?= (int)$sales_id; ?>)">Record payment</button>
     <?php endif; ?>
     <?php if($invoiceIsDraft && $CI->permissions('sales_payment_add') && $CI->permissions('sales_edit')): ?>
@@ -246,7 +196,6 @@ if($invoiceIsCancelled) $payment_status='Cancelled';
     <a href="<?= base_url('pdf/sales/'.$sales_id); ?>" target="_blank" class="mp-qa-btn"><i class="fa fa-file-pdf-o"></i> PDF</a>
   </div>
 </div>
-<?php if($invoiceIsCancelled): ?><div class="invoice-account-summary"><strong>Invoice cancelled</strong><span><?= htmlspecialchars((string)($workflowRow->cancel_reason ?? 'No reason recorded.'),ENT_QUOTES,'UTF-8'); ?></span></div><?php endif; ?>
 
 <div class="mp-section">
   <div class="mp-card-form" id="printableArea">

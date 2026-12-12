@@ -2577,6 +2577,7 @@ class Storefront extends CI_Controller {
 				'gateway'=>$existingGateway,
 				'order_id'=>(int)$orderId, 'order_code'=>$existing->order_code,
 				'approval_url'=>$pendingApproval,'redirect_url'=>$pendingApproval?:($pendingMonnifyUrl ?: ($pendingNombaUrl ?: $this->_orderReceivedUrl($existing))),
+				'whatsapp_url'=>(($existing->payment_method ?? '') === 'whatsapp' ? $this->_whatsappOrderUrl($existing, $settings) : ''),
 				'message'=>'This order was already received.', 'csrf_hash'=>$this->security->get_csrf_hash()]);
 			return;
 		}
@@ -2799,9 +2800,34 @@ class Storefront extends CI_Controller {
 			'order_id' => $orderId,
 			'order_code' => $order->order_code,
 			'redirect_url' => mp_storefront_url($settings->store_slug ?? '', 'order_received/' . $order->order_code),
+			'whatsapp_url' => ($paymentMethod === 'whatsapp' ? $this->_whatsappOrderUrl($order, $settings) : ''),
 			'message' => $appointmentRequest ? 'Appointment request received.' : 'Order placed successfully!',
 			'csrf_hash' => $this->security->get_csrf_hash(),
 		]);
+	}
+
+	/** Build the click-to-chat handoff from the saved, store-scoped order. */
+	private function _whatsappOrderUrl($order, $settings){
+		$number = preg_replace('/[^0-9]/', '', (string)($settings->whatsapp_number ?? ''));
+		if($number === '' || !$order) return '';
+		$store = get_store_details((int)$order->store_id);
+		$storeName = (string)($store->store_name ?? $settings->store_name ?? '');
+		$currency = strtoupper((string)($order->transaction_currency ?? $order->base_currency ?? 'NGN'));
+		$items = $this->storefront_model->getOrderItems((int)$order->id);
+		$message = 'Hello ' . $storeName;
+		$message .= ", I am confirming my WhatsApp order.\n\nOrder #" . (string)$order->order_code . "\nItems:\n";
+		foreach((array)$items as $item){
+			$qty = (float)($item->qty ?? $item->quantity ?? 1);
+			$message .= rtrim(rtrim(number_format($qty, 2, '.', ''), '0'), '.') . ' x ' . (string)($item->item_name ?? 'Item')
+				. ' — ' . $currency . ' ' . number_format((float)($item->transaction_total_price ?? $item->total_price ?? 0), 2) . "\n";
+		}
+		$message .= "\nTotal: " . $currency . ' ' . number_format((float)($order->transaction_grand_total ?? $order->grand_total ?? 0), 2);
+		$message .= "\nPayment status: " . ucfirst((string)($order->payment_status ?? 'unpaid'));
+		if(!empty($order->customer_name)) $message .= "\nName: " . (string)$order->customer_name;
+		if(!empty($order->customer_phone)) $message .= "\nPhone: " . (string)$order->customer_phone;
+		if(!empty($order->customer_address)) $message .= "\nAddress: " . (string)$order->customer_address;
+		$message .= "\n\nOrder details: " . $this->_orderReceivedUrl($order);
+		return 'https://wa.me/' . $number . '?text=' . rawurlencode($message);
 	}
 
 	/** Create or safely resume the immutable PayPal quote saved on an order. */
@@ -3214,6 +3240,7 @@ class Storefront extends CI_Controller {
 			'store' => $store,
 			'order' => $order,
 			'items' => $items,
+			'whatsapp_url' => (($order->payment_method ?? '') === 'whatsapp' ? $this->_whatsappOrderUrl($order, $settings) : ''),
 			'download_links' => $downloadLinks,
 			'event_tickets' => $eventTickets,
 			'has_event_line' => $hasEventLine,

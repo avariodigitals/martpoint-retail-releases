@@ -1,10 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<?php $this->load->view('sales/commercial_assets'); ?>
-
   <meta charset="utf-8">
-<?php $this->load->view('comman/app_icons'); ?>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -32,7 +29,6 @@
     .status-paid { background: #D1FAE5; color: #065F46; }
     .status-partial { background: #FFFBEB; color: #B45309; }
     .status-unpaid { background: #FEF2F2; color: #DC2626; }
-    .status-cancelled { background: #F1F5F9; color: #475569; }
     .info-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
     .info-row .label { color: var(--mp-muted); }
     .info-block { margin-bottom: 12px; }
@@ -66,11 +62,11 @@
   </style>
 <?php $this->load->view('mobile/building_commercial_style'); ?>
 </head>
-<body class="mp-document-scope">
+<body>
   <div id="app">
     <section class="screen">
       <div class="topbar">
-        <a href="<?= base_url('mobile/sales_list'); ?>" class="back" aria-label="Back to sales list"><i class="fa fa-chevron-left"></i></a>
+        <a href="<?= base_url('mobile/sale'); ?>" class="back"><i class="fa fa-chevron-left"></i></a>
         <div class="topbar-titles">
           <div class="store-name"><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?></div>
           <h1>Invoice</h1>
@@ -86,13 +82,7 @@
         $ship_sel = $this->db->field_exists('shipping_fee','db_sales')
           ? ',coalesce(b.shipping_fee,0) as shipping_fee,b.shipping_label'
           : ',0 as shipping_fee,null as shipping_label';
-        $online_order_sel = $this->db->field_exists('online_order_id', 'db_sales')
-          ? ',b.online_order_id'
-          : ',NULL AS online_order_id';
-        $sale_shippingaddress_sel = $this->db->field_exists('shippingaddress_id', 'db_sales')
-          ? ',b.shippingaddress_id AS sale_shippingaddress_id'
-          : ',NULL AS sale_shippingaddress_id';
-        $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.quotation_id,b.store_id,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,COALESCE(a.id,b.customer_id) as id,a.opening_balance,a.country_id,a.state_id,a.city,a.postcode,COALESCE(a.address,'') as address,b.sales_date,b.created_time,b.reference_no,b.sales_code,b.sales_status,b.sales_note,b.invoice_terms,coalesce(b.grand_total,0) as grand_total,coalesce(b.subtotal,0) as subtotal,coalesce(b.paid_amount,0) as paid_amount,coalesce(b.other_charges_input,0) as other_charges_input,b.other_charges_tax_id,coalesce(b.other_charges_amt,0) as other_charges_amt,b.discount_to_all_input,b.discount_to_all_type,coalesce(b.tot_discount_to_all_amt,0) as tot_discount_to_all_amt,coalesce(b.round_off,0) as round_off" . $ship_sel . $online_order_sel . $sale_shippingaddress_sel . ",b.payment_status,b.pos FROM db_sales b LEFT JOIN db_customers a ON a.id=b.customer_id WHERE b.id=? AND b.store_id=?", [$sales_id, $store_id]);
+        $q3 = $this->db->query("SELECT b.coupon_id,b.coupon_amt,b.due_date,b.quotation_id,b.store_id,b.customer_id,COALESCE(a.customer_name,'Walk-in Customer') as customer_name,a.mobile,a.phone,a.gstin,a.tax_number,a.email,a.shippingaddress_id,COALESCE(a.id,b.customer_id) as id,a.opening_balance,a.country_id,a.state_id,a.city,a.postcode,COALESCE(a.address,'') as address,b.sales_date,b.created_time,b.reference_no,b.sales_code,b.sales_status,b.sales_note,b.invoice_terms,coalesce(b.grand_total,0) as grand_total,coalesce(b.subtotal,0) as subtotal,coalesce(b.paid_amount,0) as paid_amount,coalesce(b.other_charges_input,0) as other_charges_input,b.other_charges_tax_id,coalesce(b.other_charges_amt,0) as other_charges_amt,b.discount_to_all_input,b.discount_to_all_type,coalesce(b.tot_discount_to_all_amt,0) as tot_discount_to_all_amt,coalesce(b.round_off,0) as round_off" . $ship_sel . ",b.payment_status,b.pos FROM db_sales b LEFT JOIN db_customers a ON a.id=b.customer_id WHERE b.id=? AND b.store_id=?", [$sales_id, $store_id]);
         $res3 = $q3->row();
         if(empty($res3) || $res3->store_id != $store_id){
           echo '<div class="card"><div class="empty">Invoice not found. (sales_id=' . $sales_id . ', store_id=' . $store_id . ')</div></div>';
@@ -115,10 +105,6 @@
           $reference_no = $res3->reference_no;
           $sales_code = $res3->sales_code;
           $sales_status = $res3->sales_status;
-          $workflowRow=$this->db->where('id',$sales_id)->where('store_id',$store_id)->get('db_sales')->row();
-          $invoiceIsDraft=$sales_status==='Draft';
-          $invoiceIsCancelled=!empty($workflowRow->cancelled_at) || $sales_status==='Cancelled';
-          $documentState=$invoiceIsCancelled?'cancelled':($invoiceIsDraft?'draft':(($workflowRow->invoice_status ?? '')==='sent'?'sent':'issued'));
           $sales_note = $res3->sales_note;
           $display_sales_note = function_exists('mp_invoice_note_without_dosage')
               ? mp_invoice_note_without_dosage($sales_note)
@@ -150,18 +136,10 @@
           $shipping_fee = (float)($res3->shipping_fee ?? 0);
           $shipping_label = (string)($res3->shipping_label ?? '');
           $payment_status = $res3->payment_status;
-          if($invoiceIsCancelled) $payment_status='Cancelled';
 
           $q1 = $this->db->where('id', $res3->store_id)->get('db_store');
           $res1 = $q1->row();
     $res1 = mp_document_store($res1, 'db_sales', $sales_id);
-          $invoice_bank_account = null;
-          if ($this->db->field_exists('invoice_account_id', 'db_sales') && $this->db->field_exists('bank_account_number', 'ac_accounts')) {
-            $selected = $this->db->select('invoice_account_id')->where('id', (int)$sales_id)->where('store_id', (int)$res3->store_id)->get('db_sales')->row();
-            if ($selected && (int)$selected->invoice_account_id > 0) {
-              $invoice_bank_account = $this->db->where('id', (int)$selected->invoice_account_id)->where('store_id', (int)$res3->store_id)->get('ac_accounts')->row();
-            }
-          }
           $store_name = $res1->store_name ?? '';
           $company_mobile = $res1->mobile ?? '';
           $company_phone = $res1->phone ?? '';
@@ -171,12 +149,9 @@
           $company_gst_no = $res1->gst_no ?? '';
 
           $shipping_country = $shipping_state = $shipping_city = $shipping_address = $shipping_postcode = '';
-          $shippingaddress_id = !empty($res3->sale_shippingaddress_id)
-            ? (int)$res3->sale_shippingaddress_id
-            : (int)($res3->shippingaddress_id ?? 0);
-          if($shippingaddress_id > 0 && $this->db->table_exists('db_shippingaddress')){
+          if(!empty($res3->shippingaddress_id)){
             $Q2 = $this->db->select("c.country,s.state,a.city,a.postcode,a.address")
-                            ->where("a.id", $shippingaddress_id)
+                            ->where("a.id", $res3->shippingaddress_id)
                             ->from("db_shippingaddress a")
                             ->join("db_country c", "c.id = a.country_id", 'left')
                             ->join("db_states s", "s.id = a.state_id", 'left')
@@ -190,57 +165,12 @@
               $shipping_postcode = $r->postcode;
             }
           }
-          // Online storefront and manually created WhatsApp orders keep the
-          // delivery address on db_online_orders. Prefer that order-specific
-          // address over a customer's reusable address-book entry.
-          $online_shipping_address = '';
-          $onlineOrderAddress = null;
-          if($this->db->table_exists('db_online_orders')
-              && $this->db->field_exists('customer_address', 'db_online_orders')){
-            $onlineOrderQuery = $this->db->select('customer_address')->where('store_id', (int)$store_id);
-            if(!empty($res3->online_order_id)){
-              $onlineOrderQuery->where('id', (int)$res3->online_order_id);
-            } elseif($this->db->field_exists('sales_id', 'db_online_orders')) {
-              // Support older linked invoices where only the order's sales_id
-              // was populated.
-              $onlineOrderQuery->where('sales_id', (int)$sales_id);
-            } else {
-              $onlineOrderQuery = null;
-            }
-            $onlineOrderAddress = $onlineOrderQuery ? $onlineOrderQuery->get('db_online_orders')->row() : null;
-            if(!$onlineOrderAddress && $this->db->field_exists('order_code', 'db_online_orders')){
-              $orderCodes = array_unique(array_filter([
-                trim((string)($res3->sales_code ?? '')),
-                trim((string)($res3->reference_no ?? ''))
-              ]));
-              if($orderCodes){
-                $onlineOrderAddress = $this->db->select('customer_address')->where('store_id', (int)$store_id)
-                  ->where_in('order_code', $orderCodes)->order_by('id', 'desc')->limit(1)
-                  ->get('db_online_orders')->row();
-              }
-            }
-            $online_shipping_address = trim((string)($onlineOrderAddress->customer_address ?? ''));
-          }
-          if($online_shipping_address !== ''){
-            $shipping_address = $online_shipping_address;
-            $shipping_city = $shipping_postcode = $shipping_state = $shipping_country = '';
-          }
-          $has_shipping_details = trim(implode(' ', [
-            (string)$shipping_address,
-            (string)$shipping_city,
-            (string)$shipping_postcode,
-            (string)$shipping_state,
-            (string)$shipping_country
-          ])) !== '';
       ?>
 
-      <?php if($this->session->flashdata('success')): ?><div class="card" role="status" style="border-color:#86efac;color:#166534;"><?= htmlspecialchars($this->session->flashdata('success'),ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
-      <?php if($this->session->flashdata('error')): ?><div class="card" role="alert" style="border-color:#fca5a5;color:#991b1b;"><?= htmlspecialchars($this->session->flashdata('error'),ENT_QUOTES,'UTF-8'); ?></div><?php endif; ?>
       <div class="card">
         <div class="invoice-header">
           <div>
             <div class="code">#<?= htmlspecialchars($sales_code); ?></div>
-            <div class="info-row"><span class="label">Document</span><strong><?= ucfirst($documentState); ?></strong></div>
             <div class="info-row" style="margin-top:6px;"><span class="label">Date</span><span><?= show_date($sales_date); ?></span></div>
             <div class="info-row"><span class="label">Due</span><span><?= $due_date; ?></span></div>
             <?php if($reference_no): ?><div class="info-row"><span class="label">Ref</span><span><?= htmlspecialchars($reference_no); ?></span></div><?php endif; ?>
@@ -248,16 +178,6 @@
           <span class="status status-<?= strtolower($payment_status); ?>"><?= $payment_status; ?></span>
         </div>
       </div>
-
-      <?php if($invoice_bank_account && !empty($invoice_bank_account->bank_account_number)): ?>
-      <div class="card">
-        <div class="card-title">Payment account</div>
-        <div class="info-block">
-          <div class="name"><?= htmlspecialchars($invoice_bank_account->account_name, ENT_QUOTES, 'UTF-8'); ?></div>
-          <div class="detail"><?php if(!empty($invoice_bank_account->bank_name)): ?><?= htmlspecialchars($invoice_bank_account->bank_name, ENT_QUOTES, 'UTF-8'); ?><br><?php endif; ?><?= htmlspecialchars($invoice_bank_account->bank_account_name ?: $invoice_bank_account->account_name, ENT_QUOTES, 'UTF-8'); ?><br><strong><?= htmlspecialchars($invoice_bank_account->bank_account_number, ENT_QUOTES, 'UTF-8'); ?></strong></div>
-        </div>
-      </div>
-      <?php endif; ?>
 
       <div class="card">
         <?= mp_document_location_html($res1); ?>
@@ -278,17 +198,10 @@
           <?php if($customer_mobile): ?><div class="detail"><i class="fa fa-phone"></i> <?= htmlspecialchars($customer_mobile); ?></div><?php endif; ?>
           <?php if($customer_email): ?><div class="detail"><i class="fa fa-envelope"></i> <?= htmlspecialchars($customer_email); ?></div><?php endif; ?>
         </div>
-        <?php if($has_shipping_details): ?>
+        <?php if($res3->shippingaddress_id): ?>
         <div class="info-block" style="border-top:1px solid var(--mp-border); padding-top:12px;">
           <div class="name">Shipping</div>
-          <div class="detail"><?php
-            $shipping_lines = array_filter([
-              trim((string)$shipping_address),
-              trim(implode(' ', array_filter([(string)$shipping_city, (string)$shipping_postcode]))),
-              trim(implode(', ', array_filter([(string)$shipping_state, (string)$shipping_country])))
-            ], function($line){ return $line !== ''; });
-            echo nl2br(htmlspecialchars(implode("\n", $shipping_lines), ENT_QUOTES, 'UTF-8'));
-          ?></div>
+          <div class="detail"><?= htmlspecialchars($shipping_address); ?><br><?= htmlspecialchars($shipping_city); ?> <?= htmlspecialchars($shipping_postcode); ?><br><?= htmlspecialchars($shipping_state . ', ' . $shipping_country); ?></div>
         </div>
         <?php endif; ?>
       </div>
@@ -307,7 +220,6 @@
 
           $tot_qty = $tot_tax_amt = $tot_discount_amt = $tot_total_cost = $sum_of_tot_price = 0;
           foreach($q2->result() as $res2):
-                $res2->total_cost=mp_document_line_amount($res2,'sales_qty',$hasLegacyLineAmount);
             $tax_str = ($res2->tax_type == 'Inclusive') ? 'Inc.' : 'Exc.';
             $price_per_unit = $res2->price_per_unit;
             if($res2->tax_type == 'Inclusive'){
@@ -325,7 +237,7 @@
               <span class="item-name"><?= htmlspecialchars($res2->item_name); ?></span>
               <span class="item-qty"><?= format_qty($res2->sales_qty); ?> <?= htmlspecialchars(trim($res2->sold_unit_shortcode ?: $res2->sold_unit_name) ?? ''); ?></span>
             </div>
-            <?= mp_document_description($res2->description); ?>
+            <?php if($res2->description): ?><div style="font-size:12px;color:var(--mp-muted);margin-bottom:6px;"><?= nl2br(htmlspecialchars($res2->description)); ?></div><?php endif; ?>
             <div class="item-row"><span class="label">Unit</span><span><?= store_number_format($price_per_unit); ?></span></div>
             <div class="item-row"><span class="label">Price</span><span><?= store_number_format($tot_price); ?></span></div>
             <div class="item-row"><span class="label">Tax</span><span><?= store_number_format($res2->tax); ?>% <?= htmlspecialchars($res2->tax_name); ?> [<?= $tax_str; ?>]</span></div>
@@ -350,10 +262,9 @@
       </div>
 
       <div class="card">
-        <?php if(!empty($hasLegacyLineAmount)): ?><p class="msg-alert" role="status">An older line-amount formatting error was detected. Line amounts shown here use the saved quantity and unit cost. Payments and the invoice balance have not been changed; an administrator should review the stored line totals.</p><?php endif; ?>
-<div class="card-title">Payments</div>
+        <div class="card-title">Payments</div>
         <?php
-          $q3p = $this->db->where('sales_id', $sales_id)->where('status',1)->get('db_salespayments');
+          $q3p = $this->db->where('sales_id', $sales_id)->get('db_salespayments');
           if($q3p->num_rows() > 0):
             $total_paid = 0;
             foreach($q3p->result() as $res3p):
@@ -377,28 +288,6 @@
       </div>
       <?php endif; ?>
 
-      <?php if($invoiceIsDraft): ?><div class="card" role="status"><strong>DRAFT — NOT ISSUED</strong><p>No payment is due and stock has not been consumed. Edit this draft to issue it.</p></div><?php endif; ?>
-      <?php if($invoiceIsCancelled): ?><div class="card" role="status"><strong>INVOICE CANCELLED</strong><p><?= htmlspecialchars((string)($workflowRow->cancel_reason ?? 'No reason recorded.'),ENT_QUOTES,'UTF-8'); ?></p></div><?php endif; ?>
-      <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && empty($pos) && $CI->permissions('sales_payment_add') && (float)$grand_total>(float)$paid_amount): ?>
-      <div class="card"><a href="<?= base_url('mobile/pay_due/'.$sales_id); ?>" style="display:block;padding:14px;background:var(--mp-primary);color:white;text-align:center;border-radius:12px;font-weight:700;">Record payment</a></div>
-      <?php endif; ?>
-      <?php if($invoiceIsDraft && $CI->permissions('sales_payment_add') && $CI->permissions('sales_edit')): ?>
-      <div class="card"><a href="<?= base_url('sales/update/'.(int)$sales_id.'?record_payment=1'); ?>" style="display:block;padding:14px;background:var(--mp-primary);color:white;text-align:center;border-radius:12px;font-weight:700;">Issue &amp; record payment</a></div>
-      <?php endif; ?>
-      <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && empty($pos) && $documentState!=='sent' && $CI->permissions('sales_edit')): ?>
-      <div class="card"><?= form_open('sales/mark_sent'); ?><input type="hidden" name="sales_id" value="<?= (int)$sales_id; ?>"><input type="hidden" name="mobile" value="1"><button type="submit" style="padding:12px;border:1px solid var(--mp-border);border-radius:12px;background:white;">Mark as sent / shared</button><?= form_close(); ?></div>
-      <?php endif; ?>
-      <?php if(!$invoiceIsDraft && !$invoiceIsCancelled && $sales_status==='Final' && !$pos && $payment_status==='Unpaid' && (float)$paid_amount<=0 && empty($workflowRow->online_order_id) && $CI->permissions('sales_edit')): ?>
-      <div class="card">
-        <div class="card-title">Cancel unpaid invoice</div>
-        <?= form_open('sales/cancel_invoice', ['onsubmit' => "return confirm('Cancel this invoice and return its stock?');"]); ?>
-        <input type="hidden" name="id" value="<?= (int)$sales_id; ?>"><input type="hidden" name="mobile" value="1">
-        <label for="invoice_cancel_reason">Reason</label>
-        <textarea id="invoice_cancel_reason" name="reason" required maxlength="255" style="display:block;width:100%;min-height:84px;margin:6px 0 12px;padding:10px;border:1px solid var(--mp-border);border-radius:10px;"></textarea>
-        <button type="submit" style="padding:12px 16px;border:0;border-radius:10px;background:#b42318;color:#fff;font-weight:700;">Cancel invoice</button>
-        <?= form_close(); ?>
-      </div>
-      <?php endif; ?>
       <?php if(!$is_cashier): ?>
       <div class="actions">
         <?php if($CI->permissions('sales_edit')): ?>
@@ -408,7 +297,7 @@
         <a href="<?= base_url('pdf/sales/' . $sales_id); ?>" target="_blank" class="btn-pdf"><i class="fa fa-file-pdf-o"></i> PDF</a>
         <?php $wa_share = get_whatsapp_share_url('sales', $sales_id); ?>
         <a href="<?= $wa_share['url']; ?>" target="_blank" class="btn-whatsapp"><i class="fa fa-whatsapp"></i> Share</a>
-        <?php if(!$invoiceIsDraft && $CI->permissions('sales_return_add')): ?>
+        <?php if($CI->permissions('sales_return_add')): ?>
           <a href="<?= base_url('mobile/sales_return_form/' . $sales_id); ?>" class="btn-return" style="grid-column: span 2;"><i class="fa fa-undo"></i> Sales Return</a>
         <?php endif; ?>
       </div>
