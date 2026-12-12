@@ -863,4 +863,8 @@ return [
 	'4.0.9.374v' => '4.0.9.374_unpaid_sale_cancellation_sync.sql',
 	// POS price/discount consistency, mobile account avatar, customer quick-create settings and Central navigation.
 	'4.0.9.375v' => '4.0.9.375_pos_customer_fields_and_central_navigation.sql',
+	// Keep POS customer email and address preferences visible in Business Profile.
+	'4.0.9.376v' => '4.0.9.376_pos_customer_fields_feature_flags.sql',
+	// Void cancelled unpaid invoices and keep retail catalogue pricing consistent across desktop and mobile.
+	'4.0.9.377v' => '4.0.9.377_void_invoices_and_retail_catalogue.sql',
 ];

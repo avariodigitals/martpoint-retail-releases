@@ -1624,10 +1624,20 @@ class Sales_model extends CI_Model {
 		if(function_exists('mp_release_sale_barcodes')) mp_release_sale_barcodes($sale_id);
 		if(function_exists('mp_unregister_equipment_for_sale')) mp_unregister_equipment_for_sale($sale_id);
 
+		$cancelFields = 'sales_status = ?, payment_status = ?, cancelled_at = NOW(), cancelled_by = ?, cancel_reason = ?';
+		if($this->db->field_exists('invoice_status','db_sales')){
+			$cancelFields .= ', invoice_status = ?';
+		}
+		$cancelValues = ['Cancelled','Cancelled',(string)$this->session->userdata('inv_userid'),mb_substr($reason,0,255)];
+		if($this->db->field_exists('invoice_status','db_sales')){
+			$cancelValues[] = 'void';
+		}
+		$cancelValues[] = $sale_id;
+		$cancelValues[] = (int)get_current_store_id();
 		$updated=$this->db->query(
-			'UPDATE db_sales SET sales_status = ?, cancelled_at = NOW(), cancelled_by = ?, cancel_reason = ?
+			'UPDATE db_sales SET '.$cancelFields.'
 			 WHERE id = ? AND store_id = ? AND sales_status = ? AND paid_amount = 0 LIMIT 1',
-			['Cancelled',(string)$this->session->userdata('inv_userid'),mb_substr($reason,0,255),$sale_id,(int)get_current_store_id(),'Final']
+			array_merge($cancelValues,['Final'])
 		);
 		if(!$updated || $this->db->affected_rows()!==1){
 			$this->db->trans_rollback();
@@ -1654,16 +1664,25 @@ class Sales_model extends CI_Model {
 				}
 			}
 		}
-		if(!empty($sale->customer_id) && !$this->update_sales_payment_status_by_sales_id($sale_id,(int)$sale->customer_id)){
-			$this->db->trans_rollback();
-			return ['ok'=>false,'message'=>'Customer balance could not be updated. Nothing was changed.'];
+		if(!empty($sale->customer_id)){
+			$balanceUpdated=$this->db->query(
+				"UPDATE db_customers SET sales_due = (
+					SELECT COALESCE(SUM(grand_total),0) - COALESCE(SUM(paid_amount),0)
+					FROM db_sales WHERE customer_id = ? AND store_id = ? AND sales_status IN ('Final','Opening')
+				) WHERE id = ? AND store_id = ?",
+				[(int)$sale->customer_id,(int)get_current_store_id(),(int)$sale->customer_id,(int)get_current_store_id()]
+			);
+			if(!$balanceUpdated){
+				$this->db->trans_rollback();
+				return ['ok'=>false,'message'=>'Customer balance could not be updated. Nothing was changed.'];
+			}
 		}
 		if($this->db->trans_status()===FALSE){
 			$this->db->trans_rollback();
 			return ['ok'=>false,'message'=>'The invoice could not be cancelled. Nothing was changed.'];
 		}
 		$this->db->trans_commit();
-		return ['ok'=>true,'message'=>'Invoice cancelled. The record is preserved and its stock has been returned.'];
+		return ['ok'=>true,'message'=>'Invoice voided. It is removed from the customer balance and its stock has been returned.'];
 	}
 
 	public function delete_sales($ids){

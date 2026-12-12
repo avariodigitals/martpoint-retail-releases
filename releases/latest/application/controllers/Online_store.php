@@ -962,6 +962,13 @@ class Online_store extends MY_Controller {
 				$linkedSale = $this->db->select('id,sales_status')->where('store_id',(int)$order->store_id)
 					->where('online_order_id',$orderId)->order_by('id','DESC')->limit(1)->get('db_sales')->row();
 			}
+			if(!$linkedSale){
+				$salesCode = substr(trim((string)($order->order_code ?? '')),0,50);
+				if($salesCode !== ''){
+					$linkedSale = $this->db->select('id,sales_status')->where('store_id',(int)$order->store_id)
+						->where('sales_code',$salesCode)->order_by('id','DESC')->limit(1)->get('db_sales')->row();
+				}
+			}
 			if($linkedSale && (string)$linkedSale->sales_status==='Final'
 				&& (is_cashier() || !$this->permissions('sales_delete'))){
 				echo json_encode(['status'=>'error','message'=>'You do not have permission to cancel this order’s sales invoice. Ask an authorised manager.']);

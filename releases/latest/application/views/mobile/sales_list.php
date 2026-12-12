@@ -44,6 +44,7 @@
     .badge.partially-paid { background: #FEF3C7; color: #B45309; }
     .badge.failed { background: #FEE2E2; color: #B91C1B; }
     .badge.refunded { background: #E0E7FF; color: #3730A3; }
+    .badge.cancelled { background: #E2E8F0; color: #475569; }
     .badge.order-status { background: #DBEAFE; color: #1D4ED8; }
     .row-between { display: flex; justify-content: space-between; align-items: flex-start; }
     .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px; background: #fff; border-top: 1px solid var(--mp-border); display: flex; justify-content: space-around; padding: 8px 0 calc(8px + var(--safe-bottom)); z-index: 1000; }
@@ -148,14 +149,16 @@
             }
             $payment_status = strtolower(trim((string)($r->online_payment_status ?? '')));
             if($payment_status === '') $payment_status = strtolower(trim((string)($r->payment_status ?? 'unpaid')));
-            $payment_label = ucwords(str_replace('_', ' ', $payment_status));
-            $payment_map = ['paid' => 'paid', 'partial' => 'partial', 'partially_paid' => 'partially-paid', 'unpaid' => 'unpaid', 'failed' => 'failed', 'refunded' => 'refunded'];
-            $payment_class = $payment_map[$payment_status] ?? 'unpaid';
-            $due = (float)$r->grand_total - (float)$r->paid_amount;
             $sale_state = trim((string)($r->sales_status ?? ''));
-            $document_label = $sale_state === 'Opening' ? 'Opening Balance'
+            $isVoided = $sale_state === 'Cancelled' || !empty($r->cancelled_at) || strtolower((string)($r->invoice_status ?? '')) === 'void';
+            if($isVoided) $payment_status = 'cancelled';
+            $payment_label = $isVoided ? 'Voided' : ucwords(str_replace('_', ' ', $payment_status));
+            $payment_map = ['paid' => 'paid', 'partial' => 'partial', 'partially_paid' => 'partially-paid', 'unpaid' => 'unpaid', 'failed' => 'failed', 'refunded' => 'refunded', 'cancelled' => 'cancelled'];
+            $payment_class = $payment_map[$payment_status] ?? 'unpaid';
+            $due = $isVoided ? 0 : (float)$r->grand_total - (float)$r->paid_amount;
+            $document_label = $isVoided ? 'Voided' : ($sale_state === 'Opening' ? 'Opening Balance'
               : ($sale_state !== '' && $sale_state !== 'Final' ? ucfirst($sale_state)
-              : (strtolower((string)($r->invoice_status ?? '')) === 'sent' ? 'Sent' : 'Issued'));
+              : (strtolower((string)($r->invoice_status ?? '')) === 'sent' ? 'Sent' : 'Issued')));
           ?>
             <div class="sale-card" data-search="<?= htmlspecialchars(strtolower(($r->sales_code ?? '').' '.($r->customer_name ?? '').' '.($r->reference_no ?? '')), ENT_QUOTES, 'UTF-8'); ?>" data-customer="<?= (int)($r->customer_id ?? 0); ?>" data-order-status="<?= htmlspecialchars($is_online_order ? $online_status : '', ENT_QUOTES, 'UTF-8'); ?>" data-payment-status="<?= htmlspecialchars($payment_status, ENT_QUOTES, 'UTF-8'); ?>">
               <div class="row-between">

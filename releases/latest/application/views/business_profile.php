@@ -227,7 +227,8 @@
                       'online_store','qr_ordering','loyalty','gift_cards','store_credit','public_catalogue','price_catalogue','leads'
                     ],
                     'POS' => [
-                      'pos_retail_button','pos_wholesale_button','pos_martpoint_pay','manual_shipping'
+                      'pos_retail_button','pos_wholesale_button','pos_martpoint_pay','manual_shipping',
+                      'pos_customer_email','pos_customer_address'
                     ],
                     'Products & Inventory' => [
                       'multi_unit_inventory','multi_unit_selling','batch_tracking','expiry_tracking','mfg_tracking','serial_number_tracking','imei_tracking','warranty_tracking','item_variants','fashion_variants_default','auto_parts','meat_butchery_workflow','frozen_food_cold_chain','perfumery_workflow','digital_products','courses'
@@ -256,7 +257,7 @@
                      * with no such toggle.
                      */
                     'Customers & Service' => [
-                      'pos_customer_email','pos_customer_address','customer_contacts','customer_sites','equipment_register','service_jobs'
+                      'customer_contacts','customer_sites','equipment_register','service_jobs'
                     ],
                     /*
                      * Clinical flags — the same problem, and worse: this is the
@@ -536,16 +537,21 @@
       // On a business-type change, fully update recommended feature flags.
       if (!onlyEmpty) {
         var recommended = Array.isArray(p.features) ? p.features : [];
+        // These are always available POS preferences. Keep them visible when
+        // an administrator changes industry preset; they are not preset-only.
+        var alwaysVisible = ['pos_customer_email', 'pos_customer_address'];
         $('.bp-flag-col').each(function() {
           var key = $(this).data('feature-key');
           var $cb = $(this).find('input[type="checkbox"]');
           var $switch = $(this).find('.bp-flag-switch');
           var $status = $('#ff_status_' + key);
-          if (recommended.indexOf(key) !== -1) {
+          if (recommended.indexOf(key) !== -1 || alwaysVisible.indexOf(key) !== -1) {
             $(this).show();
-            $cb.prop('checked', true);
-            $switch.addClass('on');
-            $status.removeClass('off').addClass('on').text('ON');
+            if (recommended.indexOf(key) !== -1) {
+              $cb.prop('checked', true);
+              $switch.addClass('on');
+              $status.removeClass('off').addClass('on').text('ON');
+            }
           } else {
             $(this).hide();
             $cb.prop('checked', false);

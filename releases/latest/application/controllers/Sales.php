@@ -167,7 +167,7 @@ class Sales extends MY_Controller {
 					else{
 						$str= "<br><span class='label label-info' style='cursor:pointer'> ".abs($date_difference)." days Left</span>";
 					}
-			$row[] = (!empty($sales->due_date) && $sales->payment_status!='Paid' && $sales->sales_status!=='Draft') ? show_date($sales->due_date).$str : '';
+			$row[] = (!empty($sales->due_date) && $sales->payment_status!='Paid' && $sales->sales_status!=='Draft' && $sales->sales_status!=='Cancelled') ? show_date($sales->due_date).$str : '';
 			#-----------------------------------------------------
 
 			$info = (!empty($sales->quotation_id)) ? "<br><span class='label label-success' style='cursor:pointer'><i class='fa fa-fw  fa-check-circle'></i>Against Quotation</span>" : '';
@@ -184,11 +184,13 @@ class Sales extends MY_Controller {
 			$row[] = store_number_format($sales->grand_total);
 			$row[] = store_number_format($sales->paid_amount);
 					$str='';
-					if($sales->payment_status=='Unpaid')
+					if($sales->sales_status==='Cancelled' || !empty($sales->cancelled_at) || strtolower((string)($sales->invoice_status ?? ''))==='void')
+			          $str= "<span class='label label-default' style='cursor:default'>Voided</span>";
+					else if($sales->payment_status=='Unpaid')
 			          $str= "<span class='label label-danger' style='cursor:pointer'>Unpaid </span>";
-			        if($sales->payment_status=='Partial')
+			        else if($sales->payment_status=='Partial')
 			          $str="<span class='label label-warning' style='cursor:pointer'> Partial </span>";
-			        if($sales->payment_status=='Paid')
+			        else if($sales->payment_status=='Paid')
 			          $str="<span class='label label-success' style='cursor:pointer'> Paid </span>";
 
 			$row[] = $str;

@@ -432,8 +432,8 @@ if (!function_exists('mp_get_feature_registry')) {
 
         // Customers & records.
         'customer_notes'           => ['section'=>'customers', 'always'=>true],
-        'pos_customer_address'     => ['section'=>'customers', 'always'=>true, 'hint'=>'Show the address field when creating a customer from POS, and show saved addresses when selecting a customer.'],
-        'pos_customer_email'       => ['section'=>'customers', 'always'=>true, 'hint'=>'Show the email field when creating a customer from POS, and show saved emails when selecting a customer.'],
+        'pos_customer_address'     => ['section'=>'counter', 'always'=>true, 'hint'=>'Show the address field when creating a customer from POS, and show saved addresses when selecting a customer.'],
+        'pos_customer_email'       => ['section'=>'counter', 'always'=>true, 'hint'=>'Show the email field when creating a customer from POS, and show saved emails when selecting a customer.'],
         'id_card'                  => ['section'=>'customers', 'always'=>true],
         'customer_contacts'        => ['section'=>'customers', 'families'=>['trade','services','production','clinical']],
         'customer_sites'           => ['section'=>'customers', 'families'=>['trade','services','production']],

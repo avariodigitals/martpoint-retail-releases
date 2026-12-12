@@ -6,7 +6,7 @@ class Invoice_workflow {
     private $CI;
     public function __construct() { $this->CI =& get_instance(); }
     public function status($invoice) {
-        if (!empty($invoice->cancelled_at) || (string)($invoice->sales_status ?? '') === 'Cancelled') return 'cancelled';
+        if (!empty($invoice->cancelled_at) || (string)($invoice->sales_status ?? '') === 'Cancelled') return 'void';
         if ((string)($invoice->sales_status ?? '') === 'Draft') return 'draft';
         return ($invoice->invoice_status ?? '') === 'sent' ? 'sent' : 'issued';
     }

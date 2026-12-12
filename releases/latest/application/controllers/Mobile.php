@@ -849,10 +849,12 @@ class Mobile extends MY_Controller {
 		$store_id = get_current_store_id();
 
 		$this->db->select('a.id, a.sales_code, a.sales_date, a.reference_no, a.grand_total, a.paid_amount, a.payment_status, a.sales_status, a.customer_id, c.customer_name');
+		if($this->db->field_exists('cancelled_at','db_sales')) $this->db->select('a.cancelled_at');
+		if($this->db->field_exists('online_order_id','db_sales')) $this->db->select('a.online_order_id');
 		$this->db->from('db_sales a');
 		$this->db->join('db_customers c', 'c.id = a.customer_id', 'left');
 		$this->db->where('a.store_id', $store_id);
-		$this->db->where_in('a.sales_status', array('Final','Draft'));
+		$this->db->where_in('a.sales_status', array('Final','Draft','Cancelled'));
 		foreach(array('from_date'=>'>=','to_date'=>'<=') as $key=>$op){if($this->input->get($key))$this->db->where('a.sales_date '.$op,mp_dashboard_report_date($key));}
 		if($this->db->field_exists('invoice_status','db_sales'))$this->db->select('a.invoice_status');
 		// Cashiers without cross-user visibility permission may only view their own sales.
@@ -4798,9 +4800,11 @@ class Mobile extends MY_Controller {
 		$data['active'] = 'more';
 		$store_id = get_current_store_id();
 
-		// The catalogue lists the regular selling price, not a dated discount
-		// or online checkout price.
-		$this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.stock, b.category_name, c.brand_name');
+		// Match the desktop Price Catalogue: use Retail price (MRP) when this
+		// store has retail markup enabled; otherwise use the standard sale price.
+		// Neither dated discounts nor online checkout overrides belong here.
+		$data['catalogue_show_retail_price'] = mp_feature_enabled('auto_retail_markup');
+		$this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.mrp, a.stock, b.category_name, c.brand_name');
 		$this->db->from('db_items a');
 		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
 		$this->db->join('db_category b', 'b.id = a.category_id', 'left');

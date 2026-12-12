@@ -1881,9 +1881,11 @@ class Operations extends MY_Controller {
         $categoryId = (int)$this->input->post('category');
         $search = trim($this->input->post('search'));
 
-        // The catalogue lists the regular selling price, not a dated discount
-        // or online checkout price.
-        $this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.stock, a.status, b.category_name, c.brand_name');
+        // Match the Items screen: stores using retail markup publish MRP, while
+        // other stores use their standard selling price. Never show a dated
+        // discount or the online checkout override in the catalogue.
+        $showRetailPrice = mp_feature_enabled('auto_retail_markup');
+        $this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.mrp, a.stock, a.status, b.category_name, c.brand_name');
         $this->db->from('db_items a');
         $this->db->join('db_category b', 'b.id = a.category_id', 'left');
         $this->db->join('db_brands c', 'c.id = a.brand_id', 'left');
@@ -1910,7 +1912,9 @@ class Operations extends MY_Controller {
             $row[] = htmlspecialchars($item->item_name);
             $row[] = htmlspecialchars($item->category_name ?: '-');
             $row[] = htmlspecialchars($item->brand_name ?: '-');
-            $row[] = '<span class="price-display" data-item-id="'.$item->id.'">'.store_number_format($item->sales_price).'</span>';
+            $cataloguePrice = $showRetailPrice ? (float)($item->mrp ?? 0) : (float)$item->sales_price;
+            $priceLabel = $showRetailPrice && $cataloguePrice <= 0 ? '—' : store_number_format($cataloguePrice);
+            $row[] = '<span class="price-display" data-item-id="'.$item->id.'">'.$priceLabel.'</span>';
             $row[] = $item->stock !== null ? (int)$item->stock : '-';
             $data[] = $row;
         }
@@ -1920,6 +1924,7 @@ class Operations extends MY_Controller {
             'recordsTotal' => count($data),
             'recordsFiltered' => count($data),
             'data' => $data,
+            'csrfHash' => $this->security->get_csrf_hash(),
         ]);
     }
 
@@ -1942,7 +1947,8 @@ class Operations extends MY_Controller {
             return;
         }
 
-        $this->db->where('id', $itemId)->update('db_items', ['sales_price' => $newPrice]);
+        $priceColumn = mp_feature_enabled('auto_retail_markup') ? 'mrp' : 'sales_price';
+        $this->db->where('id', $itemId)->where('store_id', $store_id)->update('db_items', [$priceColumn => $newPrice]);
         $capture = mp_audit_capture();
         if ($capture) $capture->priceChanged($store_id, $itemId, $item,
             $this->db->where('id', $itemId)->limit(1)->get('db_items')->row(),

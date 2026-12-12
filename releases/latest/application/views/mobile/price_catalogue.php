@@ -92,7 +92,9 @@
       <div class='card cat-list'>
         <?php if(!empty($products)): ?>
           <?php foreach($products as $item):
-            $price = (float)$item->sales_price;
+            $showRetailPrice = !empty($catalogue_show_retail_price);
+            $price = $showRetailPrice ? (float)($item->mrp ?? 0) : (float)$item->sales_price;
+            $priceLabel = $showRetailPrice && $price <= 0 ? '—' : store_number_format($price);
           ?>
             <div class='cat-item' data-name='<?= strtolower(htmlspecialchars($item->item_name, ENT_QUOTES, 'UTF-8')); ?>' data-code='<?= strtolower(htmlspecialchars($item->item_code ?? '', ENT_QUOTES, 'UTF-8')); ?>' data-category='<?= strtolower(htmlspecialchars($item->category_name ?? '', ENT_QUOTES, 'UTF-8')); ?>' data-brand='<?= strtolower(htmlspecialchars($item->brand_name ?? '', ENT_QUOTES, 'UTF-8')); ?>' data-price='<?= htmlspecialchars((string)$price, ENT_QUOTES, 'UTF-8'); ?>'>
               <div class='left'>
@@ -100,7 +102,7 @@
                 <div class='meta'><?= htmlspecialchars($item->item_code ?: '-'); ?> · <?= htmlspecialchars($item->category_name ?: 'No category'); ?><?= !empty($item->brand_name) ? ' · ' . htmlspecialchars($item->brand_name) : ''; ?></div>
               </div>
               <div class='right'>
-                <div class='price'><?= store_number_format($price); ?></div>
+                <div class='price'><?= htmlspecialchars($priceLabel, ENT_QUOTES, 'UTF-8'); ?></div>
                 <div class='stock'><?= number_format((float)$item->stock, 0); ?> in stock</div>
               </div>
             </div>
@@ -133,7 +135,10 @@
         </header>
         <div class='export-channels'><strong>Order channels:</strong> Walk In <span>•</span> WhatsApp <span>•</span> Website</div>
         <table class='export-table'><thead><tr><th>No.</th><th>Product</th><th>Price</th></tr></thead><tbody>
-          <?php foreach($products as $index => $item): ?><tr><td><?= $index + 1; ?></td><td><?= htmlspecialchars($item->item_name, ENT_QUOTES, 'UTF-8'); ?></td><td><?= htmlspecialchars(store_number_format((float)$item->sales_price), ENT_QUOTES, 'UTF-8'); ?></td></tr><?php endforeach; ?>
+          <?php foreach($products as $index => $item):
+            $exportPrice = !empty($catalogue_show_retail_price) ? (float)($item->mrp ?? 0) : (float)$item->sales_price;
+            $exportPriceLabel = !empty($catalogue_show_retail_price) && $exportPrice <= 0 ? '—' : store_number_format($exportPrice);
+          ?><tr><td><?= $index + 1; ?></td><td><?= htmlspecialchars($item->item_name, ENT_QUOTES, 'UTF-8'); ?></td><td><?= htmlspecialchars($exportPriceLabel, ENT_QUOTES, 'UTF-8'); ?></td></tr><?php endforeach; ?>
         </tbody></table>
         <footer class='export-footer'><?= nl2br(htmlspecialchars($catalogueFooter, ENT_QUOTES, 'UTF-8')); ?></footer>
       </div>
