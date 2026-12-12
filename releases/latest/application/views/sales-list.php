@@ -273,6 +273,20 @@ $store_name = $this->session->userdata('store_name') ?: 'MartPoint';
   function print_invoice(id){
     window.open("<?= base_url('pos/print_invoice_pos/'); ?>"+id, "_blank", "scrollbars=1,resizable=1,height=500,width=500");
   }
+  function cancel_sales_invoice(id){
+    var reason = window.prompt('Enter a reason for cancelling this unpaid invoice:');
+    if(reason === null) return;
+    reason = reason.trim();
+    if(!reason){ window.alert('A cancellation reason is required.'); return; }
+    var form = document.createElement('form');
+    form.method = 'POST';
+    form.action = <?= json_encode(base_url('sales/cancel_invoice/')); ?> + encodeURIComponent(id);
+    var fields = { reason: reason, <?= json_encode($this->security->get_csrf_token_name()); ?>: <?= json_encode($this->security->get_csrf_hash()); ?> };
+    Object.keys(fields).forEach(function(name){
+      var input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = fields[name]; form.appendChild(input);
+    });
+    document.body.appendChild(form); form.submit();
+  }
   function show_receipt(id){
     window.open("<?= base_url('sales/print_show_receipt/'); ?>"+id, "_blank", "scrollbars=1,resizable=1,height=500,width=500");
   }

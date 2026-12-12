@@ -6,7 +6,7 @@
       <label>To <input type="date" name="to" class="form-control" value="<?=html_escape($financial['to']);?>"></label>
       <button class="btn btn-primary" type="submit">Apply</button>
     </form>
-    <div class="alert alert-warning">Payment volume includes verified Paystack, Nomba, Monnify and Payaza activity found in the online payment and sales payment ledgers. Revenue and margin below include transactions with pricing snapshots only. Existing Separate Fees and historical payments may be unpriced and are shown as uncovered; do not treat tracked revenue as a complete accounting statement.</div>
+    <div class="alert alert-warning">Payment volume includes verified Paystack, Nomba, Monnify and Payaza activity found in the online payment and sales payment ledgers. MartPoint fees and estimated margin require pricing snapshots; actual margin requires actual provider costs. Older or Separate Fees payments may not have pricing snapshots, so these totals are operational reporting rather than a complete accounting statement.</div>
     <div class="row">
       <?php $cards=array(
         array('Total payment volume','₦'.number_format((float)$financial['volume'],2)),
@@ -25,7 +25,7 @@
       <?php endforeach; ?>
     </div>
     <div class="box"><div class="box-header"><h3 class="box-title">Volume and revenue by provider</h3></div><div class="box-body table-responsive"><table class="table table-striped"><thead><tr><th>Provider</th><th>Successful volume</th><th>Transactions</th><th>Tracked MartPoint revenue</th><th>Pricing coverage</th></tr></thead><tbody>
-      <?php foreach((array)$financial['by_provider'] as $provider=>$p): ?><tr><td><?=html_escape(ucfirst($provider));?></td><td>₦<?=number_format((float)$p['volume'],2);?></td><td><?=number_format((int)$p['transactions']);?></td><td>₦<?=number_format((float)$p['revenue'],2);?></td><td><?=number_format((int)$p['priced_transactions']);?> / <?=number_format((int)$p['transactions']);?></td></tr><?php endforeach; ?>
+      <?php foreach((array)$financial['by_provider'] as $provider=>$p): ?><tr><td><a href="<?=base_url('payment_pricing/provider/'.$provider.'?from='.rawurlencode($financial['from']).'&to='.rawurlencode($financial['to']));?>"><?=html_escape(ucfirst($provider));?> dashboard</a></td><td>₦<?=number_format((float)$p['volume'],2);?></td><td><?=number_format((int)$p['transactions']);?></td><td>₦<?=number_format((float)$p['revenue'],2);?></td><td><?=number_format((int)$p['priced_transactions']);?> / <?=number_format((int)$p['transactions']);?></td></tr><?php endforeach; ?>
       <tr style="font-weight:700"><td>Total</td><td>₦<?=number_format((float)$financial['volume'],2);?></td><td><?=number_format((int)$financial['transactions']);?></td><td>₦<?=number_format((float)$financial['tracked_revenue'],2);?></td><td><?=number_format((int)$financial['priced_transactions']);?> / <?=number_format((int)$financial['transactions']);?></td></tr>
     </tbody></table></div></div>
   </section>

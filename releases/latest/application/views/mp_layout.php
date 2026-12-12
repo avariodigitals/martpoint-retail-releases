@@ -41,6 +41,21 @@ $this->load->view('mp_footer');
 // Auto-highlight Operations sidebar items based on current URL
 $(function(){
   var path = window.location.pathname.split('/').filter(Boolean);
+  if(path.length && path[0] === 'payment_pricing'){
+    var $paymentLink = $();
+    if(path[1] === 'provider' && path[2]){
+      $paymentLink = $('.payment-provider-' + path[2] + '-active-li');
+    } else if(path[1] === 'overview' || path[1] === 'report'){
+      $paymentLink = $('.payment_pricing-active-li');
+    } else {
+      $paymentLink = $('.payment-pricing-controls-active-li');
+    }
+    if($paymentLink.length){
+      $('.mp-nav-item.active').removeClass('active');
+      $paymentLink.first().addClass('active');
+      $paymentLink.parents('.mp-nav-group').addClass('open');
+    }
+  }
   if(path.length >= 2 && path[0] === 'operations'){
     // Map sub-routes to their parent menu item for active highlighting
     var route = path[1];

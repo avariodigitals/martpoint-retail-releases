@@ -181,8 +181,8 @@ class Payment_pricing_model extends CI_Model {
 
 	/** Central financial view; legacy Separate Fees activity is counted, but its unpriced history stays visibly uncovered. */
 	public function financial_overview($from,$to){
-		$byProvider=array();foreach($this->providers as $p)$byProvider[$p]=array('volume'=>0.0,'transactions'=>0,'revenue'=>0.0,'priced_transactions'=>0);
-		$successful=array();$salesPaymentIds=array();$totalVolume=0.0;$transactionCount=0;
+		$byProvider=array();foreach($this->providers as $p)$byProvider[$p]=array('volume'=>0.0,'transactions'=>0,'revenue'=>0.0,'priced_transactions'=>0,'provider_cost_expected'=>0.0,'provider_cost_actual'=>0.0,'actual_cost_transactions'=>0,'margin_expected'=>0.0,'margin_actual'=>0.0,'actual_margin_transactions'=>0);
+		$successful=array();$salesPaymentIds=array();$seenTransactions=array();$totalVolume=0.0;$transactionCount=0;
 		if($this->db->table_exists('db_online_order_payments')){
 			$this->db->where('status','verified');
 			if($from)$this->db->where('COALESCE(verified_at,recorded_at) >=',$from.' 00:00:00');
@@ -192,8 +192,11 @@ class Payment_pricing_model extends CI_Model {
 				$date=(string)($r->verified_at??$r->recorded_at??'');if($date && (($from&&substr($date,0,10)<$from)||($to&&substr($date,0,10)>$to)))continue;
 				$p=strtolower((string)$r->provider);if(!isset($byProvider[$p]))continue;
 				if(!empty($r->salespayment_id))$salesPaymentIds[(int)$r->salespayment_id]=true;
+				$ref=trim((string)($r->provider_reference??$r->reference??''));$transactionKey=$ref!==''?$p.'|'.$ref:'online-payment|'.(int)$r->id;
+				if(isset($seenTransactions[$transactionKey]))continue;
+				$seenTransactions[$transactionKey]=true;
 				$amount=(float)($r->transaction_amount??$r->amount??0);$byProvider[$p]['volume']+=$amount;$byProvider[$p]['transactions']++;$totalVolume+=$amount;$transactionCount++;
-				$ref=(string)($r->provider_reference??$r->reference??'');if($ref!=='')$successful[$p.'|'.$ref]=true;
+				if($ref!=='')$successful[$p.'|'.$ref]=true;
 			}
 		}
 		if($this->db->table_exists('db_salespayments')){
@@ -205,8 +208,11 @@ class Payment_pricing_model extends CI_Model {
 				if(isset($salesPaymentIds[(int)$r->id]))continue;
 				$p=strtolower(trim((string)($r->payment_type??'')));$p=str_replace(' ','',$p);if(!isset($byProvider[$p]))continue;
 				$date=(string)($r->payment_date??$r->created_date??'');if($date&&(($from&&substr($date,0,10)<$from)||($to&&substr($date,0,10)>$to)))continue;
+				$ref=trim((string)($r->payment_reference??''));$transactionKey=$ref!==''?$p.'|'.$ref:'sales-payment|'.(int)$r->id;
+				if(isset($seenTransactions[$transactionKey]))continue;
+				$seenTransactions[$transactionKey]=true;
 				$amount=(float)($r->payment??0);$byProvider[$p]['volume']+=$amount;$byProvider[$p]['transactions']++;$totalVolume+=$amount;$transactionCount++;
-				$ref=(string)($r->payment_reference??'');if($ref!=='')$successful[$p.'|'.$ref]=true;
+				if($ref!=='')$successful[$p.'|'.$ref]=true;
 			}
 		}
 		$pricedTransactions=0;$trackedRevenue=0.0;$gatewayExpected=0.0;$gatewayActual=0.0;$gatewayActualCount=0;$expectedMargin=0.0;$pendingSettlement=0.0;$pendingCount=0;$discrepancyCount=0;$discrepancyAmount=0.0;$refundReview=0.0;$chargebackReview=0.0;
@@ -227,13 +233,49 @@ class Payment_pricing_model extends CI_Model {
 			if(in_array($r->settlement_status,array('discrepancy','negative_margin'),true)){$discrepancyCount++;$discrepancyAmount+=(float)$r->expected_merchant_settlement;}
 			if((float)$r->refunded_amount>0){$refundReview+=(float)$r->refunded_amount;}
 			if((float)$r->chargeback_amount>0||$r->chargeback_status==='open'){$chargebackReview+=(float)$r->chargeback_amount;}
-			if(isset($byProvider[$p])){$byProvider[$p]['revenue']+=(float)$r->quoted_total_fee;$byProvider[$p]['priced_transactions']++;}
+			if(isset($byProvider[$p])){
+				$byProvider[$p]['revenue']+=(float)$r->quoted_total_fee;
+				$byProvider[$p]['priced_transactions']++;
+				$byProvider[$p]['provider_cost_expected']+=(float)$r->expected_provider_cost;
+				$byProvider[$p]['margin_expected']+=(float)$r->martpoint_gross_margin;
+				if($r->actual_provider_cost!==null){
+					$byProvider[$p]['provider_cost_actual']+=(float)$r->actual_provider_cost;
+					$byProvider[$p]['actual_cost_transactions']++;
+					$byProvider[$p]['margin_actual']+=round((float)$r->quoted_total_fee-(float)$r->actual_provider_cost,2);
+					$byProvider[$p]['actual_margin_transactions']++;
+				}
+			}
 		}
 		return array('volume'=>$totalVolume,'transactions'=>$transactionCount,'by_provider'=>$byProvider,'priced_transactions'=>$pricedTransactions,
 			'unpriced_transactions'=>max(0,$transactionCount-$pricedTransactions),'tracked_revenue'=>$trackedRevenue,'gateway_expected'=>$gatewayExpected,
 			'gateway_actual'=>$gatewayActual,'gateway_actual_count'=>$gatewayActualCount,'gross_margin'=>$expectedMargin,
 			'pending_settlement'=>$pendingSettlement,'pending_settlement_count'=>$pendingCount,'discrepancy_count'=>$discrepancyCount,
 			'discrepancy_amount'=>$discrepancyAmount,'refund_review'=>$refundReview,'chargeback_review'=>$chargebackReview,'from'=>$from,'to'=>$to);
+	}
+
+	public function provider_reports($provider=null,$limit=20){
+		if(!$this->db->table_exists('db_payment_provider_reports'))return array();
+		if($provider!==null)$this->db->where('provider',strtolower((string)$provider));
+		return $this->db->order_by('id','DESC')->limit(max(1,min(100,(int)$limit)))->get('db_payment_provider_reports')->result();
+	}
+
+	public function save_provider_report($provider,$from,$to,$snapshot,$userId){
+		$provider=strtolower(trim((string)$provider));
+		if(!in_array($provider,$this->providers,true)||!$this->db->table_exists('db_payment_provider_reports'))return array('status'=>false,'message'=>'Provider report storage is unavailable. Apply the latest Central update first.');
+		$data=array('provider'=>$provider,'date_from'=>$from?:null,'date_to'=>$to?:null,'snapshot_json'=>json_encode($snapshot),'created_by'=>(int)$userId?:null,'created_at'=>date('Y-m-d H:i:s'));
+		$this->db->insert('db_payment_provider_reports',$data);
+		if($this->db->error()['code'])return array('status'=>false,'message'=>'The report could not be stored.');
+		return array('status'=>true,'id'=>(int)$this->db->insert_id(),'message'=>'Report saved.');
+	}
+
+	public function saved_provider_report($id){
+		if(!$this->db->table_exists('db_payment_provider_reports'))return null;
+		$row=$this->db->where('id',(int)$id)->get('db_payment_provider_reports')->row();
+		if(!$row)return null;
+		$snapshot=json_decode((string)$row->snapshot_json,true);
+		if(!is_array($snapshot))return null;
+		$row->snapshot=$snapshot;
+		return $row;
 	}
 
 	public function reconcile($provider,$reference,$actual_amount,$actual_cost=null,$actual_settlement=null){

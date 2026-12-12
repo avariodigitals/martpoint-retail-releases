@@ -30,6 +30,49 @@ class Payment_pricing extends MY_Controller {
 		$data['content']=$this->load->view('payment_financial_overview',$data,true);$this->load->view('mp_layout',$data);
 	}
 
+	private function report_dates(){
+		$from=trim((string)$this->input->get('from',true));$to=trim((string)$this->input->get('to',true));
+		if(!$from)$from=date('Y-m-d',strtotime('-29 days'));if(!$to)$to=date('Y-m-d');
+		if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$from)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$to)||$from>$to){$from=date('Y-m-d',strtotime('-29 days'));$to=date('Y-m-d');}
+		return array($from,$to);
+	}
+
+	public function provider($provider=''){
+		if(!$this->central_only())return;
+		$provider=strtolower(trim((string)$provider));
+		if(!in_array($provider,array('paystack','monnify','nomba','payaza'),true)){show_404();return;}
+		list($from,$to)=$this->report_dates();
+		$overview=$this->pricing->financial_overview($from,$to);
+		$data=$this->data;$data['page_title']=ucfirst($provider).' payment dashboard';$data['provider']=$provider;
+		$data['financial']=$overview;$data['provider_totals']=$overview['by_provider'][$provider];
+		$data['saved_reports']=$this->pricing->provider_reports($provider,20);
+		$data['content']=$this->load->view('payment_provider_dashboard',$data,true);$this->load->view('mp_layout',$data);
+	}
+
+	public function save_report(){
+		if(!$this->central_only())return;
+		$provider=strtolower(trim((string)$this->input->post('provider',true)));
+		if(!in_array($provider,array('paystack','monnify','nomba','payaza'),true)){show_error('Choose a supported payment provider.',422);return;}
+		$from=trim((string)$this->input->post('from',true));$to=trim((string)$this->input->post('to',true));
+		if(!preg_match('/^\d{4}-\d{2}-\d{2}$/',$from)||!preg_match('/^\d{4}-\d{2}-\d{2}$/',$to)||$from>$to){show_error('Choose a valid report date range.',422);return;}
+		$overview=$this->pricing->financial_overview($from,$to);
+		$snapshot=array('provider'=>$provider,'from'=>$from,'to'=>$to,'totals'=>$overview['by_provider'][$provider],
+			'generated_at'=>date('Y-m-d H:i:s'),'currency'=>'NGN');
+		$result=$this->pricing->save_provider_report($provider,$from,$to,$snapshot,(int)($this->session->userdata('inv_userid')?:0));
+		if(empty($result['status'])){show_error($result['message'],500);return;}
+		$this->session->set_flashdata('payment_report_message',$result['message']);
+		redirect('payment_pricing/provider/'.$provider.'?from='.rawurlencode($from).'&to='.rawurlencode($to));
+	}
+
+	public function saved_report($id=0){
+		if(!$this->central_only())return;
+		$report=$this->pricing->saved_provider_report((int)$id);if(!$report){show_404();return;}
+		$data=$this->data;$data['page_title']=ucfirst($report->provider).' saved payment report';$data['provider']=$report->provider;
+		$data['saved_report']=$report;$data['provider_totals']=$report->snapshot['totals'];$data['financial']=array('from'=>$report->date_from,'to'=>$report->date_to);
+		$data['saved_reports']=array();$data['is_saved_snapshot']=true;
+		$data['content']=$this->load->view('payment_provider_dashboard',$data,true);$this->load->view('mp_layout',$data);
+	}
+
 	public function save_rule(){
 		if(!$this->central_only())return;
 		$result=$this->pricing->save_rule($this->input->post(NULL,true),(int)($this->session->userdata('inv_userid')?:0));

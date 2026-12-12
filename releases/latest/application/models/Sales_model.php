@@ -1585,7 +1585,7 @@ class Sales_model extends CI_Model {
         }
 	}
 	/** Cancel an unpaid, non-online invoice while preserving its audit trail. */
-	public function cancel_invoice($sale_id, $reason){
+	public function cancel_invoice($sale_id, $reason, $restore_stock = true){
 		$sale_id=(int)$sale_id;
 		$reason=trim((string)$reason);
 		if($sale_id<=0) return ['ok'=>false,'message'=>'Invoice not found.'];
@@ -1605,14 +1605,6 @@ class Sales_model extends CI_Model {
 		if((string)$sale->sales_status!=='Final'){
 			$this->db->trans_rollback();
 			return ['ok'=>false,'message'=>'Only issued invoices can be cancelled.'];
-		}
-		if(!empty($sale->pos)){
-			$this->db->trans_rollback();
-			return ['ok'=>false,'message'=>'Cancel POS sales from the POS screen so its checkout record stays in sync.'];
-		}
-		if($this->db->field_exists('online_order_id','db_sales') && (int)($sale->online_order_id ?? 0)>0){
-			$this->db->trans_rollback();
-			return ['ok'=>false,'message'=>'Cancel this invoice from its Online Store order so the order and stock stay in sync.'];
 		}
 		if((float)($sale->paid_amount ?? 0)>0 || (string)($sale->payment_status ?? '')!=='Unpaid'){
 			$this->db->trans_rollback();
@@ -1646,18 +1638,20 @@ class Sales_model extends CI_Model {
 			return ['ok'=>false,'message'=>'Invoice lines could not be cancelled. Nothing was changed.'];
 		}
 
-		if($this->db->table_exists('db_salesitem_batch_allocations')){
+		if($restore_stock && $this->db->table_exists('db_salesitem_batch_allocations')){
 			$this->load->model('Inventory_rotation_model','inventory_rotation');
 			if(!$this->inventory_rotation->give_back_sale_stock($sale_id)){
 				$this->db->trans_rollback();
 				return ['ok'=>false,'message'=>'Batch stock could not be returned. Nothing was changed.'];
 			}
 		}
-		$this->load->model('pos_model');
-		foreach($itemRows as $itemRow){
-			if((int)$itemRow->item_id>0 && !$this->pos_model->update_items_quantity((int)$itemRow->item_id)){
-				$this->db->trans_rollback();
-				return ['ok'=>false,'message'=>'Stock could not be recalculated. Nothing was changed.'];
+		if($restore_stock){
+			$this->load->model('pos_model');
+			foreach($itemRows as $itemRow){
+				if((int)$itemRow->item_id>0 && !$this->pos_model->update_items_quantity((int)$itemRow->item_id)){
+					$this->db->trans_rollback();
+					return ['ok'=>false,'message'=>'Stock could not be recalculated. Nothing was changed.'];
+				}
 			}
 		}
 		if(!empty($sale->customer_id) && !$this->update_sales_payment_status_by_sales_id($sale_id,(int)$sale->customer_id)){

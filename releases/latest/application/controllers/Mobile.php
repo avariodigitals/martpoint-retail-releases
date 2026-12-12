@@ -871,6 +871,7 @@ class Mobile extends MY_Controller {
 			}
 		}
 		$data['statuses'] = $statuses;
+		$data['can_cancel_sales'] = !is_cashier() && $this->permissions('sales_delete');
 
 		header('Cache-Control: no-cache, must-revalidate, max-age=0');
 		header('Pragma: no-cache');

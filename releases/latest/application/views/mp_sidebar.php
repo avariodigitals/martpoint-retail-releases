@@ -992,6 +992,17 @@ $mp_icons = [
         <a href="<?= base_url('manifest'); ?>" class="mp-nav-item manifest-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Manifest Generator</a>
         <a href="<?= base_url('communications_admin'); ?>" class="mp-nav-item"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Communications</a>
         <a href="<?= base_url('messaging_admin'); ?>" class="mp-nav-item messaging_admin-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Messaging usage &amp; credits</a>
+        <div class="mp-nav-group open" onclick="event.stopPropagation();this.classList.toggle('open')">
+          <div class="mp-nav-group-toggle"><span class="mp-nav-icon"><i class="fa fa-credit-card"></i></span> Payment Providers <span class="mp-nav-chevron"><?= $mp_icons['chevron']; ?></span></div>
+          <div class="mp-nav-submenu">
+            <a href="<?= base_url('payment_pricing/overview'); ?>" class="mp-nav-item payment_pricing-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> All-provider overview</a>
+            <?php foreach(array('paystack'=>'Paystack','monnify'=>'Monnify','nomba'=>'Nomba','payaza'=>'Payaza') as $provider_key=>$provider_label): ?>
+              <a href="<?= base_url('payment_pricing/provider/'.$provider_key); ?>" class="mp-nav-item payment-provider-<?= $provider_key; ?>-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> <?= $provider_label; ?> dashboard</a>
+              <?php if($CI->permissions($provider_key.'_settings')): ?><a href="<?= base_url($provider_key.'/settings'); ?>" class="mp-nav-item <?= $provider_key; ?>-settings-active-li"><span class="mp-nav-icon"><i class="fa fa-cog"></i></span> <?= $provider_label; ?> settings</a><?php endif; ?>
+            <?php endforeach; ?>
+            <a href="<?= base_url('payment_pricing'); ?>" class="mp-nav-item payment-pricing-controls-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Pricing &amp; controls</a>
+          </div>
+        </div>
         <a href="<?= base_url('release'); ?>" class="mp-nav-item release-active-li"><span class="mp-nav-icon"><?= $mp_icons['list']; ?></span> Build Release</a>
         <a href="<?= base_url('users/password_reset'); ?>" class="mp-nav-item change-password-active-li"><span class="mp-nav-icon"><i class="fa fa-lock"></i></span> Change Password</a>
       </div>

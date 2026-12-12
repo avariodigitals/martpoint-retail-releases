@@ -951,6 +951,23 @@ class Online_store extends MY_Controller {
 			echo json_encode(['status' => 'error', 'message' => 'Paid orders require a full refund through Payment Status before cancellation.']);
 			return;
 		}
+		$linkedSale = null;
+		if($status==='cancelled'){
+			$saleId = (int)($order->sales_id ?? 0);
+			if($saleId>0){
+				$linkedSale = $this->db->select('id,sales_status')->where('id',$saleId)
+					->where('store_id',(int)$order->store_id)->get('db_sales')->row();
+			}
+			if(!$linkedSale && $this->db->field_exists('online_order_id','db_sales')){
+				$linkedSale = $this->db->select('id,sales_status')->where('store_id',(int)$order->store_id)
+					->where('online_order_id',$orderId)->order_by('id','DESC')->limit(1)->get('db_sales')->row();
+			}
+			if($linkedSale && (string)$linkedSale->sales_status==='Final'
+				&& (is_cashier() || !$this->permissions('sales_delete'))){
+				echo json_encode(['status'=>'error','message'=>'You do not have permission to cancel this order’s sales invoice. Ask an authorised manager.']);
+				return;
+			}
+		}
 		if($previousStatus === $status){ echo json_encode(['status' => 'success', 'message' => 'Order status unchanged']); return; }
 		// Rx-only medicine cannot move toward fulfilment until a pharmacist has
 		// approved the prescription — cancelling stays allowed.
@@ -994,6 +1011,18 @@ class Online_store extends MY_Controller {
 			// Dead order — return its coupon redemption so limits recover.
 			$this->load->model('Promotions_model','promotions_m');
 			$this->promotions_m->release_order_usage($orderId);
+			// An order already reconciled into Sales must have its unpaid invoice
+			// cancelled in the same transaction, otherwise it continues to count as
+			// customer debt after the storefront order is cancelled.
+			$this->load->model('sales_model','sales_m');
+			if($linkedSale && (string)$linkedSale->sales_status==='Final'){
+				$cancelledSale = $this->sales_m->cancel_invoice((int)$linkedSale->id,'Online Store order cancelled',false);
+				if(empty($cancelledSale['ok'])){
+					$this->db->trans_rollback();
+					echo json_encode(['status'=>'error','message'=>'The order could not be cancelled because its unpaid sales invoice could not be closed: '.($cancelledSale['message'] ?? 'Please retry or contact an administrator.')]);
+					return;
+				}
+			}
 		}
 		if($this->db->trans_status() === FALSE){
 			$this->db->trans_rollback();

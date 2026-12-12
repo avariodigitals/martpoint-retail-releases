@@ -269,6 +269,11 @@ class Sales extends MY_Controller {
 											
 										</ul>
 									</div>';			
+			if(!$this->is_cashier_user() && $this->permissions('sales_delete')
+				&& (string)$sales->sales_status==='Final'
+				&& (string)$sales->payment_status==='Unpaid' && (float)$sales->paid_amount<=0){
+				$str2 = str_replace('</ul>', '<li><a style="cursor:pointer" title="Cancel unpaid invoice" onclick="cancel_sales_invoice('.(int)$sales->id.'); return false;"><i class="fa fa-fw fa-ban text-red"></i>Cancel unpaid invoice</a></li></ul>', $str2);
+			}
 
 			$row[] = $str2;
 
@@ -302,6 +307,25 @@ class Sales extends MY_Controller {
 		$this->permission_check_with_msg('sales_delete');
 		$ids=implode (",",$_POST['checkbox']);
 		echo $this->sales->delete_sales($ids);
+	}
+
+	/** Cancel an unpaid issued sale with a required audit reason. */
+	public function cancel_invoice($sale_id){
+		$mobile = $this->input->post('return_to', TRUE)==='mobile';
+		$redirect = $mobile ? 'mobile/sales_list' : 'sales';
+		if($this->input->method(TRUE)!=='POST') show_404();
+		if(is_cashier() || !$this->permissions('sales_delete')){
+			$this->session->set_flashdata('error','You do not have permission to cancel sales invoices.');
+			redirect($redirect); return;
+		}
+		$reason = trim((string)$this->input->post('reason', TRUE));
+		$result = $this->sales->cancel_invoice((int)$sale_id, $reason);
+		$this->session->set_flashdata(!empty($result['ok']) ? 'success' : 'error', $result['message'] ?? 'Invoice cancellation failed.');
+		redirect($redirect);
+	}
+
+	private function is_cashier_user(){
+		return function_exists('is_cashier') && is_cashier();
 	}
 
 

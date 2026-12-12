@@ -30,6 +30,9 @@
     .sale-meta i { margin-right: 4px; color: var(--mp-primary); width: 16px; }
     .sale-address { overflow-wrap: anywhere; }
     .sale-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .cancel-sale-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--mp-border); }
+    .cancel-sale-form input { min-width: 0; padding: 10px 12px; border: 1px solid var(--mp-border); border-radius: 10px; font-size: 13px; }
+    .cancel-sale-form button { padding: 9px 12px; border: 1px solid #fecaca; border-radius: 10px; background: #fff; color: #b91c1c; font-weight: 700; }
     .action { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; font-size: 12px; font-weight: 600; text-decoration: none; color: #fff; }
     .action.view { background: #E0E7FF; color: var(--mp-primary); }
     .action.print { background: #FEF3C7; color: #B45309; }
@@ -187,6 +190,14 @@
                 <a href="<?= base_url('sales/print_invoice_pos/'.(int)$r->id.'?reprint=1'); ?>" target="_blank" rel="noopener" class="action print"><i class="fa fa-print"></i> Reprint invoice</a>
                 <?php endif; ?>
               </div>
+              <?php if(!empty($can_cancel_sales) && $sale_state==='Final' && strtolower((string)($r->payment_status ?? ''))==='unpaid' && (float)($r->paid_amount ?? 0)<=0): ?>
+                <form class="cancel-sale-form" method="post" action="<?= base_url('sales/cancel_invoice/'.(int)$r->id); ?>" onsubmit="return confirmMobileSaleCancellation(this);">
+                  <input type="hidden" name="<?= htmlspecialchars($this->security->get_csrf_token_name(), ENT_QUOTES, 'UTF-8'); ?>" value="<?= htmlspecialchars($this->security->get_csrf_hash(), ENT_QUOTES, 'UTF-8'); ?>">
+                  <input type="hidden" name="return_to" value="mobile">
+                  <input type="text" name="reason" maxlength="255" required placeholder="Reason for cancelling this unpaid invoice" aria-label="Cancellation reason">
+                  <button type="submit"><i class="fa fa-ban"></i> Cancel invoice</button>
+                </form>
+              <?php endif; ?>
             </div>
           <?php endforeach; ?>
         <?php else: ?>
@@ -204,6 +215,11 @@
   <?php $this->load->view('mobile/chat'); ?>
 
   <script>
+    function confirmMobileSaleCancellation(form){
+      var reason = form.querySelector('[name="reason"]').value.trim();
+      if(!reason){ window.alert('Enter a reason for cancelling this unpaid invoice.'); return false; }
+      return window.confirm('Cancel this unpaid invoice and remove it from the customer balance?');
+    }
     function filterSales(){
       var q = document.getElementById('saleSearch').value.toLowerCase();
       var customer = document.getElementById('customerFilter').value;

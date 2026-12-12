@@ -857,4 +857,8 @@ return [
 	'4.0.9.371v' => '4.0.9.371_central_release_followup.sql',
 	// Code-only release marker for catalogue export and current commerce/payment follow-up.
 	'4.0.9.372v' => '4.0.9.372_product_catalogue_export_and_commerce_followup.sql',
+	// Provider-specific Central payment dashboards and saved report snapshots.
+	'4.0.9.373v' => '4.0.9.373_payment_provider_report_snapshots.sql',
+	// Keep unpaid sale invoices, online orders and customer balances in sync on cancellation.
+	'4.0.9.374v' => '4.0.9.374_unpaid_sale_cancellation_sync.sql',
 ];
