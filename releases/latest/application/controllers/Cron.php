@@ -22,6 +22,45 @@ class Cron extends CI_Controller {
 		$this->load->model('debt_reminder_model');
 	}
 
+	/**
+	 * Recover successful Paystack payments whose browser return or webhook was
+	 * missed. Schedule this endpoint every few minutes (or run it from CLI).
+	 */
+	public function reconcile_storefront_payments($cliKey = ''){
+		$requestKey=$this->input->get('key')?:$cliKey;
+		$isCli=(php_sapi_name()==='cli');
+		if(!$isCli&&!$this->cronKeyValid($requestKey)){
+			$this->output->set_status_header(403)->set_content_type('application/json')
+				->set_output(json_encode(array('status'=>'error','message'=>'Invalid or missing cron key.')));
+			return;
+		}
+		$result=$this->_runStorefrontPaymentReconciliation();
+		if($isCli)echo json_encode($result).PHP_EOL;
+		else $this->output->set_content_type('application/json')->set_output(json_encode($result));
+	}
+
+	protected function _runStorefrontPaymentReconciliation(){
+		if(!$this->db->table_exists('db_online_order_paystack_attempts')||!$this->db->table_exists('db_online_orders')){
+			return array('status'=>'skipped','checked'=>0,'recovered'=>0,'message'=>'Online Paystack attempt tables are not installed.');
+		}
+		$attempts=$this->db->select('a.reference,a.store_id')
+			->from('db_online_order_paystack_attempts a')
+			->join('db_online_orders o','o.id=a.online_order_id AND o.store_id=a.store_id','inner')
+			->where_in('a.status',array('initializing','initialized','success'))
+			->where_in('o.payment_status',array('unpaid','partially_paid'))
+			->where('o.order_status !=','cancelled')
+			->where('a.created_at >=',date('Y-m-d H:i:s',time()-7*86400))
+			->order_by('a.updated_at','ASC')->limit(50)->get()->result();
+		$this->load->library('storefront_gateway_payment_processor');
+		$recovered=0;$checked=0;
+		foreach($attempts as $attempt){
+			$checked++;
+			$result=$this->storefront_gateway_payment_processor->verifyAndFulfilPaystack((string)$attempt->reference,(int)$attempt->store_id);
+			if(!empty($result['status']))$recovered++;
+		}
+		return array('status'=>'completed','checked'=>$checked,'recovered'=>$recovered);
+	}
+
     public function communications($cliKey=''){
         $secret=(string)$this->config->item('cron_secret_key');$key=(string)($this->input->get('key')?:$cliKey);
         if(PHP_SAPI!=='cli' && ($secret==='' || $secret==='martpoint_cron_2024' || !hash_equals($secret,$key))){show_error('Invalid cron key. Configure a unique cron_secret_key before using web cron endpoints.',403);return;}
@@ -50,11 +89,13 @@ class Cron extends CI_Controller {
 			$result = $this->_processSchedule($schedule);
 			$results[] = $result;
 		}
+		$paymentRecovery = $this->_runStorefrontPaymentReconciliation();
 
 		$response = [
 			'status' => 'completed',
 			'processed' => count($results),
-			'results' => $results
+			'results' => $results,
+			'storefront_payment_recovery' => $paymentRecovery
 		];
 
 		if($isCli){

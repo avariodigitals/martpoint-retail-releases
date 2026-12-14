@@ -75,14 +75,6 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
 
     .sf-toast { position:fixed; top:16px; left:50%; transform:translateX(-50%) translateY(-80px); background:var(--dark); color:#fff; padding:12px 20px; border-radius:var(--radius-sm); font-size:14px; font-weight:500; z-index:300; opacity:0; transition:all .3s ease; }
     .sf-toast.show { transform:translateX(-50%) translateY(0); opacity:1; }
-    .sf-whatsapp-choice { display:none; position:fixed; inset:0; z-index:10000; padding:20px; background:rgba(15,23,42,.58); align-items:center; justify-content:center; }
-    .sf-whatsapp-choice.show { display:flex; }
-    .sf-whatsapp-choice-card { position:relative; width:min(100%,460px); padding:26px; border-radius:16px; background:#fff; box-shadow:0 24px 70px rgba(0,0,0,.24); }
-    .sf-whatsapp-choice-card h2 { margin:0 30px 10px 0; font-size:21px; }
-    .sf-whatsapp-choice-card p { color:var(--gray); line-height:1.55; }
-    .sf-whatsapp-choice-close { position:absolute; right:12px; top:8px; border:0; background:transparent; font-size:28px; cursor:pointer; }
-    .sf-whatsapp-choice-actions { display:grid; gap:10px; margin-top:20px; }
-    .sf-whatsapp-choice-actions button { min-height:48px; border:0; border-radius:9px; font:inherit; font-weight:700; cursor:pointer; }
 
     /* Paystack inline */
     #paystack-embed { display:none; }
@@ -103,7 +95,6 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
 </div>
 
 <div class="sf-toast" id="toast"></div>
-<div class="sf-whatsapp-choice" id="sf-whatsapp-choice" aria-hidden="true"><section class="sf-whatsapp-choice-card" role="dialog" aria-modal="true" aria-labelledby="sf-whatsapp-choice-title"><button type="button" class="sf-whatsapp-choice-close" aria-label="Close" onclick="closeWhatsappChoice()">&times;</button><h2 id="sf-whatsapp-choice-title">Would you like to pay now?</h2><p>Pay online now, or send your order to the store on WhatsApp. WhatsApp orders are created as unpaid.</p><div class="sf-whatsapp-choice-actions"><button type="button" style="background:var(--primary);color:#fff" onclick="confirmWhatsappPayNow()">Pay now</button><button type="button" style="background:#25d366;color:#fff" onclick="confirmWhatsappOrder()">No, order via WhatsApp</button></div></section></div>
 
 <?php $this->load->view('storefront/commerce'); ?>
 <script src="https://js.paystack.co/v1/inline.js"></script>
@@ -120,6 +111,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
   let CSRF_HASH = '<?= $csrf_hash ?? ''; ?>';
   let cart = JSON.parse(localStorage.getItem('sf_cart_' + STORE_ID) || '[]');
   let selectedPayment = 'pay_on_delivery';
+  let pendingWhatsAppWindow = null;
   let selectedShippingMethod = '';
   let selectedCityIdx = -1;
   let selectedWarehouseId = parseInt(localStorage.getItem('sf_outlet_' + STORE_ID) || '0', 10) || <?= count($mp_cart_outlets) === 1 ? (int)$mp_cart_outlets[0]->id : 0; ?>;
@@ -347,7 +339,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
 
     html += '<button class="sf-btn" id="checkout-btn" onclick="placeOrder()"><?= (($settings->allow_paystack && $paystack_enabled) || !empty($monnify_enabled) || !empty($nomba_enabled) || !empty($payaza_enabled)) ? 'Pay Now' : 'Place Order'; ?></button>';
     <?php if(!empty($settings->allow_whatsapp) && !empty($settings->whatsapp_number)): ?>
-    html += '<button type="button" class="sf-btn" id="whatsapp-checkout-btn" onclick="openWhatsappChoice()" style="margin-top:10px;background:#25d366;color:#fff">Order via WhatsApp</button>';
+    html += '<button type="button" class="sf-btn" id="whatsapp-checkout-btn" onclick="placeOrder(\'whatsapp\')" style="margin-top:10px;background:#25d366;color:#fff">Order via WhatsApp</button>';
     <?php endif; ?>
     html += '</div>';
 
@@ -505,18 +497,47 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     }
     return changed;
   }
-  function openWhatsappChoice(){const modal=document.getElementById('sf-whatsapp-choice');if(modal){modal.classList.add('show');modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';}}
-  function closeWhatsappChoice(){const modal=document.getElementById('sf-whatsapp-choice');if(modal){modal.classList.remove('show');modal.setAttribute('aria-hidden','true');document.body.style.overflow='';}}
-  function confirmWhatsappPayNow(){const radios=Array.from(document.querySelectorAll('input[name="paymethod"]'));const gateway=radios.find(input=>input.checked&&input.value!=='pay_on_delivery')||radios.find(input=>input.value!=='pay_on_delivery');if(!gateway){showToast('Online payment is not available for this store. Choose another checkout option.');return;}closeWhatsappChoice();selectPayment(gateway.closest('.sf-pay-opt'),gateway.value);placeOrder(gateway.value);}
-  function confirmWhatsappOrder(){closeWhatsappChoice();const whatsappWindow=window.open('about:blank','_blank');placeOrder('whatsapp',whatsappWindow);}
-  async function placeOrder(methodOverride, whatsappWindow){
+  function showWhatsAppCheckoutChoice(){
+    let dialog=document.getElementById('mp-whatsapp-choice');
+    if(!dialog){
+      dialog=document.createElement('div');
+      dialog.id='mp-whatsapp-choice';
+      dialog.setAttribute('role','dialog');
+      dialog.setAttribute('aria-modal','true');
+      dialog.setAttribute('aria-labelledby','mp-whatsapp-choice-title');
+      dialog.style.cssText='position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.62);';
+      dialog.innerHTML='<div style="width:min(100%,460px);background:#fff;border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.25);color:#172033"><h2 id="mp-whatsapp-choice-title" style="font-size:20px;margin:0 0 8px">How would you like to place this order?</h2><p style="margin:0 0 20px;color:#64748b">Pay securely now, or send the order to the store on WhatsApp and pay later.</p><div style="display:grid;gap:10px"><button type="button" data-choice="pay" style="border:0;border-radius:10px;padding:14px 16px;background:#24513b;color:#fff;font-weight:700;font-size:16px">Pay now</button><button type="button" data-choice="whatsapp" style="border:0;border-radius:10px;padding:14px 16px;background:#25d366;color:#073b20;font-weight:700;font-size:16px">No, order via WhatsApp</button><button type="button" data-choice="cancel" style="border:1px solid #cbd5e1;border-radius:10px;padding:12px 16px;background:#fff;color:#334155;font-weight:600">Cancel</button></div></div>';
+      dialog.addEventListener('click',function(event){if(event.target===dialog)resolveWhatsAppCheckoutChoice('cancel');});
+      dialog.querySelectorAll('button[data-choice]').forEach(function(button){button.addEventListener('click',function(){resolveWhatsAppCheckoutChoice(button.dataset.choice);});});
+      document.body.appendChild(dialog);
+    }
+    dialog.style.display='flex';
+    dialog.querySelector('[data-choice="pay"]').focus();
+  }
+  function resolveWhatsAppCheckoutChoice(choice){
+    const dialog=document.getElementById('mp-whatsapp-choice');
+    if(dialog)dialog.style.display='none';
+    if(choice==='pay'){placeOrder();return;}
+    if(choice==='whatsapp'){
+      // Open during the click gesture so mobile browsers do not block WhatsApp
+      // after the async price/stock checks finish.
+      pendingWhatsAppWindow=window.open('about:blank','_blank');
+      placeOrder('whatsapp',true);
+    }
+  }
+  function closePendingWhatsAppWindow(){
+    if(pendingWhatsAppWindow&&!pendingWhatsAppWindow.closed)pendingWhatsAppWindow.close();
+    pendingWhatsAppWindow=null;
+  }
+  async function placeOrder(methodOverride, whatsappChoiceConfirmed){
     const orderMethod = methodOverride || selectedPayment;
     const actionButton = document.getElementById(methodOverride === 'whatsapp' ? 'whatsapp-checkout-btn' : 'checkout-btn');
-    if(commerceSubmitting){if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();return;}
+    if(methodOverride==='whatsapp'&&!whatsappChoiceConfirmed){showWhatsAppCheckoutChoice();return;}
+    if(commerceSubmitting){closePendingWhatsAppWindow();return;}
     commerceSubmitting=true;
     try{
-      if(await refreshCommerceCart(false)){if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Your prices have been updated. Please review the total before ordering.');return;}
-    }catch(error){if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast(error.message);return;}finally{commerceSubmitting=false;}
+      if(await refreshCommerceCart(false)){closePendingWhatsAppWindow();showToast('Your prices have been updated. Please review the total before ordering.');return;}
+    }catch(error){closePendingWhatsAppWindow();showToast(error.message);return;}finally{commerceSubmitting=false;}
 
     const name = document.getElementById('cust-name').value.trim();
     const phone = document.getElementById('cust-phone').value.trim();
@@ -526,14 +547,14 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     const serviceTime = document.getElementById('service-time')?.value || '';
     const serviceNote = document.getElementById('service-note')?.value || '';
 
-    if(!name || !phone){ if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Please enter name and phone'); return; }
-    if(cart.length === 0){ if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Cart is empty'); return; }
-    if(!ALLOW_BACKORDER && cart.some(item=>item.available===false)){if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Reduce the quantity of unavailable items or choose another location.');return;}
-    if(CITY_SHIPPING.length > 0 && selectedCityIdx < 0 && !PICKUP_METHODS.some(m => m.name === selectedShippingMethod)){ if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Please select a delivery area or choose pickup'); return; }
-    if(OUTLETS.length > 1 && !selectedWarehouseId){ if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Please choose the location you want this order from'); return; }
+    if(!name || !phone){ closePendingWhatsAppWindow();showToast('Please enter name and phone'); return; }
+    if(cart.length === 0){ closePendingWhatsAppWindow();showToast('Cart is empty'); return; }
+    if(!ALLOW_BACKORDER && cart.some(item=>item.available===false)){closePendingWhatsAppWindow();showToast('Reduce the quantity of unavailable items or choose another location.');return;}
+    if(CITY_SHIPPING.length > 0 && selectedCityIdx < 0 && !PICKUP_METHODS.some(m => m.name === selectedShippingMethod)){ closePendingWhatsAppWindow();showToast('Please select a delivery area or choose pickup'); return; }
+    if(OUTLETS.length > 1 && !selectedWarehouseId){ closePendingWhatsAppWindow();showToast('Please choose the location you want this order from'); return; }
     if(rxRequired){
       const rxInput = document.getElementById('prescription-file');
-      if(!rxInput || !rxInput.files || !rxInput.files[0]){ if(whatsappWindow&&!whatsappWindow.closed)whatsappWindow.close();showToast('Please attach the prescription for the prescription-only items in your cart'); return; }
+      if(!rxInput || !rxInput.files || !rxInput.files[0]){ closePendingWhatsAppWindow();showToast('Please attach the prescription for the prescription-only items in your cart'); return; }
     }
 
     const btn = actionButton;
@@ -548,14 +569,43 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     }));
 
     if(orderMethod === 'whatsapp'){
-      submitOrder('whatsapp', name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn, whatsappWindow);
+      // Build WhatsApp message and open
+      let msg = 'Hello, I would like to place an order from <?= htmlspecialchars(addslashes($store->store_name ?? 'your store')); ?>.';
+      msg += '\n\nItems:\n';
+      let total = 0;
+      cart.forEach(i => { msg += i.qty + ' x ' + i.name + ' — ' + formatMoney(i.price * i.qty) + '\n'; total += i.price * i.qty; });
+      const shipFee = getShippingFee();
+      msg += '\nSubtotal: ' + formatMoney(total);
+    if(selectedShippingMethod){
+        msg += '\nShipping: ' + selectedShippingMethod + (shipFee > 0 ? ' (' + formatMoney(shipFee) + ')' : ' (Free)');
+      } else if(CITY_SHIPPING.length > 0 && selectedCityIdx >= 0){
+        msg += '\nDelivery City: ' + CITY_SHIPPING[selectedCityIdx].city + (shipFee > 0 ? ' (' + formatMoney(shipFee) + ')' : ' (Free)');
+      }
+      msg += '\nTotal: ' + formatMoney(total + shipFee);
+      msg += '\n\nName: ' + name;
+      msg += '\nPhone: ' + phone;
+      if(email) msg += '\nEmail: ' + email;
+      if(address) msg += '\nAddress: ' + address;
+      if(selectedShippingMethod) msg += '\nShipping Method: ' + selectedShippingMethod;
+      if(serviceDate) msg += '\nService Date: ' + serviceDate;
+      if(serviceTime) msg += '\nService Time: ' + serviceTime;
+      if(serviceNote) msg += '\nService Note: ' + serviceNote;
+      msg += '\n\nThank you.';
+      const wnum = '<?= preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? ''); ?>';
+      if(wnum){
+        const whatsappUrl='https://wa.me/' + wnum + '?text=' + encodeURIComponent(msg);
+        if(pendingWhatsAppWindow&&!pendingWhatsAppWindow.closed){pendingWhatsAppWindow.location.href=whatsappUrl;pendingWhatsAppWindow=null;}
+        else pendingWhatsAppWindow=window.open(whatsappUrl,'_blank');
+      } else closePendingWhatsAppWindow();
+      // Still save order in background
+      submitOrder('whatsapp', name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn);
       return;
     }
 
     submitOrder(orderMethod, name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn);
   }
 
-  function submitOrder(paymentMethod, name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn, whatsappWindow){
+  function submitOrder(paymentMethod, name, phone, email, address, serviceDate, serviceTime, serviceNote, cartPayload, btn){
     const data = new FormData();
     data.append('store_id', STORE_ID);
     data.append('customer_name', name);
@@ -588,18 +638,10 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     .then(res => {
       if(res.csrf_hash) CSRF_HASH = res.csrf_hash;
       if(res.status){
-        if(paymentMethod === 'whatsapp'){
-          cart = [];
-          localStorage.removeItem('sf_cart_' + STORE_ID);
-          localStorage.removeItem('sf_checkout_key_' + STORE_ID);
-          if(whatsappWindow && !whatsappWindow.closed && res.whatsapp_url) whatsappWindow.location.href = res.whatsapp_url;
-          else if(whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
-          if(res.redirect_url){ window.location.href = res.redirect_url; return; }
-        }
         if(res.payment_required && res.gateway==='payaza'){ openPayazaCheckout(res); return; }
         if(res.payment_required && (res.gateway === 'paypal' || res.gateway === 'monnify' || res.gateway === 'nomba') && (res.approval_url || res.redirect_url)){ window.location.href = res.approval_url || res.redirect_url; return; }
         if(res.payment_required && res.public_key){
-		  payWithPaystack(res.public_key, res.email, res.amount_kobo, res.reference, res.order_id, res.paystack_split || {});
+		  payWithPaystack(res.public_key, res.email, res.amount_kobo, res.reference, res.order_id, res.currency || 'NGN', res.paystack_split || {});
         } else {
           cart = [];
           localStorage.removeItem('sf_cart_' + STORE_ID);
@@ -611,14 +653,14 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
           }
         }
       } else {
-        if(whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
+        closePendingWhatsAppWindow();
         showToast(res.message || 'Failed to place order');
         btn.disabled = false;
         btn.textContent = paymentMethod === 'whatsapp' ? 'Order via WhatsApp' : (paymentMethod === 'paystack' ? 'Pay Now' : 'Place Order');
       }
     })
     .catch(err => {
-      if(whatsappWindow && !whatsappWindow.closed) whatsappWindow.close();
+      closePendingWhatsAppWindow();
       showToast(err.message || 'Network error. Please try again.');
       btn.disabled = false;
       btn.textContent = paymentMethod === 'whatsapp' ? 'Order via WhatsApp' : (paymentMethod === 'paystack' ? 'Pay Now' : 'Place Order');
@@ -634,22 +676,33 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     if(window.PayazaCheckout){launch();return;}const s=document.createElement('script');s.src='https://checkout-v2.payaza.africa/js/v1/bundle.js';s.onload=launch;s.onerror=function(){showToast('Payaza checkout could not load. Your order is saved; please retry.');};document.head.appendChild(s);
   }
 
-  function payWithPaystack(key, email, amount, reference, orderId, split){
+  function payWithPaystack(key, email, amount, reference, orderId, currency, split){
     const config = {
       key: key,
       email: email,
       amount: amount,
-      currency: <?= json_encode(!empty($store_currency['code']) ? strtoupper((string)$store_currency['code']) : 'NGN'); ?>,
+      currency: currency || <?= json_encode(!empty($store_currency['code']) ? strtoupper((string)$store_currency['code']) : 'NGN'); ?>,
       ref: reference,
       callback: function(response){
-        cart = [];
-        localStorage.removeItem('sf_cart_' + STORE_ID);
-        window.location.href = '<?= base_url('store/' . ($settings->store_slug ?? '') . '/order_received/'); ?>' + reference;
+        fetch('<?= base_url('storefront/verify_payment'); ?>?reference='+encodeURIComponent(response.reference))
+        .then(r=>r.json())
+        .then(result=>{
+          if(result.status){
+            cart=[];
+            localStorage.removeItem('sf_cart_'+STORE_ID);
+            window.location.href=result.redirect_url||('<?= base_url('store/' . ($settings->store_slug ?? '') . '/order_received/'); ?>'+(result.order_code||response.reference));
+          }else{
+            // Let the hosted server callback retry verification and recover the
+            // order if the webhook arrived before the browser callback.
+            window.location.href='<?= base_url('storefront/paystack_callback'); ?>?reference='+encodeURIComponent(response.reference);
+          }
+        })
+        .catch(()=>{window.location.href='<?= base_url('storefront/paystack_callback'); ?>?reference='+encodeURIComponent(response.reference);});
       },
       onClose: function(){
         showToast('Payment cancelled');
         const btn = document.getElementById('checkout-btn');
-        if(btn){ btn.disabled = false; btn.textContent = 'Place Order'; }
+        if(btn){ btn.disabled = false; btn.textContent = selectedPayment === 'paystack' ? 'Pay Now' : 'Place Order'; }
       }
     };
     if(split && split.subaccount) config.subaccount = split.subaccount;

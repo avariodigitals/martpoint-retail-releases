@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="stylesheet" href="<?= htmlspecialchars(base_url('theme/css/dashboard_links.css?v='.app_version()),ENT_QUOTES,'UTF-8'); ?>">
   <meta charset="utf-8">
+<?php $this->load->view('comman/app_icons'); ?>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
@@ -10,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="<?= $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css">
-  <link rel="stylesheet" href="<?= $theme_link; ?>css/assist.css?v=21">
+  <link rel="stylesheet" href="<?= $theme_link; ?>css/assist.css?v=25">
   <style>
     :root {
       --mp-primary: #0057FF;
@@ -52,10 +54,7 @@
     .alert-danger { background: #FEF2F2; color: #B91C1C; }
     .avatar { width: 36px; height: 36px; border-radius: 50%; background: #E0E7FF; color: var(--mp-primary); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; overflow: hidden; text-decoration: none; }
     .avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .mp-avatar-wrap { margin-left: 16px; position: relative; flex: 0 0 auto; }
-    .mp-avatar-trigger { position: relative; overflow: visible; cursor: pointer; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--mp-border), 0 2px 6px rgba(15,23,42,.16); padding: 0; }
-    .mp-avatar-trigger:focus-visible { outline: 3px solid var(--mp-primary); outline-offset: 3px; }
-    .mp-avatar-caret { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 50%; background: var(--mp-primary); color: #fff; font-size: 11px; box-shadow: 0 1px 3px rgba(15,23,42,.25); }
+    .mp-avatar-wrap { margin-left: 16px; }
     .hero-cta { display: flex; align-items: center; gap: 12px; padding: 14px 14px; background: var(--mp-primary); border-radius: 16px; color: #fff; margin-bottom: 12px; text-decoration: none; }
     .hero-cta .icon { width: 40px; height: 40px; border-radius: 12px; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; font-size: 18px; }
     .hero-cta .text { flex: 1; }
@@ -183,10 +182,14 @@
         </div>
         <?php endif; ?>
         <div class="mp-avatar-wrap">
-          <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Open account menu" title="Account menu">
-            <img src="<?= base_url($avatar_src); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
-            <span class="mp-avatar-caret" aria-hidden="true"><i class="fa fa-angle-down"></i></span>
+          <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu for <?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?>" style="color:var(--mp-primary);">
+            <?php if(!empty($avatar_src)): ?>
+              <img src="<?= base_url($avatar_src); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
+            <?php else: ?>
+              <?= strtoupper(substr($display_name,0,1)); ?>
+            <?php endif; ?>
           </button>
+          <span class="mp-avatar-name"><?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?></span>
           <div class="mp-avatar-menu">
             <a href="<?= base_url('mobile/profile'); ?>" class="mp-avatar-item">
               <i class="fa fa-user"></i>
@@ -265,27 +268,31 @@
 
       <div class="kpi-grid">
         <div class="kpi-card blue">
+          <?php $this->load->view('components/dashboard_card_link',array('card_metric'=>'sales','card_mobile'=>true,'card_dates'=>array('from'=>$from ?? date('Y-m-d'),'to'=>$to ?? date('Y-m-d')),'card_link_label'=>'View sales details')); ?>
           <div class="label">Sales</div>
-          <div class="value" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($sales)))); ?>"><?= mp_format_money_compact(parse_amount(strip_tags($sales))); ?></div>
+          <div class="value" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($sales)))); ?>"><?= mp_format_money(parse_amount(strip_tags($sales))); ?></div>
         </div>
         <div class="kpi-card green">
+          <?php $this->load->view('components/dashboard_card_link',array('card_metric'=>'expense','card_mobile'=>true,'card_dates'=>array('from'=>$from ?? date('Y-m-d'),'to'=>$to ?? date('Y-m-d')),'card_link_label'=>'View expense details')); ?>
           <div class="label">Expenses</div>
-          <div class="value" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($expenses)))); ?>"><?= mp_format_money_compact(parse_amount(strip_tags($expenses))); ?></div>
+          <div class="value" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($expenses)))); ?>"><?= mp_format_money(parse_amount(strip_tags($expenses))); ?></div>
         </div>
         <div class="kpi-card yellow">
+          <?php $this->load->view('components/dashboard_card_link',array('card_metric'=>'invoices','card_mobile'=>true,'card_dates'=>array('from'=>$from ?? date('Y-m-d'),'to'=>$to ?? date('Y-m-d')),'card_link_label'=>'View invoices details')); ?>
           <div class="label">Txns</div>
           <div class="value"><?= $transactions; ?></div>
         </div>
         <div class="kpi-card red">
+          <?php $this->load->view('components/dashboard_card_link',array('card_metric'=>'debt','card_mobile'=>true,'card_dates'=>array('from'=>$from ?? date('Y-m-d'),'to'=>$to ?? date('Y-m-d')),'card_link_label'=>'View debt details')); ?>
           <div class="label">Debt</div>
-          <div class="value" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($debt)))); ?>"><?= mp_format_money_compact(parse_amount(strip_tags($debt))); ?></div>
+          <div class="value" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($debt)))); ?>"><?= mp_format_money(parse_amount(strip_tags($debt))); ?></div>
         </div>
       </div>
 
       <div class="target-card">
         <div class="header">
           <div class="title"><?= $target_label; ?></div>
-          <div class="value" title="<?= strip_tags(mp_format_money($target)); ?>"><?= mp_format_money_compact(parse_amount(strip_tags($sales))); ?> / <?= mp_format_money_compact($target); ?></div>
+          <div class="value" title="<?= strip_tags(mp_format_money($target)); ?>"><?= mp_format_money(parse_amount(strip_tags($sales))); ?> / <?= mp_format_money($target); ?></div>
         </div>
         <div class="progress-track">
           <div class="progress-fill <?= $target_status; ?>" style="width:<?= $target_progress; ?>%"></div>
@@ -351,7 +358,7 @@
       <div class="card" style="background:var(--mp-success); color:#fff;">
         <div class="header" style="color:#fff;">
           <div class="title" style="display:flex;align-items:center;gap:8px;">Today's Profit <i class="fa fa-chevron-right" style="font-size:12px;opacity:0.8;"></i></div>
-          <div class="value" style="color:#fff; font-size:20px; font-weight:800; margin-left:auto; text-align:right;" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($profit)))); ?>"><?= mp_format_money_compact(parse_amount(strip_tags($profit))); ?></div>
+          <div class="value" style="color:#fff; font-size:20px; font-weight:800; margin-left:auto; text-align:right;" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($profit)))); ?>"><?= mp_format_money(parse_amount(strip_tags($profit))); ?></div>
         </div>
       </div>
       </a>
@@ -415,7 +422,7 @@
         </a>
         <a href="<?= base_url('reports/cash_in_hand'); ?>" class="insight">
           <div class="label">Cash</div>
-          <div class="value success" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($cash_in_hand)))); ?>"><?= mp_format_money_compact(parse_amount(strip_tags($cash_in_hand))); ?></div>
+          <div class="value success" title="<?= strip_tags(mp_format_money(parse_amount(strip_tags($cash_in_hand)))); ?>"><?= mp_format_money(parse_amount(strip_tags($cash_in_hand))); ?></div>
         </a>
         <a href="<?= base_url('mobile/staff'); ?>" class="insight">
           <div class="label">On Duty</div>

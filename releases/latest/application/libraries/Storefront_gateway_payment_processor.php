@@ -7,6 +7,70 @@ class Storefront_gateway_payment_processor {
 
 	public function __construct(){ $this->CI =& get_instance(); }
 
+	/**
+	 * Recheck a Paystack order from its saved attempt. This is used by the
+	 * browser return, webhooks and the scheduled recovery job so a missed
+	 * notification cannot leave a provider-confirmed charge unpaid locally.
+	 */
+	public function verifyAndFulfilPaystack($reference, $store_id = null){
+		$CI=$this->CI;
+		$CI->load->model('storefront_model');
+		$CI->load->model('paystack_model','paystack');
+		$CI->load->model('online_payments_model','onlinepay');
+		$CI->load->model('payment_reconcile_model','recon');
+		$order=$CI->storefront_model->getOrderByPaymentReference((string)$reference,'paystack');
+		if(!$order||($store_id&&(int)$order->store_id!==(int)$store_id))return array('status'=>false,'message'=>'No Paystack order matches this payment reference.');
+		$verify=$CI->paystack->verify_transaction((string)$reference,(int)$order->store_id);
+		if(empty($verify['status'])||strtolower((string)($verify['payment_status']??''))!=='success'
+			||(string)($verify['reference']??'')!==(string)$reference){
+			return array('status'=>false,'message'=>'Paystack has not confirmed this payment yet.');
+		}
+		$expected=(float)($order->provider_checkout_amount??$order->paystack_checkout_amount??$order->grand_total??0);
+		$requested=(float)($verify['requested_amount']??$verify['amount']??0);
+		$actual=(float)($verify['amount']??0);
+		$currency=strtoupper((string)($verify['currency']??''));
+		if($expected<=0||abs($requested-$expected)>=0.01||$actual+0.01<$expected||($currency!==''&&$currency!=='NGN')){
+			$CI->recon->queue((int)$order->store_id,array(
+				'exception_type'=>'discrepancy','provider'=>'paystack','reference'=>(string)$reference,
+				'order_id'=>(int)$order->id,'amount'=>$actual,'expected_amount'=>$expected,
+				'currency'=>$currency?:null,
+				'detail'=>'Verified Paystack payment did not match the saved checkout total for order '.$order->order_code.'. It was held for reconciliation.',
+				'detected_by'=>'storefront_payment_recovery','payload'=>$verify,
+			));
+			return array('status'=>false,'message'=>'Paystack confirmed a payment, but it needs amount or currency reconciliation before it can be applied.');
+		}
+		$CI->paystack->update_online_order_payment_attempt((string)$reference,'success',(int)$order->store_id);
+		$money=$CI->onlinepay->recordGatewayMoney($order,array(
+			'provider'=>'paystack','reference'=>(string)$reference,'amount'=>(float)$order->grand_total,
+			'transaction_amount'=>$actual,'currency'=>$currency?:null,'transaction_currency'=>$currency?:null,
+			'provider_status'=>'SUCCESS','payment_status'=>'success','settle'=>false,
+		),'Paystack server verification');
+		if(empty($money['recorded'])&&empty($money['duplicate']))return array('status'=>false,'message'=>$money['message']?:'Verified payment could not be recorded safely.');
+		$claimed=$CI->storefront_model->claimPaidOrder((int)$order->id,array(
+			'paystack_reference'=>(string)$reference,'paystack_amount'=>(float)$order->grand_total,
+			'payment_status'=>'paid',
+		));
+		if(!$claimed&&(string)$order->payment_status!=='paid'){
+			if(empty($money['duplicate']))$CI->recon->queue_late_payment((int)$order->store_id,array(
+				'provider'=>'paystack','reference'=>(string)$reference,'order_id'=>(int)$order->id,
+				'amount'=>$actual,'expected_amount'=>$order->grand_total,'currency'=>$currency?:null,
+				'detail'=>'Verified payment received for order '.$order->order_code.' which is no longer payable.',
+				'detected_by'=>'storefront_payment_recovery','payload'=>$verify,
+			));
+			return array('status'=>false,'message'=>'Payment verified but the order is no longer payable; it was sent for reconciliation.');
+		}
+		$CI->storefront_model->adjustStock((int)$order->id);
+		$stock=$CI->storefront_model->getOrder((int)$order->id);
+		if(isset($stock->stock_state)&&$stock->stock_state!=='committed')return array('status'=>false,'message'=>'Payment is recorded; stock commitment is still being reconciled.');
+		$salesId=(int)$CI->storefront_model->ensureSalesLedger((int)$order->id);
+		if(!$salesId)return array('status'=>false,'message'=>'Payment is recorded; the sales ledger is still being reconciled.');
+		$CI->onlinepay->postVerifiedLines((int)$order->store_id,(int)$order->id,$salesId);
+		if($CI->onlinepay->hasUnpostedVerifiedLines((int)$order->store_id,(int)$order->id))return array('status'=>false,'message'=>'Payment is recorded; sales payment posting is still being reconciled.');
+		if($claimed)$CI->storefront_model->recordPurchaseEvent((int)$order->id,'paystack_recovery');
+		$CI->storefront_model->fulfilPaidOrder((int)$order->id);
+		return array('status'=>true,'claimed'=>(bool)$claimed,'order'=>$CI->storefront_model->getOrder((int)$order->id),'verification'=>$verify);
+	}
+
 	public function verifyAndFulfilMonnify($reference, $store_id = null){
 		$CI = $this->CI;
 		$CI->load->model('storefront_model');

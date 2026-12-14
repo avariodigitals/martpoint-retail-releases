@@ -667,204 +667,195 @@ return [
 		  '4.0.9.274v' => '4.0.9.274_storefront_customer_wishlists.sql',
 		  // .275 adds reuse of already-uploaded product and gallery images without removing upload support.
 		  '4.0.9.275v' => '4.0.9.275_product_media_library_reuse.sql',
-	// Registered release migration for 4.0.9.276.
-	'4.0.9.276v' => '4.0.9.276_retail_price_defaults_and_electronics_theme.sql',
-	// Registered release migration for 4.0.9.277.
-	'4.0.9.277v' => '4.0.9.277_invoice_online_payment_links.sql',
-	// Registered release migration for 4.0.9.278.
-	'4.0.9.278v' => '4.0.9.278_storefront_appearance_save.sql',
-	// Registered release migration for 4.0.9.279.
-	'4.0.9.279v' => '4.0.9.279_electronics_storefront_cart.sql',
-	// Registered release migration for 4.0.9.280.
-	'4.0.9.280v' => '4.0.9.280_storefront_theme_pages_and_payments.sql',
-	// Registered release migration for 4.0.9.281.
-	'4.0.9.281v' => '4.0.9.281_recent_storefront_email_payment_updates.sql',
-	// Registered release migration for 4.0.9.282.
-	'4.0.9.282v' => '4.0.9.282_invoice_pdf_martpoint_pay.sql',
-	// Registered release migration for 4.0.9.283.
-	'4.0.9.283v' => '4.0.9.283_invoice_email_payment_reliability.sql',
-	// Registered release migration for 4.0.9.284.
+		  // .276 fixes retail-price defaults and the Electronics storefront branding/layout.
+		  '4.0.9.276v' => '4.0.9.276_retail_price_defaults_and_electronics_theme.sql',
+		  // Secure public checkout links for issued fleet invoices.
+		  '4.0.9.277v' => '4.0.9.277_invoice_online_payment_links.sql',
+		  // Appearance saves must submit successfully and restore the button on errors.
+		  '4.0.9.278v' => '4.0.9.278_storefront_appearance_save.sql',
+		  // Electronics themes honor the selected online order mode, including imported copies.
+		  '4.0.9.279v' => '4.0.9.279_electronics_storefront_cart.sql',
+		  // Keep uploaded-theme inner pages consistent and validate MartPoint Pay checkout availability.
+		  '4.0.9.280v' => '4.0.9.280_storefront_theme_pages_and_payments.sql',
+		  // Consolidated post-.280 storefront domains/reviews, email designs and payment reconciliation.
+		  '4.0.9.281v' => '4.0.9.281_recent_storefront_email_payment_updates.sql',
+		  // Shared secure payment links and confirmed balances on every sales PDF route.
+		  '4.0.9.282v' => '4.0.9.282_invoice_pdf_martpoint_pay.sql',
+          // Post-.282 invoice checkout recovery and product-aware email design/send fixes.
+          '4.0.9.283v' => '4.0.9.283_invoice_email_payment_reliability.sql',
 	'4.0.9.284v' => '4.0.9.284_ai_ads_foundation.sql',
-	// Registered release migration for 4.0.9.285.
 	'4.0.9.285v' => '4.0.9.285_ai_ads_meta_business_id.sql',
-	// Registered release migration for 4.0.9.286.
 	'4.0.9.286v' => '4.0.9.286_ai_ads_oauth_broker.sql',
-	// Registered release migration for 4.0.9.287.
 	'4.0.9.287v' => '4.0.9.287_ai_ads_meta_callbacks.sql',
-	// Registered release migration for 4.0.9.288.
 	'4.0.9.288v' => '4.0.9.288_ai_ads_paid_subscriptions.sql',
-	// Registered release migration for 4.0.9.291.
+	// Code-only Central navigation/access refinements; SELECT 1 preserves version lockstep.
 	'4.0.9.291v' => '4.0.9.291_central_sidebar_order.sql',
-	// Registered release migration for 4.0.9.292.
+	// Keep the AI Ads sidebar visible to the same messaging roles allowed into its workspace.
 	'4.0.9.292v' => '4.0.9.292_ai_ads_sidebar_permissions.sql',
-	// Registered release migration for 4.0.9.293.
+	// Customer-safe AI Ads messaging and price display; schema is unchanged.
 	'4.0.9.293v' => '4.0.9.293_ai_ads_customer_plans.sql',
-	// Registered release migration for 4.0.9.294.
+	// Signed AI Ads broker and Meta callbacks do not require a browser login session.
 	'4.0.9.294v' => '4.0.9.294_ai_ads_broker_session_auth.sql',
-	// Registered release migration for 4.0.9.295.
+	// Permit Meta link-preview validation to fetch public shared storefront URLs.
 	'4.0.9.295v' => '4.0.9.295_meta_storefront_crawler_access.sql',
-	// Registered release migration for 4.0.9.296.
+	// Snapshot AI Ads purchase allowances and enforce recurring monthly usage quotas.
 	'4.0.9.296v' => '4.0.9.296_ai_ads_plan_entitlements.sql',
-	// Registered release migration for 4.0.9.297.
 	'4.0.9.297v' => '4.0.9.297_ai_ads_capacity_tiers.sql',
-	// Registered release migration for 4.0.9.298.
 	'4.0.9.298v' => '4.0.9.298_ai_ads_creative_assets.sql',
-	// Registered release migration for 4.0.9.299.
+	// Repair partially applied AI Ads tier columns used by the Central operations registry.
 	'4.0.9.299v' => '4.0.9.299_central_ai_ads_subscription_tier_repair.sql',
-	// Registered release migration for 4.0.9.300.
 	'4.0.9.300v' => '4.0.9.300_ai_ads_campaign_launch.sql',
-	// Registered release migration for 4.0.9.301.
+	// Retail EAN-13 product barcode type for validated GTIN entry and artwork export.
 	'4.0.9.301v' => '4.0.9.301_retail_ean13_barcodes.sql',
-	// Registered migrations for 4.0.9.302.
-	'4.0.9.302v' => ['4.0.9.302_ai_ads_store_owner_access.sql', '4.0.9.302_communications_manual_payment_account.sql'],
-	// Registered release migration for 4.0.9.303.
+	// Resolve AI Ads access from the actual store owner account as well as its role.
+	'4.0.9.302v' => [
+		'4.0.9.302_ai_ads_store_owner_access.sql',
+		'4.0.9.302_communications_manual_payment_account.sql',
+	],
+	// Split the Fleet AI Ads workspace into focused, navigable screens.
 	'4.0.9.303v' => '4.0.9.303_ai_ads_workspace_pages.sql',
-	// Registered release migration for 4.0.9.304.
 	'4.0.9.304v' => '4.0.9.304_ai_ads_plan_usage_summary.sql',
-	// Registered release migration for 4.0.9.305.
+	// Harden public storefront share metadata and serialize AI Ads plan checkout.
 	'4.0.9.305v' => '4.0.9.305_storefront_share_and_ai_ads_checkout.sql',
-	// Registered release migration for 4.0.9.306.
+	// Return cancelled or failed Meta OAuth broker flows to the Fleet workspace instead of a raw error page.
 	'4.0.9.306v' => '4.0.9.306_ai_ads_meta_oauth_friendly_return.sql',
-	// Registered release migration for 4.0.9.307.
+	// Include canonical product links in WhatsApp orders across storefront themes and custom domains.
 	'4.0.9.307v' => '4.0.9.307_storefront_whatsapp_product_links.sql',
-	// Registered release migration for 4.0.9.308.
+	// Included order notices have a Central-enforced monthly per-store allowance.
 	'4.0.9.308v' => '4.0.9.308_order_email_allowance.sql',
-	// Registered release migration for 4.0.9.309.
+	// Apply the included monthly email allowance consistently to business transactional mail.
 	'4.0.9.309v' => '4.0.9.309_transactional_email_allowance.sql',
-	// Registered release migration for 4.0.9.310.
+	// Safer storefront pricing/customer handling and recovery for definite order-email failures.
 	'4.0.9.310v' => '4.0.9.310_storefront_and_email_safety.sql',
-	// Registered release migration for 4.0.9.311.
+	// Repair historical storefront payment overposts, duplicate customer codes and source labels.
 	'4.0.9.311v' => '4.0.9.311_storefront_ledger_repair.sql',
-	// Registered release migration for 4.0.9.312.
+	// Avoid ambiguous root-disallow rules for Meta link-preview crawlers on Fleet subdomains.
 	'4.0.9.312v' => '4.0.9.312_meta_storefront_crawler_allow.sql',
-	// Registered release migration for 4.0.9.313.
+	// Ship the current online-store settings, shipping-zone and review moderation updates.
 	'4.0.9.313v' => '4.0.9.313_online_store_admin_updates.sql',
-	// Registered release migration for 4.0.9.314.
+	// Correct storefront analytics attribution, reporting periods, and customer-facing dashboard copy.
 	'4.0.9.314v' => '4.0.9.314_storefront_analytics_reporting.sql',
-	// Registered release migration for 4.0.9.315.
+	// Keep existing uploaded HTML themes aligned with shared storefront pages, branding, and navigation.
 	'4.0.9.315v' => '4.0.9.315_html_theme_runtime_refinements.sql',
-	// Registered release migration for 4.0.9.316.
+	// Track reminder schedules and delivery history independently for each unpaid sales invoice.
 	'4.0.9.316v' => '4.0.9.316_invoice_level_debt_reminders.sql',
-	// Registered release migration for 4.0.9.317.
+	// Publish the configured Meta app ID with shared storefront Open Graph metadata.
 	'4.0.9.317v' => '4.0.9.317_meta_storefront_app_id.sql',
-	// Registered release migration for 4.0.9.318.
+	// Add optional start and end dates for item discounts.
 	'4.0.9.318v' => '4.0.9.318_item_discount_dates.sql',
-	// Registered release migration for 4.0.9.319.
+	// Clarify item discounts as percentage off, amount off, or an explicit final sale price; allow clearing a product image without deleting shared media.
 	'4.0.9.319v' => '4.0.9.319_item_final_sale_price_and_image_controls.sql',
-	// Registered migrations for 4.0.9.320.
-	'4.0.9.320v' => ['4.0.9.320_storefront_customer_verification_preference.sql', '4.0.9.320_mobile_product_media_controls.sql'],
-	// Registered release migration for 4.0.9.321.
+	// Show product photos on mobile and support shared-image selection and galleries from the mobile product editor.
+	'4.0.9.320v' => [
+		'4.0.9.320_mobile_product_media_controls.sql',
+		'4.0.9.320_storefront_customer_verification_preference.sql',
+	],
+	// Add an explicit free delivery mode and improve shared storefront checkout spacing.
 	'4.0.9.321v' => '4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql',
-	// Registered release migration for 4.0.9.322.
+	// Let Central configure the MartPoint platform fee cap and record it in fleet terms.
 	'4.0.9.322v' => '4.0.9.322_paystack_central_fee_cap.sql',
-	// Registered release migration for 4.0.9.323.
+	// Add the Central-set MartPoint charge to buyer checkout totals and snapshot each provider request.
 	'4.0.9.323v' => '4.0.9.323_paystack_customer_platform_fee.sql',
-	// Registered release migration for 4.0.9.324.
+	// Let each fleet choose whether the buyer or store pays the platform share.
 	'4.0.9.324v' => '4.0.9.324_paystack_fleet_fee_policy.sql',
-	// Registered release migration for 4.0.9.325.
+	// Generate a unique Paystack reference per online-order payment attempt.
 	'4.0.9.325v' => '4.0.9.325_unique_paystack_order_attempts.sql',
-	// Registered release migration for 4.0.9.326.
+	// Show the centrally configured checkout fee and allow a new order after an abandoned order expires.
 	'4.0.9.326v' => '4.0.9.326_storefront_paystack_fee_and_retry.sql',
-	// Registered release migration for 4.0.9.327.
+	// Keep the buyer total and payment split unchanged while removing internal platform-fee wording from storefronts.
 	'4.0.9.327v' => '4.0.9.327_storefront_martpoint_pay_presentation.sql',
-	// Registered release migration for 4.0.9.328.
+	// Show the known platform share as a generic online payment charge and use a neutral amount label.
 	'4.0.9.328v' => '4.0.9.328_storefront_online_payment_charge_copy.sql',
-	// Registered release migration for 4.0.9.329.
+	// Record consent-aware, anonymous storefront page-load reporting and device classification.
 	'4.0.9.329v' => '4.0.9.329_storefront_anonymous_analytics.sql',
-	// Registered release migration for 4.0.9.330.
+	// Keep Paystack's synthetic no-email address out of buyer mail and replace the legacy seeded fleet reply mailbox.
 	'4.0.9.330v' => '4.0.9.330_storefront_email_recipient_and_replyto_safety.sql',
-	// Registered release migration for 4.0.9.331.
+	// Use each fleet's own registered email as Reply-To and only email invoice receipts to valid customer addresses.
 	'4.0.9.331v' => '4.0.9.331_fleet_email_reply_and_invoice_receipt_safety.sql',
-	// Registered release migration for 4.0.9.332.
+	// Refresh storefront checkout, stock/cart handling, analytics and mobile sales behavior.
 	'4.0.9.332v' => '4.0.9.332_storefront_and_mobile_sales_refinements.sql',
-	// Registered release migration for 4.0.9.333.
+	// Add guided POS walkthroughs and make mobile/desktop sale screens more consistent.
 	'4.0.9.333v' => '4.0.9.333_pos_guidance_and_sales_screen_refinements.sql',
-	// Registered release migration for 4.0.9.334.
+	// Add store-scoped Paystack routing and continuous online order numbering.
 	'4.0.9.334v' => '4.0.9.334_martpoint_pay_statement.sql',
-	// Registered release migration for 4.0.9.335.
+	// Allow verified online order payments to post to a configured store account.
 	'4.0.9.335v' => '4.0.9.335_online_order_account_posting.sql',
-	// Registered release migration for 4.0.9.336.
+	// Add date and status filters to the store-scoped MartPoint Pay statement.
 	'4.0.9.336v' => '4.0.9.336_martpoint_pay_statement_filters.sql',
-	// Registered release migration for 4.0.9.337.
+	// Limit MartPoint Pay statements to an explicitly selected final payment outcome.
 	'4.0.9.337v' => '4.0.9.337_martpoint_pay_statement_final_outcomes.sql',
-	// Registered release migration for 4.0.9.338.
+	// Refine storefront shipping selection, payment reconciliation, and checkout/order flows.
 	'4.0.9.338v' => '4.0.9.338_storefront_checkout_shipping_reconciliation.sql',
-	// Registered release migration for 4.0.9.339.
+	// Add the mobile MartPoint Pay settlements screen and its Finance menu entry.
 	'4.0.9.339v' => '4.0.9.339_mobile_martpoint_pay_settlements.sql',
-	// Registered release migration for 4.0.9.340.
+	// Add the desktop MartPoint Pay settlements screen and show it in desktop Finance navigation.
 	'4.0.9.340v' => '4.0.9.340_desktop_martpoint_pay_settlements.sql',
-	// Registered release migration for 4.0.9.341.
+	// Restore provider-backed MartPoint Pay settlements in fleet model packages.
 	'4.0.9.341v' => '4.0.9.341_paystack_settlements_method.sql',
-	// Registered release migration for 4.0.9.342.
+	// Complete the signed fleet-to-Central MartPoint Pay settlement relay.
 	'4.0.9.342v' => '4.0.9.342_paystack_settlement_relay.sql',
-	// Registered release migration for 4.0.9.343.
+	// Allow the signed fleet settlements relay through Central's CSRF guard.
 	'4.0.9.343v' => '4.0.9.343_paystack_settlement_csrf.sql',
-	// Registered release migration for 4.0.9.344.
+	// Include payment outcome in fleet owner online-order email notifications.
 	'4.0.9.344v' => '4.0.9.344_storefront_order_payment_status_emails.sql',
-	// Registered release migration for 4.0.9.345.
+	// Add date filtering and complete filtered totals to online orders, statements, and settlements.
 	'4.0.9.345v' => '4.0.9.345_online_order_and_payment_filtered_totals.sql',
-	// Registered release migration for 4.0.9.346.
+	// Store-scoped provider choice and provider-neutral online checkout attempts.
 	'4.0.9.346v' => '4.0.9.346_payment_provider_selection.sql',
-	// Registered release migration for 4.0.9.347.
+	// Add Nomba store sub-account routing and checkout provider support.
 	'4.0.9.347v' => '4.0.9.347_nomba_payment_provider.sql',
-	// Registered release migration for 4.0.9.348.
+	// Add Payaza split settlement routing and storefront checkout support.
 	'4.0.9.348v' => '4.0.9.348_payaza_payment_provider.sql',
-	// Registered release migration for 4.0.9.349.
+	// Allow fleets to enable multiple centrally approved providers at storefront checkout.
 	'4.0.9.349v' => '4.0.9.349_multi_gateway_storefront_choices.sql',
-	// Registered release migration for 4.0.9.350.
+	// Provider-neutral payment pricing, approval gates and transaction pricing ledger.
 	'4.0.9.350v' => '4.0.9.350_payment_pricing_and_approval.sql',
-	// Registered release migration for 4.0.9.351.
+	// Index order payment reconciliation into Sales and Finance account ledgers.
 	'4.0.9.351v' => '4.0.9.351_order_finance_reconciliation.sql',
-	// Registered release migration for 4.0.9.352.
+	// Code-only POS and online-order workflow refinements; no schema change.
 	'4.0.9.352v' => '4.0.9.352_pos_online_order_workflow_refinements.sql',
-	// Registered release migration for 4.0.9.353.
+	// Preserve normal invoice cancellation history and the actor/reason for audit.
 	'4.0.9.353v' => '4.0.9.353_sales_invoice_cancellation.sql',
-	// Registered release migration for 4.0.9.354.
+	// Improve manual WhatsApp order reconciliation and online payment posting across desktop and mobile.
 	'4.0.9.354v' => '4.0.9.354_whatsapp_order_sales_and_payment_reconciliation.sql',
-	// Registered release migration for 4.0.9.355.
+	// Make pending online-order payment confirmation and dismissal report request failures on desktop.
 	'4.0.9.355v' => '4.0.9.355_order_payment_action_feedback.sql',
-	// Registered release migration for 4.0.9.356.
+	// Hide the industry-specific retail guide link from Central navigation while retaining it for fleets.
 	'4.0.9.356v' => '4.0.9.356_hide_retail_guide_from_central_menu.sql',
-	// Registered release migration for 4.0.9.357.
+	// Remove the industry guide from all Central desktop and mobile menu paths.
 	'4.0.9.357v' => '4.0.9.357_hide_industry_guide_from_central_menus.sql',
-	// Registered release migration for 4.0.9.358.
+	// Track non-clinical guests with visit tickets and admission-linked logs.
 	'4.0.9.358v' => '4.0.9.358_clinic_visitors.sql',
-	// Registered release migration for 4.0.9.359.
+	// Keep Central and fleet releases version-locked after the payment-action responsiveness fix.
 	'4.0.9.359v' => '4.0.9.359_order_payment_dismissal_responsiveness.sql',
-	// Registered release migration for 4.0.9.360.
+	// Ensure Central overlays always include the desktop/mobile payment-dismiss flow and its server handler.
 	'4.0.9.360v' => '4.0.9.360_order_payment_dismissal_delivery.sql',
-	// Registered release migration for 4.0.9.361.
+	// Pass the ward ID through the Physio ward-save action so existing wards can be edited.
 	'4.0.9.361v' => '4.0.9.361_physio_ward_edit_route.sql',
-	// Registered release migration for 4.0.9.362.
+	// Add the Physio daily clinical/financial summary and permission-gated marketing navigation.
 	'4.0.9.362v' => '4.0.9.362_physio_dashboard_and_marketing_navigation.sql',
-	// Registered release migration for 4.0.9.363.
 	'4.0.9.363v' => '4.0.9.363_physio_summary_email_and_discount_dates.sql',
-	// Registered release migration for 4.0.9.364.
 	'4.0.9.364v' => '4.0.9.364_pos_customer_and_sales_workflow.sql',
-	// Registered release migration for 4.0.9.365.
 	'4.0.9.365v' => '4.0.9.365_mobile_pos_location_and_invoice_email.sql',
-	// Registered release migration for 4.0.9.366.
 	'4.0.9.366v' => '4.0.9.366_online_order_addresses_on_desktop_invoices.sql',
-	// Registered release migration for 4.0.9.367.
+	// Keep mobile sales register compatible with customer schemas without postcode/city columns.
 	'4.0.9.367v' => '4.0.9.367_mobile_sales_list_optional_customer_address_fields.sql',
-	// Registered release migration for 4.0.9.368.
+	// Avoid collation errors when linking legacy online orders to sales codes.
 	'4.0.9.368v' => '4.0.9.368_mobile_sales_list_collation_safe_order_link.sql',
-	// Registered release migration for 4.0.9.369.
+	// Use the existing cashier POS receipt reprint feature on mobile/tablet sales list.
 	'4.0.9.369v' => '4.0.9.369_mobile_sales_list_cashier_reprint.sql',
-	// Code-only release marker for the payment and sales/storefront UI follow-up.
+	// Central follow-up: register the previously unregistered .370-.378 migrations.
 	'4.0.9.370v' => '4.0.9.370_central_payments_ui_followup.sql',
-	// Code-only release marker for current payment, sales, invoice and storefront UI updates.
 	'4.0.9.371v' => '4.0.9.371_central_release_followup.sql',
-	// Code-only release marker for catalogue export and current commerce/payment follow-up.
 	'4.0.9.372v' => '4.0.9.372_product_catalogue_export_and_commerce_followup.sql',
-	// Provider-specific Central payment dashboards and saved report snapshots.
 	'4.0.9.373v' => '4.0.9.373_payment_provider_report_snapshots.sql',
-	// Keep unpaid sale invoices, online orders and customer balances in sync on cancellation.
 	'4.0.9.374v' => '4.0.9.374_unpaid_sale_cancellation_sync.sql',
-	// POS price/discount consistency, mobile account avatar, customer quick-create settings and Central navigation.
 	'4.0.9.375v' => '4.0.9.375_pos_customer_fields_and_central_navigation.sql',
-	// Keep POS customer email and address preferences visible in Business Profile.
 	'4.0.9.376v' => '4.0.9.376_pos_customer_fields_feature_flags.sql',
-	// Void cancelled unpaid invoices and keep retail catalogue pricing consistent across desktop and mobile.
 	'4.0.9.377v' => '4.0.9.377_void_invoices_and_retail_catalogue.sql',
+	'4.0.9.378v' => '4.0.9.378_sales_list_outstanding_balance_consistency.sql',
+	// Set the Sales List balance card from the dashboard's canonical calculation.
+	'4.0.9.379v' => '4.0.9.379_sales_list_outstanding_balance_wiring.sql',
+	// Offer pay-now or unpaid WhatsApp ordering, and verify Paystack returns server-side.
+	'4.0.9.380v' => '4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql',
 ];

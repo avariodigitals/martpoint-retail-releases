@@ -35,14 +35,6 @@ if (!is_admin()) {
 }
 $tot_received_amt = $this->db->select("COALESCE(SUM(paid_amount),0) AS paid_amount")->from("db_sales")->where("store_id", get_current_store_id())->get()->row()->paid_amount;
 
-/*Total Sales Due*/
-if (!is_admin()) {
-	if ($this->session->userdata('role_id') != '2') {
-		$this->db->where("upper(created_by)", strtoupper($this->session->userdata('inv_username')));
-	}
-}
-$sales_due_total = $this->db->select("COALESCE(SUM(sales_due),0) AS sales_due")->from("db_customers")->where("store_id", get_current_store_id())->get()->row()->sales_due;
-
 $store_name = $this->session->userdata('store_name') ?: 'MartPoint';
 ?>
 
@@ -87,8 +79,8 @@ $store_name = $this->session->userdata('store_name') ?: 'MartPoint';
   </div>
   <div class="mp-kpi-card debt">
     <div class="mp-kpi-icon"><i class="fa fa-clock-o"></i></div>
-    <div class="mp-kpi-label"><?= $is_building_commercial?'Outstanding balance':'Total Sales Due'; ?></div>
-    <div class="mp-kpi-value"><?= $CI->currency(kmb($sales_due_total)); ?></div>
+    <div class="mp-kpi-label">Outstanding balance</div>
+    <div class="mp-kpi-value"><?= $CI->currency(kmb($sales_due_total ?? 0)); ?></div>
   </div>
 </div>
 

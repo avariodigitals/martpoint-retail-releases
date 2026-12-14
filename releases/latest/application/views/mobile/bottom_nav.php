@@ -7,6 +7,7 @@
   $is_cashier = (strpos($role_name, 'cashier') !== false);
   $can_home = !$is_cashier;
   $can_pos = $CI->permissions('pos');
+  $can_customers = $is_cashier && $can_pos;
   $can_sale = $CI->permissions('sales_add') && !$is_cashier;
   $can_holds = $is_pos && $CI->permissions('sales_add');
   $can_sales_list = $is_cashier && $CI->permissions('sales_view');
@@ -16,11 +17,11 @@
   $is_physio = function_exists('physio_enabled') && physio_enabled();
   $is_oil_processing = function_exists('mp_get_store_profile')
     && ((mp_get_store_profile()['industry_type'] ?? '') === 'oil_processing_plant');
-  if($is_oil_processing) $can_pos = false;
+  if($is_oil_processing){ $can_pos = false; $can_customers = false; }
   $is_garden = function_exists('mp_get_store_profile')
     && ((mp_get_store_profile()['industry_type'] ?? '') === 'garden_centre_landscaping');
   $is_building = function_exists('mp_get_store_profile') && ((mp_get_store_profile()['industry_type'] ?? '') === 'building_materials');
-  if($is_building){$can_pos=false;$can_holds=false;}
+  if($is_building){$can_pos=false;$can_holds=false;$can_customers=false;}
   $user_id = get_current_user_id();
   $store_id = get_current_store_id();
   $display_name = $CI->session->userdata('display_name') ?: $CI->session->userdata('username') ?: 'User';
@@ -40,6 +41,9 @@
       $profile_picture = '';
       log_message('error', 'bottom_nav profile/logo lookup failed: ' . $e->getMessage());
     }
+  }
+  if($profile_picture === '' && file_exists(FCPATH . 'uploads/users/avatar.png')){
+    $profile_picture = 'uploads/users/avatar.png';
   }
   $needs_clock_out = false;
   if($user_id && $store_id){
@@ -136,11 +140,10 @@
   .mp-time-pill i { color: var(--mp-muted); font-size: 13px; }
   .avatar { width: 36px; height: 36px; border-radius: 50%; background: #E0E7FF; color: var(--mp-primary); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; overflow: hidden; text-decoration: none; flex-shrink: 0; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .mp-avatar-wrap { position: relative; display: inline-flex; margin-left: 16px; }
-  .mp-avatar-trigger { position: relative; overflow: visible; border: 2px solid #fff; background: transparent; padding: 0; cursor: pointer; box-shadow: 0 0 0 1px var(--mp-border), 0 2px 6px rgba(15,23,42,.16); }
-  .mp-avatar-trigger img { display: block; border-radius: 50%; }
-  .mp-avatar-caret { position: absolute; right: -4px; bottom: -3px; width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #fff; border-radius: 50%; background: var(--mp-primary); color: #fff; font-size: 11px; box-shadow: 0 1px 3px rgba(15,23,42,.25); }
-  .mp-avatar-trigger[aria-expanded="true"] .mp-avatar-caret i { transform: rotate(180deg); }
+  .mp-avatar-wrap { position: relative; display: inline-flex; flex-direction:column; align-items:center; gap:2px; margin-left: 12px; flex:0 0 auto; }
+  .mp-avatar-trigger { border: none; background: transparent; padding: 0; cursor: pointer; }
+  .mp-avatar-name { display:block; max-width:88px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--mp-muted); font-size:10px; font-weight:600; line-height:1.2; }
+  .mp-avatar-default { width:21px; height:21px; display:block; color:var(--mp-muted); }
   .mp-avatar-menu { position: absolute; top: calc(100% + 6px); right: -4px; min-width: 170px; background: #fff; border: 1px solid var(--mp-border); border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); padding: 6px; z-index: 1000; display: none; }
   .mp-avatar-menu.open { display: block; }
   .mp-avatar-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; text-decoration: none; color: var(--mp-ink, #1E293B); font-size: 14px; font-weight: 500; white-space: nowrap; }
@@ -368,6 +371,12 @@
     <span>Sale</span>
   </a>
   <?php endif; ?>
+  <?php if($can_customers): ?>
+  <a href="<?= base_url('mobile/customers'); ?>" class="nav-item <?= ($active == 'customers') ? 'active' : ''; ?>">
+    <i class="fa fa-users icon"></i>
+    <span>Customers</span>
+  </a>
+  <?php endif; ?>
   <?php if($can_holds): ?>
     <a href="<?= base_url('mobile/holds'); ?>" class="nav-item hold <?= ($active == 'holds') ? 'active' : ''; ?>">
       <i class="fa fa-pause-circle-o icon"></i>
@@ -419,10 +428,14 @@
   </div>
   <?php endif; ?>
   <div class="mp-avatar-wrap">
-    <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Open account menu" title="Account menu">
-      <img src="<?= htmlspecialchars(get_profile_picture(), ENT_QUOTES, 'UTF-8'); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
-      <span class="mp-avatar-caret" aria-hidden="true"><i class="fa fa-angle-down"></i></span>
+    <button type="button" class="avatar mp-avatar-trigger" aria-haspopup="true" aria-label="Open account menu for <?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?>" style="color:var(--mp-primary);">
+      <?php if(!empty($profile_picture)): ?>
+        <img src="<?= base_url($profile_picture); ?>" alt="Profile" onerror="this.onerror=null;this.src='<?= base_url('uploads/users/avatar.png'); ?>'">
+      <?php else: ?>
+        <svg class="mp-avatar-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.25"></circle><path d="M5.5 19.25c.8-3.05 3.05-4.75 6.5-4.75s5.7 1.7 6.5 4.75"></path></svg>
+      <?php endif; ?>
     </button>
+    <span class="mp-avatar-name"><?= htmlspecialchars($display_name, ENT_QUOTES, 'UTF-8'); ?></span>
     <div class="mp-avatar-menu">
       <a href="<?= base_url('mobile/profile'); ?>" class="mp-avatar-item">
         <i class="fa fa-user"></i>
@@ -438,6 +451,23 @@
 <?php $this->load->view('components/dialog'); ?>
 <script>
   (function(){
+    // Back links should return to the screen the user came from (including
+    // filters/list context) instead of jumping to a hard-coded menu route.
+    // Keep each link's href as the safe fallback for a direct/deep link.
+    document.addEventListener('click', function(e){
+      var link = e.target.closest ? e.target.closest('a.back') : null;
+      if(!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.target === '_blank') return;
+      if(window.history.length < 2 || !document.referrer) return;
+      try {
+        var previous = new URL(document.referrer);
+        var current = new URL(window.location.href);
+        if(previous.origin === current.origin && previous.href !== current.href){
+          e.preventDefault();
+          window.history.back();
+        }
+      } catch(ignore) {}
+    }, true);
+
     if(typeof window.mpLogout !== 'function'){
       window.mpLogout = function(el, ev){
         if(ev && ev.preventDefault) ev.preventDefault();
@@ -473,7 +503,6 @@
 
     function closeAllAvatarMenus(){
       document.querySelectorAll('.mp-avatar-menu').forEach(function(m){ m.classList.remove('open'); });
-      document.querySelectorAll('.mp-avatar-trigger').forEach(function(t){ t.setAttribute('aria-expanded','false'); });
     }
 
     document.addEventListener('click', function(e){
@@ -485,7 +514,7 @@
         if(menu){
           var wasOpen = menu.classList.contains('open');
           closeAllAvatarMenus();
-          if(!wasOpen){ menu.classList.add('open'); trigger.setAttribute('aria-expanded','true'); }
+          if(!wasOpen) menu.classList.add('open');
         }
         return;
       }

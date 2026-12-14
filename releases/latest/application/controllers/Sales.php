@@ -23,6 +23,10 @@ class Sales extends MY_Controller {
 		$this->permission_check('sales_view');
 		$data=$this->data;
 		$data['page_title']=(mp_get_store_profile()['industry_type'] ?? '')==='building_materials' ? 'Invoice Register' : $this->lang->line('sales_list');
+		$this->load->model('dashboard_model');
+		$selectedBranch = $this->session->userdata('selected_branch_id');
+		$outstanding = $this->dashboard_model->get_outstanding_debts($selectedBranch ?: '');
+		$data['sales_due_total'] = (float)($outstanding['total'] ?? 0);
 		$data['content']=$this->load->view('sales-list',$data,TRUE);
 		$this->load->view('mp_layout',$data);
 	}
@@ -167,14 +171,17 @@ class Sales extends MY_Controller {
 					else{
 						$str= "<br><span class='label label-info' style='cursor:pointer'> ".abs($date_difference)." days Left</span>";
 					}
-			$row[] = (!empty($sales->due_date) && $sales->payment_status!='Paid' && $sales->sales_status!=='Draft' && $sales->sales_status!=='Cancelled') ? show_date($sales->due_date).$str : '';
+			$row[] = (!empty($sales->due_date) && $sales->payment_status!='Paid' && $sales->sales_status!=='Draft') ? show_date($sales->due_date).$str : '';
 			#-----------------------------------------------------
 
 			$info = (!empty($sales->quotation_id)) ? "<br><span class='label label-success' style='cursor:pointer'><i class='fa fa-fw  fa-check-circle'></i>Against Quotation</span>" : '';
 
 			$info .= (!empty($sales->return_bit)) ? "<br><span class='label label-danger' style='cursor:pointer'><i class='fa fa-fw fa-undo'></i>Return Raised</span>" : '';
-			$documentState=$this->invoice_workflow->status($sales);
+			$documentState=(!empty($sales->cancelled_at) || $sales->sales_status==='Cancelled') ? 'cancelled' : $this->invoice_workflow->status($sales);
 			$info .= '<br><span class="label label-default">'.ucfirst($documentState).'</span>';
+			if($documentState==='cancelled' && !empty($sales->cancel_reason)){
+				$info .= '<br><small>Reason: '.htmlspecialchars($sales->cancel_reason,ENT_QUOTES,'UTF-8').'</small>';
+			}
 
 			$row[] = $sales->sales_code.$info;
 			
@@ -184,11 +191,11 @@ class Sales extends MY_Controller {
 			$row[] = store_number_format($sales->grand_total);
 			$row[] = store_number_format($sales->paid_amount);
 					$str='';
-					if($sales->sales_status==='Cancelled' || !empty($sales->cancelled_at) || strtolower((string)($sales->invoice_status ?? ''))==='void')
-			          $str= "<span class='label label-default' style='cursor:default'>Voided</span>";
+					if($documentState==='cancelled')
+					  $str="<span class='label label-default'>Cancelled</span>";
 					else if($sales->payment_status=='Unpaid')
 			          $str= "<span class='label label-danger' style='cursor:pointer'>Unpaid </span>";
-			        else if($sales->payment_status=='Partial')
+				    else if($sales->payment_status=='Partial')
 			          $str="<span class='label label-warning' style='cursor:pointer'> Partial </span>";
 			        else if($sales->payment_status=='Paid')
 			          $str="<span class='label label-success' style='cursor:pointer'> Paid </span>";
@@ -217,7 +224,7 @@ class Sales extends MY_Controller {
 												</a>
 											</li>';
 
-											if($this->permissions('sales_edit'))
+							if($this->permissions('sales_edit') && $documentState!=='cancelled')
 											$str2.='<li>
 												<a title="Update Record ?" href="'.base_url().''.$str1.$sales->id.'">
 													<i class="fa fa-fw fa-edit text-blue"></i>Edit
@@ -231,7 +238,7 @@ class Sales extends MY_Controller {
 												</a>
 											</li>';
 
-											if($this->permissions('sales_payment_add') && $sales->sales_status!=='Draft')
+							if($this->permissions('sales_payment_add') && $sales->sales_status!=='Draft' && $documentState!=='cancelled')
 											$str2.='<li>
 					<a href="#" role="button" title="Receive Payments" class="pointer sales-payment-action" onclick="pay_now('.$sales->id.',this); return false;">
 													<i class="fa fa-fw fa-hourglass-half text-blue"></i>Receive Payments
@@ -255,12 +262,14 @@ class Sales extends MY_Controller {
 														<i class="fa fa-fw fa-whatsapp text-green"></i>WhatsApp
 													</a>
 												</li>';
-											if($this->permissions('sales_return_add') && $sales->sales_status!=='Draft')
+							if($this->permissions('sales_return_add') && $sales->sales_status!=='Draft' && $documentState!=='cancelled')
 											$str2.='<li>
 												<a title="Sales Return" href="'.base_url().'sales_return/add/'.$sales->id.'">
 													<i class="fa fa-fw fa-undo text-blue"></i>Sales Return
 												</a>
 											</li>';
+							if($this->permissions('sales_edit') && $documentState!=='cancelled' && $sales->sales_status==='Final' && $sales->payment_status==='Unpaid' && empty($sales->pos) && (float)$sales->paid_amount<=0 && empty($sales->online_order_id))
+			$str2.='<li><a style="cursor:pointer" title="Cancel unpaid invoice" onclick="cancel_invoice('.(int)$sales->id.')"><i class="fa fa-fw fa-ban text-orange"></i>Cancel invoice</a></li>';
 
 											if($this->permissions('sales_delete'))
 											$str2.='<li>
@@ -271,11 +280,6 @@ class Sales extends MY_Controller {
 											
 										</ul>
 									</div>';			
-			if(!$this->is_cashier_user() && $this->permissions('sales_delete')
-				&& (string)$sales->sales_status==='Final'
-				&& (string)$sales->payment_status==='Unpaid' && (float)$sales->paid_amount<=0){
-				$str2 = str_replace('</ul>', '<li><a style="cursor:pointer" title="Cancel unpaid invoice" onclick="cancel_sales_invoice('.(int)$sales->id.'); return false;"><i class="fa fa-fw fa-ban text-red"></i>Cancel unpaid invoice</a></li></ul>', $str2);
-			}
 
 			$row[] = $str2;
 
@@ -305,29 +309,22 @@ class Sales extends MY_Controller {
 		$id=$this->input->post('q_id');
 		echo $this->sales->delete_sales($id);
 	}
+	public function cancel_invoice(){
+		$this->permission_check_with_msg('sales_edit');
+		$id=(int)$this->input->post('id');
+		$reason=trim((string)$this->input->post('reason', TRUE));
+		$result=$this->sales->cancel_invoice($id,$reason);
+		if($this->input->post('mobile')==='1'){
+			$this->session->set_flashdata(!empty($result['ok'])?'success':'error',$result['message'] ?? 'Could not cancel this invoice.');
+			redirect('mobile/sales_invoice/'.$id);
+			return;
+		}
+		echo !empty($result['ok']) ? 'success' : ($result['message'] ?? 'Could not cancel this invoice.');
+	}
 	public function multi_delete(){
 		$this->permission_check_with_msg('sales_delete');
 		$ids=implode (",",$_POST['checkbox']);
 		echo $this->sales->delete_sales($ids);
-	}
-
-	/** Cancel an unpaid issued sale with a required audit reason. */
-	public function cancel_invoice($sale_id){
-		$mobile = $this->input->post('return_to', TRUE)==='mobile';
-		$redirect = $mobile ? 'mobile/sales_list' : 'sales';
-		if($this->input->method(TRUE)!=='POST') show_404();
-		if(is_cashier() || !$this->permissions('sales_delete')){
-			$this->session->set_flashdata('error','You do not have permission to cancel sales invoices.');
-			redirect($redirect); return;
-		}
-		$reason = trim((string)$this->input->post('reason', TRUE));
-		$result = $this->sales->cancel_invoice((int)$sale_id, $reason);
-		$this->session->set_flashdata(!empty($result['ok']) ? 'success' : 'error', $result['message'] ?? 'Invoice cancellation failed.');
-		redirect($redirect);
-	}
-
-	private function is_cashier_user(){
-		return function_exists('is_cashier') && is_cashier();
 	}
 
 

@@ -2,17 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<?php $this->load->view('comman/app_icons'); ?>
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <title><?= $page_title; ?></title>
-<link rel="icon" type="image/webp" href="<?php echo base_url('uploads/site/icon.webp'); ?>">
-<link rel="alternate icon" type="image/png" href="<?php echo base_url('uploads/site/icon-192.png'); ?>">
-<link rel="manifest" href="<?php echo base_url('manifest.json'); ?>">
 <meta name="theme-color" content="#0B1120">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MartPoint">
-<link rel="apple-touch-icon" href="<?php echo base_url('uploads/site/icon.webp'); ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="<?php echo $theme_link; ?>bootstrap/css/bootstrap.min.css">
 <link rel="stylesheet" href="<?php echo $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css">
@@ -24,7 +17,7 @@
 <link rel="stylesheet" href="<?php echo $theme_link; ?>plugins/datepicker/datepicker3.css">
 <link rel="stylesheet" href="<?php echo $theme_link; ?>plugins/daterangepicker/daterangepicker.css">
 <link rel="stylesheet" href="<?php echo $theme_link; ?>plugins/autocomplete/autocomplete.css">
-<link rel="stylesheet" href="<?php echo $theme_link; ?>css/assist.css?v=22">
+<link rel="stylesheet" href="<?php echo $theme_link; ?>css/assist.css?v=25">
 <link rel="stylesheet" href="<?php echo $theme_link; ?>plugins/pace/pace.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,7 +89,7 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .mp-nav-badge{margin-left:auto!important;background:var(--mp-danger)!important;color:#fff!important;font-size:11px!important;font-weight:700!important;padding:2px 7px!important;border-radius:10px!important}
 .mp-nav-item.active .mp-nav-badge{background:rgba(255,255,255,.25)!important}
 .mp-nav-group{margin-bottom:1px!important}
-.mp-nav-group-toggle{display:flex!important;align-items:center!important;gap:12px!important;width:100%!important;padding:7px 12px!important;border:0!important;border-radius:10px!important;background:transparent!important;text-align:left!important;font:inherit!important;color:var(--mp-ink)!important;font-size:14px!important;font-weight:500!important;cursor:pointer!important;transition:all .12s ease!important;appearance:none!important}
+.mp-nav-group-toggle{display:flex!important;align-items:center!important;gap:12px!important;padding:7px 12px!important;border-radius:10px!important;color:var(--mp-ink)!important;font-size:14px!important;font-weight:500!important;cursor:pointer!important;transition:all .12s ease!important}
 .mp-nav-group-toggle:hover{background:var(--mp-bg)!important}
 /* Section captions in the rail — "Daily Work", "Business Management", etc.
    A caption, not a control: it holds no links and cannot be collapsed, so it
@@ -105,14 +98,10 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .mp-nav-label{padding:18px 12px 6px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:var(--mp-muted)!important;user-select:none!important}
 .mp-nav-label:first-child{padding-top:8px!important}
 .mp-nav-group-toggle .mp-nav-chevron{margin-left:auto!important;font-size:11px!important;color:var(--mp-muted)!important;transition:transform .2s ease!important}
-.mp-nav-group.open > .mp-nav-group-toggle .mp-nav-chevron{transform:rotate(-90deg)!important}
+.mp-nav-group.open .mp-nav-group-toggle .mp-nav-chevron{transform:rotate(-90deg)!important}
 .mp-nav-submenu{display:none!important;padding-left:20px!important;overflow:hidden!important}
-.mp-nav-group.open > .mp-nav-submenu{display:block!important}
+.mp-nav-group.open .mp-nav-submenu{display:block!important}
 .mp-nav-submenu .mp-nav-item{font-size:13px!important;padding:6px 12px!important}
-.mp-nav-submenu .mp-nav-group{margin:4px 0 6px!important}
-.mp-nav-submenu .mp-nav-group-toggle{padding:7px 10px!important;border:1px solid var(--mp-border)!important;background:var(--mp-bg)!important;font-size:13px!important;font-weight:650!important}
-.mp-nav-submenu .mp-nav-submenu{padding:4px 0 4px 10px!important;margin:4px 0 6px 10px!important;border-left:2px solid var(--mp-border)!important;border-radius:0!important;background:transparent!important}
-.mp-nav-submenu .mp-nav-submenu .mp-nav-item{padding:6px 10px!important}
 .mp-nav-subhead{font-size:10px!important;font-weight:800!important;color:var(--mp-muted)!important;text-transform:uppercase!important;letter-spacing:.06em!important;padding:10px 12px 4px!important;margin-top:6px!important;border-top:1px solid var(--mp-border)!important}
 .mp-nav-subhead:first-child{border-top:none!important;margin-top:0!important}
 .mp-nav-spacer{flex:1!important}
@@ -608,7 +597,8 @@ footer.copyright{background:var(--mp-bg) !important;border-top-color:var(--mp-bo
 $mp_header_class = '';
 try {
   $mp_header_profile = function_exists('mp_get_store_profile') ? mp_get_store_profile() : [];
-  if (in_array($mp_header_profile['industry_type'] ?? '', ['pharmacy', 'medical_store'], true)) $mp_header_class .= ' pharmacy-workspace-shell';
+  if (in_array($mp_header_profile['industry_type'] ?? '', ['pharmacy', 'medical_store', 'supplements_wellness'], true)) $mp_header_class .= ' pharmacy-workspace-shell';
+  if (($mp_header_profile['industry_type'] ?? '') === 'supplements_wellness') $mp_header_class .= ' supplements-workspace-shell';
   if (function_exists('mp_is_restaurant_workspace') && mp_is_restaurant_workspace()) $mp_header_class .= ' mp-restaurant';
 } catch (Throwable $e) { $mp_header_class = ''; }
 ?>

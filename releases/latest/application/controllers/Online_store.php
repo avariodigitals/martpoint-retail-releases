@@ -677,6 +677,15 @@ class Online_store extends MY_Controller {
 			show_404();
 			return;
 		}
+		// The payment provider may have succeeded while both the customer return
+		// and the webhook were missed. Reverify this order's saved Paystack
+		// reference when a merchant opens it; the same path is also run by cron.
+		if(in_array((string)($order->payment_status??''),array('unpaid','partially_paid'),true)
+			&& !empty($order->paystack_reference)){
+			$this->load->library('storefront_gateway_payment_processor');
+			$this->storefront_gateway_payment_processor->verifyAndFulfilPaystack((string)$order->paystack_reference,(int)$order->store_id);
+			$order=$this->storefront_model->getOrder($orderId)?:$order;
+		}
 		$this->load->model('online_payments_model', 'onlinepay');
 		$existingPaymentLines = $this->onlinepay->paymentsFor((int)$order->store_id,(int)$order->id);
 		$hasVerifiedPaymentLine = false;

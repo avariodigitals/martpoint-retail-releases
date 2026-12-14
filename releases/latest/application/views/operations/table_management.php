@@ -121,7 +121,6 @@
       </div>
     <?php endif; ?>
 
-    <?php if(!empty($can_manage_tables)): ?>
     <?= form_open('operations/table_management', ['id'=>'section-form']); ?>
       <input type="hidden" name="assign_section" value="1">
       <div class="tm-assign">
@@ -152,7 +151,6 @@
         <?php endif; ?>
       </div>
     <?= form_close(); ?>
-    <?php endif; ?>
   </div>
 </div>
 <?php endif; ?>
@@ -189,13 +187,8 @@
             </span>
             <?php endif; ?>
             <div class="tm-actions">
-              <?php if(!empty($can_manage_tables)): ?>
               <a href="?edit=<?= $t->id; ?>" class="tm-edit" title="Edit"><i class="fa fa-pencil"></i></a>
-              <?= form_open('operations/table_management', ['style'=>'display:inline', 'onsubmit'=>"return confirm('Delete this table?');"]); ?>
-                <input type="hidden" name="delete_table" value="1"><input type="hidden" name="table_id" value="<?= (int)$t->id; ?>">
-                <button type="submit" class="tm-delete" title="Delete" style="width:32px;height:32px;border-radius:8px;border:1px solid var(--mp-border);background:var(--mp-surface);color:var(--mp-ink);cursor:pointer"><i class="fa fa-trash"></i></button>
-              <?= form_close(); ?>
-              <?php endif; ?>
+              <a href="?delete=<?= $t->id; ?>" class="tm-delete" title="Delete" onclick="return confirm('Delete this table?');"><i class="fa fa-trash"></i></a>
             </div>
           </div>
           <?php endforeach; ?>
@@ -204,7 +197,6 @@
     </div>
   </div>
 
-  <?php if(!empty($can_manage_tables)): ?>
   <!-- Add / Edit Form -->
   <div class="mp-card-form">
     <div class="mp-card-head">
@@ -281,7 +273,4 @@
       <?= form_close(); ?>
     </div>
   </div>
-  <?php else: ?>
-  <div class="mp-card-form"><div class="mp-card-body"><p class="mp-page-sub">You can view table status. Ask a store manager for permission to add or edit tables.</p></div></div>
-  <?php endif; ?>
 </div>

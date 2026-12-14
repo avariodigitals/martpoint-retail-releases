@@ -1,13 +1,13 @@
 {
-    "version": "4.0.9.377",
-    "previous_version": "4.0.9.375",
-    "release_date": "2026-12-12",
+    "version": "4.0.9.380",
+    "previous_version": "4.0.9.377",
+    "release_date": "2026-12-14",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
             "path": "application/views/sales_mobile.php",
-            "hash": "f20f4aecfc02475d2b853fd91a7334a0ac0cd988380c9b1fc4a344958262cdb7",
-            "size": 77586
+            "hash": "2b6e59c2f68ad688271b3339602a9c861f259b83247926c0266e54ccb89653ad",
+            "size": 79422
         },
         {
             "path": "application/views/marketing/desktop/segments.php",
@@ -176,13 +176,13 @@
         },
         {
             "path": "application/views/payment_provider_choice.php",
-            "hash": "e357733e46b33d444985a0ae7be95973ee0b6b7924f532f9ade4efcc629f8e16",
-            "size": 4286
+            "hash": "8554135c7dddbfa7ec6dbaaed3435e0a12dffebb708ebd5070a24ae60a72ad7d",
+            "size": 4035
         },
         {
             "path": "application/views/dashboard.php",
-            "hash": "704b74f4345c43b021b3863c944708fe4e8e35964615f3f2317c709f926d7330",
-            "size": 48133
+            "hash": "1b428ace666c2afde0e7ddd3d48924612297e4abeda4c06da0e97eab313a0705",
+            "size": 60541
         },
         {
             "path": "application/views/paystack_invoice.php",
@@ -211,13 +211,13 @@
         },
         {
             "path": "application/views/mp_purchase.php",
-            "hash": "640f452806c35f0787c71865ebedac1cd73d4dcced86c490db3e3e83581f52ad",
-            "size": 44595
+            "hash": "f135bb86637770acbcb1cf44f6f1419c4553a2f67a6c5c50b461f5fa818e0a7a",
+            "size": 44712
         },
         {
             "path": "application/views/business_profile.php",
-            "hash": "6bad8c53251822db56f74577bd9885fadcd7d426327bffd8acf670f4f5d63006",
-            "size": 40909
+            "hash": "3d2c49d438863dbbf93d21b847c995d0dd96c1f8c0d724420d8c55f300c9ef87",
+            "size": 48976
         },
         {
             "path": "application/views/report-sales-and-payments.php",
@@ -441,8 +441,8 @@
         },
         {
             "path": "application/views/storefront/cart.php",
-            "hash": "17fd8e5a4afcca63f394673aa9919b85ab54fb28ffdb6162ce7d26a561b4f615",
-            "size": 46392
+            "hash": "dd7b01ec8c1ac74e0f60c3a494687267fb3030a5021a8865abe27188ec47e0be",
+            "size": 48165
         },
         {
             "path": "application/views/storefront/account_orders.php",
@@ -476,8 +476,8 @@
         },
         {
             "path": "application/views/storefront/order_received.php",
-            "hash": "d453a8f6f924f2048c92bc31ff217514b8f922a201cdbd04572d26155bd21b49",
-            "size": 24136
+            "hash": "447badbcd487c91dbaca8616797e0eec97fd1d09e76dbcd00253a8c60d282bbc",
+            "size": 23899
         },
         {
             "path": "application/views/storefront/store.php",
@@ -581,8 +581,8 @@
         },
         {
             "path": "application/views/quotation/quotation.php",
-            "hash": "44ba0876ed783efd62a16a6678f91bb11e44b5ec855d7cefc12aa4157d7888ce",
-            "size": 34015
+            "hash": "23fe0df38cabf1ace25a0c6217ccdbb74ad5316335df73c1d216b0835b770a13",
+            "size": 34412
         },
         {
             "path": "application/views/quotation/_items_table.php",
@@ -591,18 +591,18 @@
         },
         {
             "path": "application/views/quotation/print-quotation-invoice-2.php",
-            "hash": "ef6ffa801e3e8bafc17f93810859db9fe5308da9fe8b59ed49165b0b5402df30",
-            "size": 21786
+            "hash": "eb0ac1b78bb14cc91517727674b41f3dbf54fecabda83a619ca7933dfbbd7d75",
+            "size": 22024
         },
         {
             "path": "application/views/quotation/quotation-invoice.php",
-            "hash": "dd2dbbf2aac34479595a871abb2850f1ce63a7b48e59c482ebe45d46431b3b82",
-            "size": 22466
+            "hash": "4383771f6fe48c1c74b76868dbba47ffc02de7ae02fb1fcf43e8fadae11b3f38",
+            "size": 23359
         },
         {
             "path": "application/views/quotation/print-quotation-invoice-3.php",
-            "hash": "6f358042fc54947ad97fa698a6c96ebf0ff9aad87096dcbdbd1d266789ce6028",
-            "size": 17440
+            "hash": "eabaddff22406c24f6337eeebb7ab2155672a4b6161fdc152ca63529ddb946af",
+            "size": 19444
         },
         {
             "path": "application/views/quotation/quotation_list.php",
@@ -1856,8 +1856,8 @@
         },
         {
             "path": "application/views/themes/shared/cart.php",
-            "hash": "b8b35088f7d47ff39ac9aa3e4ccb22a9d0fc2fe5260d8b8c6890e6268d7ab7a7",
-            "size": 92337
+            "hash": "f99f4b12a480e0778a55cf68eb08ee7a7ac5ee43584e68ee649a6afc7cb4f7cd",
+            "size": 93600
         },
         {
             "path": "application/views/themes/shared/blog.php",
@@ -2031,8 +2031,8 @@
         },
         {
             "path": "application/views/themes/shared/order_received.php",
-            "hash": "af8f39d1cf5acc3d191b91f6ec6235cab2bb6ae000fb84decb1cba75fea505e9",
-            "size": 4324
+            "hash": "f6fe5115ff6b7739d105a332f7792602ca3497a1387b2fe21e85d32464e46881",
+            "size": 4078
         },
         {
             "path": "application/views/themes/shared/category_navigation.php",
@@ -2446,8 +2446,8 @@
         },
         {
             "path": "application/views/themes/food_express/checkout.php",
-            "hash": "77ecf08fc7084c1209296cf1ebb31cfedb8135582585ebfbf3ca4b6071e6e52f",
-            "size": 40805
+            "hash": "b0e6cffd00dbe859cb619ca90b7fab4e8c5788b4bf95434c6b590872afc95c23",
+            "size": 39661
         },
         {
             "path": "application/views/themes/food_express/footer.php",
@@ -2686,8 +2686,8 @@
         },
         {
             "path": "application/views/mobile/dashboard.php",
-            "hash": "dc39834fa9823ad0f31b2ef88d2955f857c8cb932e70f982456277645b7fd341",
-            "size": 35623
+            "hash": "85425e5a97313ad3f30f60cd574b6a8c142a1189f2468c198bfbf46477591bcb",
+            "size": 36307
         },
         {
             "path": "application/views/mobile/oil_gas_exchange.php",
@@ -2746,8 +2746,8 @@
         },
         {
             "path": "application/views/mobile/price_catalogue.php",
-            "hash": "60857bd4f864a0c30e549cccb79c9532fe1b3e9db5b692c272232efa81880957",
-            "size": 21580
+            "hash": "82684cc4df42636e2de3af3c490ff79e88f8d0469f1d9808bf999fa971bdb16f",
+            "size": 8966
         },
         {
             "path": "application/views/mobile/op_staff_commission.php",
@@ -2756,8 +2756,8 @@
         },
         {
             "path": "application/views/mobile/bottom_nav.php",
-            "hash": "868897bc06eb1fe2f57ccfc68658cfef40231bb9eadd992ac3aba4389adbb286",
-            "size": 30775
+            "hash": "5e2c85d62f22b3eba660bcfd16e6692e7418146c432e3920707151b8f4ccdcc0",
+            "size": 32110
         },
         {
             "path": "application/views/mobile/oil_gas_fill.php",
@@ -2896,8 +2896,8 @@
         },
         {
             "path": "application/views/mobile/product.php",
-            "hash": "05adb81882c94be4d480159846b8e33f1160904cc3da66f8f602b68c3b15d674",
-            "size": 44043
+            "hash": "60ce54d3decd3787c3c70b1f2efec3206dbcf177338497fecea4255b710edffe",
+            "size": 44376
         },
         {
             "path": "application/views/mobile/due.php",
@@ -3036,13 +3036,13 @@
         },
         {
             "path": "application/views/mobile/sales_invoice.php",
-            "hash": "a1b16871e488e2e2bc87b3099a28ee95d1cab303ebf152099c49ae07f226c6ef",
-            "size": 21261
+            "hash": "04a8124c5f043c9c9d1d5caf40ff3ee8ce81ea3a48a33117a4c526526218d678",
+            "size": 30312
         },
         {
             "path": "application/views/mobile/quotations.php",
-            "hash": "c18f15d2b2ec7193489133a03c8637be05e81bd9f7b4d43514262d9bf1e30425",
-            "size": 10812
+            "hash": "31e25cc4b81abf35c74336709ebeb958f2c82313469d77410fb1a97353f29ef0",
+            "size": 10860
         },
         {
             "path": "application/views/mobile/stock_adjustments.php",
@@ -3081,13 +3081,13 @@
         },
         {
             "path": "application/views/mobile/quotation_form.php",
-            "hash": "cadcbc694077df94ad037194881e66ef578a6c2bb1ce68efd30211be36668405",
-            "size": 22015
+            "hash": "f91dd2af5be43793dba17d142a8faf1912c159bb237c515bed400d481a765c13",
+            "size": 22588
         },
         {
             "path": "application/views/mobile/table_management.php",
-            "hash": "4debf79a9e7618dbf0073fef5f9b789646a35259ed731b88e07fdeb8e76ce913",
-            "size": 17935
+            "hash": "0e356ab8e087e6001ea56bb28e57ee01330bc3f13145c5f1390880e84ee2fd0a",
+            "size": 14171
         },
         {
             "path": "application/views/mobile/wastage_form.php",
@@ -3256,8 +3256,8 @@
         },
         {
             "path": "application/views/mobile/customers.php",
-            "hash": "70732fa6638f733bb827ed86732ae3127f1c406d54f21faadc069e11d2bdecbf",
-            "size": 12230
+            "hash": "e1e577959d20c30ca56a202c3516b21698062e66ba37ad46a8e579e7d341238b",
+            "size": 14472
         },
         {
             "path": "application/views/mobile/op_treatment_note_form.php",
@@ -3291,8 +3291,8 @@
         },
         {
             "path": "application/views/mobile/quotation_view.php",
-            "hash": "c825af6dadbf3300c948b76eb0ebe8110f5afd761739d01e669284bec45d7b8e",
-            "size": 11451
+            "hash": "04b933edb575dd5568159f7fe4f4a959928f81a1b28238bc903165bc56b76321",
+            "size": 11680
         },
         {
             "path": "application/views/mobile/report_viewer.php",
@@ -3521,8 +3521,8 @@
         },
         {
             "path": "application/views/mobile/customer_form.php",
-            "hash": "1517b4a560e12a05611b2d64944c3fa638647101c7e699487adbb1f73ec23808",
-            "size": 25024
+            "hash": "023a663c1640af8d839441cae743bd7a832c13a48c7a070791e8b828bd04ae7f",
+            "size": 25116
         },
         {
             "path": "application/views/mobile/help.php",
@@ -3641,8 +3641,8 @@
         },
         {
             "path": "application/views/mobile/customer_profile.php",
-            "hash": "a9ed718110a6628167a11cc2fa78190ddd35e4e7c4882b7bdf15a114ac1d93aa",
-            "size": 42749
+            "hash": "c5f9b34c0edf02f18a431b4baca186f8eeb0c677f8d4ad1bee933556e461ceaf",
+            "size": 50425
         },
         {
             "path": "application/views/mobile/finance_list.php",
@@ -4006,8 +4006,8 @@
         },
         {
             "path": "application/views/items-list.php",
-            "hash": "d7df179bfa94bfd40676965d5fb8129a5dac095539d181fc7028ce7d2383e92d",
-            "size": 15792
+            "hash": "4d98e61c2c17ab7a13edb329317dcf4f08379d6fff9842211d3d15b40ec8c398",
+            "size": 22197
         },
         {
             "path": "application/views/get_category.php",
@@ -4461,8 +4461,8 @@
         },
         {
             "path": "application/views/print-sales-invoice-whatsapp.php",
-            "hash": "be7b232852a3fbcdf9c30249bbc23a36ba2686412210d38bd1724530e14c8134",
-            "size": 20452
+            "hash": "59e06fbc4a10eef00e8143679fea16d3ab5ac6412ce59f450d568f75ddaaf7fb",
+            "size": 27566
         },
         {
             "path": "application/views/purchase_return.php",
@@ -5036,13 +5036,13 @@
         },
         {
             "path": "application/views/mp_header.php",
-            "hash": "0e2bcce3470048feb5d6edf5fe794421db4dee59d6153c4c8e17b95dff24457a",
-            "size": 72986
+            "hash": "3c6b4561940118f65dd7ee69aa75b785b2711cb9445a0ae0da350cd6e11416ce",
+            "size": 71901
         },
         {
             "path": "application/views/payment_pricing.php",
-            "hash": "bb3a58657eff2c329d98a95d3f64f7699caea5d7b87e4efc2e802e9b3036d362",
-            "size": 12723
+            "hash": "465d9c58ec62a2939d4fb6bb929f535d44299b1c4b2121beb5e6ac2bdca32685",
+            "size": 11886
         },
         {
             "path": "application/views/finance/desktop/tills/list.php",
@@ -5501,8 +5501,8 @@
         },
         {
             "path": "application/views/mp_sidebar.php",
-            "hash": "6c91620cb745283665fd0dcd9f57ba733a92b16de63d7d08555faf08745ff3b0",
-            "size": 124871
+            "hash": "466eea971ab0810c04e7a1922ab8f1dafc821dca4f7ed7d8f5ca2888e7a586ae",
+            "size": 130343
         },
         {
             "path": "application/views/report-stock.php",
@@ -5661,8 +5661,8 @@
         },
         {
             "path": "application/views/paystack_settings.php",
-            "hash": "67c11a6ecda7e60b12c575fe32c3ad173dfba3e93ec0b9b3123da398c4b2626a",
-            "size": 26179
+            "hash": "c8cc5db6886d1fb225671d8b165675c5693fedc073e937fbff4d9f8ae081feef",
+            "size": 24414
         },
         {
             "path": "application/views/print-sales-invoice-2.php",
@@ -5841,8 +5841,8 @@
         },
         {
             "path": "application/views/store.php",
-            "hash": "a17176b576bc389671247c7f50787b19c7ea038eb3cdf46addeb40ebab64cad3",
-            "size": 99165
+            "hash": "e253e5533e16dd02d8f7dad3116afa0aa88f01f53bc40063076fa1a106e7e4e1",
+            "size": 98381
         },
         {
             "path": "application/views/change-login-password.php",
@@ -5866,8 +5866,8 @@
         },
         {
             "path": "application/views/sales-list.php",
-            "hash": "e963de7ec07caf0ed4e2251925779f7bcecdf6503d30b5e4b1461d1378b49101",
-            "size": 14159
+            "hash": "7f7fe0b604345f2c2ce23625d1b93bfa61137f8ebc54e1dfc41fb871eabf15e6",
+            "size": 13750
         },
         {
             "path": "application/views/variants/matrix_builder.php",
@@ -5946,8 +5946,8 @@
         },
         {
             "path": "application/views/operations/price_catalogue.php",
-            "hash": "26f980e9faec53f66d40eaa851570c766e00f6956485aa467aafaa9acad7d574",
-            "size": 29145
+            "hash": "403ca76342a723933f0787c97015841590fda24fd66f7689123e2d041cee1c51",
+            "size": 12280
         },
         {
             "path": "application/views/operations/staff_commission.php",
@@ -5996,8 +5996,8 @@
         },
         {
             "path": "application/views/operations/table_management.php",
-            "hash": "9688ba070545d1ead9dd786f0a3b2340844ad143f96640e401ef51c24d2e4d2a",
-            "size": 15110
+            "hash": "6f024f1ca035e7527478754175bb849a2c1e619cc204bc319e2537bc77217b2e",
+            "size": 14296
         },
         {
             "path": "application/views/operations/equipment_register.php",
@@ -6071,8 +6071,8 @@
         },
         {
             "path": "application/views/operations/menu_items.php",
-            "hash": "2554ce7a3896531d1461137724cd6775591f1bfa0d4195f9cf22b61272f56b2e",
-            "size": 6280
+            "hash": "3af89b867e665fc48a2a3474eaadcd928832ab58635a9ec8bff427379b25e706",
+            "size": 6233
         },
         {
             "path": "application/views/operations/delivery_scheduling.php",
@@ -6136,8 +6136,8 @@
         },
         {
             "path": "application/views/sal-invoice.php",
-            "hash": "c0e3408bed9a25a0e5eb70b2e8b2c99edc04c7cb359cb3196c83bff2e6eecc47",
-            "size": 31823
+            "hash": "6b8f6542583b3e9abb63b99c07f4e8e9dd439078ae98ed74f2727fc72355c161",
+            "size": 34959
         },
         {
             "path": "application/views/package-list.php",
@@ -6251,8 +6251,8 @@
         },
         {
             "path": "application/views/items.php",
-            "hash": "e3e6a9042e4601b956bd1143d7829174a1f1fbde0507df269f42681a58432e4b",
-            "size": 103461
+            "hash": "51f2dbb952f90ce329034a0b631264e8649020961a650a560536fbcdccbde4fe",
+            "size": 120842
         },
         {
             "path": "application/views/imports/batch.php",
@@ -7316,8 +7316,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "7ba1e151b658f83f4c783641aa7592c307c9c4c44b22b90dd49eaff874f086b0",
-            "size": 56300
+            "hash": "40486be4dada7d3478c65a8d49cfa23a2287542e05499a8dce1fd7b8c124d13a",
+            "size": 58743
         },
         {
             "path": "application/config/routes.php",
@@ -7591,8 +7591,8 @@
         },
         {
             "path": "application/models/Customers_model.php",
-            "hash": "3bde19654f0e2c116f8ddb680a9465378c7ae0d5a79f5778c12432ed62cba298",
-            "size": 70865
+            "hash": "40640902955f25634dc4e81cf8f93c4334e5ea19c4724611bf1422692c5dea3a",
+            "size": 76348
         },
         {
             "path": "application/models/Installments_model.php",
@@ -7736,8 +7736,8 @@
         },
         {
             "path": "application/models/Kitchen_model.php",
-            "hash": "3e32fc3ef00831f5b76dc5a896988dcefe6394880f846c098fc4907394aab7a7",
-            "size": 22210
+            "hash": "2e2d7129185bdc403496aeaf76e2fb3bc173be37803c1eb5904560223f88bbae",
+            "size": 21518
         },
         {
             "path": "application/models/Ai_ads_model.php",
@@ -7791,8 +7791,8 @@
         },
         {
             "path": "application/models/Pos_model.php",
-            "hash": "1b2bc3fb31ebe7aa49f909f80728fb08cbba331147aa6bac8755094527a36e0c",
-            "size": 100018
+            "hash": "c8b5502c7c44418b50277baf51bb8fdac03430729a53f37307f5bc928836e361",
+            "size": 99500
         },
         {
             "path": "application/models/Patient_billing_model.php",
@@ -8016,8 +8016,8 @@
         },
         {
             "path": "application/models/Items_model.php",
-            "hash": "caa2bbc3aada5886686bf1a2c312f5a9cca67073cedf7fe714975a7a8dc99bb3",
-            "size": 105197
+            "hash": "33ae4b2fceca92504b5614eab0709c283cc388792ec69cf8a36936d33d2aa0a6",
+            "size": 105129
         },
         {
             "path": "application/models/Item_vehicle_compat_model.php",
@@ -8111,8 +8111,8 @@
         },
         {
             "path": "application/models/Paystack_model.php",
-            "hash": "c57d750378b4bf57f6ce01205ecc647870bf7eb7591c1f50b9dc77af727d941e",
-            "size": 64418
+            "hash": "f5d1db3dfba984d20471d857b18592f11ad579d3305adb84a5a9fec9feb32e96",
+            "size": 64206
         },
         {
             "path": "application/models/Subscription_license_model.php",
@@ -8386,8 +8386,8 @@
         },
         {
             "path": "application/models/Storefront_model.php",
-            "hash": "c0b03c1e1b491deb7ad20663d237c55704230b685918ef1f883ede702cf23286",
-            "size": 215268
+            "hash": "f76972141b76d4aa0a93a6c60dcbc95a53b3555be54b42890371e53f9da13350",
+            "size": 214422
         },
         {
             "path": "application/models/Pharmacy_batch_report_model.php",
@@ -8806,8 +8806,8 @@
         },
         {
             "path": "application/controllers/Dashboard.php",
-            "hash": "e1ba1225061014de7bc40cd1dfd289844139f6521d8c72dbd2712e2897e4d3a3",
-            "size": 67606
+            "hash": "384388fadb3ee0734a39c68326a690599337fb6610debece921db400f508806e",
+            "size": 70589
         },
         {
             "path": "application/controllers/Feedback.php",
@@ -8886,8 +8886,8 @@
         },
         {
             "path": "application/controllers/Online_store.php",
-            "hash": "04fbbc5e55375c4ab1a845efbfb3f748a6f95637ca8c6612b6ab257b261025b1",
-            "size": 267314
+            "hash": "b741016dcb4f7560808882202d81d4986ca8fcac758bafc6fcfd9647222cd8fb",
+            "size": 267933
         },
         {
             "path": "application/controllers/Intake_slots.php",
@@ -8966,8 +8966,8 @@
         },
         {
             "path": "application/controllers/Cron.php",
-            "hash": "98feef32f18db9a74ff6dcbd49804bf3ed18f7cce6354db6cebdab2f59c08ba5",
-            "size": 50993
+            "hash": "54c06ed86e13e4357347d17412af8ef1d4dea1606e7b74b21d36b9fe07407839",
+            "size": 53094
         },
         {
             "path": "application/controllers/Marketing.php",
@@ -8986,8 +8986,8 @@
         },
         {
             "path": "application/controllers/Customers.php",
-            "hash": "8be4eed13d16d4bfdee5eb6b17b6f468411b80eda44ba4d78cefca73bee9a7b2",
-            "size": 37124
+            "hash": "e042cebf27357c227f7cfe0e601130a5e7fa9da8fac7cca196591bd492278ce9",
+            "size": 44303
         },
         {
             "path": "application/controllers/Assessment_templates.php",
@@ -9016,8 +9016,8 @@
         },
         {
             "path": "application/controllers/Operations.php",
-            "hash": "b5afc20097441dd0bdcdb283a58496ae6b81c959bbc02721e716564787ae3004",
-            "size": 162880
+            "hash": "2f8d58c37f5d84db8884f62cbc867abc3ace2ce3cb421af0dc04912bd34225f3",
+            "size": 161438
         },
         {
             "path": "application/controllers/Patient_docs.php",
@@ -9151,8 +9151,8 @@
         },
         {
             "path": "application/controllers/Sales.php",
-            "hash": "8fa9dca21b8978c8e72edc49c528c03a5aa3108476a97f403796f6d746470fe5",
-            "size": 22527
+            "hash": "06345ce89634640870fc5fc7745b3f4a0b921bc8a40e447ab773096ce9b6e1c3",
+            "size": 22650
         },
         {
             "path": "application/controllers/Account_transactions.php",
@@ -9176,8 +9176,8 @@
         },
         {
             "path": "application/controllers/Pos.php",
-            "hash": "778cca116af580b0630a0ed26c08930524b5d22d99bd50937933101350a2147a",
-            "size": 44008
+            "hash": "bec505db49d3639fde03699b311025c53dd9c480d7b3d5f9cca394b757c7c24d",
+            "size": 62350
         },
         {
             "path": "application/controllers/Services.php",
@@ -9236,8 +9236,8 @@
         },
         {
             "path": "application/controllers/Storefront.php",
-            "hash": "7b33eabffbeacf7f90bbf5c12803eb1b5dd68829053267455d8f3016a91b50ad",
-            "size": 258445
+            "hash": "d4a2397b3937786577d9fcfa890858ccc68bdef2099a78c6c3410272ec130a6b",
+            "size": 256498
         },
         {
             "path": "application/controllers/Sh4_import.php",
@@ -9251,8 +9251,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "324e625994488f0ad9173a81a0eeb31ae357500a34b371e30c95fc1f07236fae",
-            "size": 457176
+            "hash": "3f94d3d6125d0e558b76eb632dd33398d97f393e27ac634eeb4dd78b32035238",
+            "size": 469249
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -9356,8 +9356,8 @@
         },
         {
             "path": "application/controllers/Paystack.php",
-            "hash": "d1e7bbfd363cf7a40be103666f7e669bca68740157ad6e0ae882fb8a656f9b6b",
-            "size": 59811
+            "hash": "74eb35137b24a0829e8bd3f6f8a8e172c380d6ee9a009b9185165e8ff3a7005f",
+            "size": 59195
         },
         {
             "path": "application/controllers/Debt_reminders.php",
@@ -12451,8 +12451,8 @@
         },
         {
             "path": "application/libraries/Storefront_gateway_payment_processor.php",
-            "hash": "2b7e20a74a2485fa9c26e02e15120e34f935801f496bf9d356724415ab2c334f",
-            "size": 14134
+            "hash": "a2c45b96c8ea1870e1fccf459d3ac3cd10c12c53381984085ba299efd943ae02",
+            "size": 18837
         },
         {
             "path": "application/libraries/Updater.php",
@@ -13911,7 +13911,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "d4d1b14c456813fa8f6e81eace2aceb7f0f3c91e548b2de5d5c32914e0857198",
+            "hash": "114ce1f4b768f24cbf00e6978ab54f720f5b712ff0703333a8a94e19bd291c94",
             "size": 138085
         },
         {
@@ -14041,8 +14041,8 @@
         },
         {
             "path": "application/helpers/retail_pricing_helper.php",
-            "hash": "3a22515edf6ddec0ee2984ced2d2c8d1c5158fbb5aa74e0629b472c5e5bde01a",
-            "size": 3636
+            "hash": "a8a37e4ebc3bc80ffc58988af90138f6e5a2c87204ada20ca120d43274b22e73",
+            "size": 2354
         },
         {
             "path": "application/helpers/appinfo_helper.php",
@@ -14536,8 +14536,8 @@
         },
         {
             "path": "theme/dist/css/restaurant_workspace.css",
-            "hash": "d8e80c95d4cbe29aba3c293a08dbec212140f3b171c498531757d081d4840fd0",
-            "size": 32141
+            "hash": "a8f72c7008ce956f2f029fddaca5961cd94671c418c1b357332e3b2ef9ca0a43",
+            "size": 31559
         },
         {
             "path": "theme/dist/css/building_materials_workspace.css",
@@ -21061,8 +21061,8 @@
         "4.0.9.317_meta_storefront_app_id.sql",
         "4.0.9.318_item_discount_dates.sql",
         "4.0.9.319_item_final_sale_price_and_image_controls.sql",
-        "4.0.9.320_storefront_customer_verification_preference.sql",
         "4.0.9.320_mobile_product_media_controls.sql",
+        "4.0.9.320_storefront_customer_verification_preference.sql",
         "4.0.9.321_storefront_delivery_fee_modes_and_checkout_spacing.sql",
         "4.0.9.322_paystack_central_fee_cap.sql",
         "4.0.9.323_paystack_customer_platform_fee.sql",
@@ -21119,7 +21119,10 @@
         "4.0.9.374_unpaid_sale_cancellation_sync.sql",
         "4.0.9.375_pos_customer_fields_and_central_navigation.sql",
         "4.0.9.376_pos_customer_fields_feature_flags.sql",
-        "4.0.9.377_void_invoices_and_retail_catalogue.sql"
+        "4.0.9.377_void_invoices_and_retail_catalogue.sql",
+        "4.0.9.378_sales_list_outstanding_balance_consistency.sql",
+        "4.0.9.379_sales_list_outstanding_balance_wiring.sql",
+        "4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21128,6 +21131,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "b138d77071f569f7af1fb3986a59a006f116ca3e1e823053895298b62315aa89f79b4e7942bfc7d4440c0fa91ed2d8b84684a83cdd5176ca9497b636d3047a00",
-    "changelog": "Release 4.0.9.377"
+    "signature": "1cc2b341edbd6219ae7d6d8369cbf1bc40e719cd052681654fcf4126b1da43dcd80b7e699c578e68cf88cf1cfb6200a2a08de67df92bf44ed8c2d06fe5448b06",
+    "changelog": "Release 4.0.9.380"
 }
