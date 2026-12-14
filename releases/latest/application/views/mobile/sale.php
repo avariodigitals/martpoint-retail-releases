@@ -67,6 +67,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     .form-group label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
     .form-control { width: 100%; padding: 16px; border: 1px solid var(--mp-border); border-radius: 14px; font-size: 16px; background: var(--mp-surface); outline: none; min-height: 54px; }
     .form-control:focus { border-color: var(--mp-primary); }
+    textarea.form-control { font-family: inherit; resize: vertical; min-height: 80px; }
     select.form-control { appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236B7C70' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 42px; }
     .custom-select { position: relative; }
     .custom-select select { position: absolute; opacity: 0; pointer-events: none; }
@@ -1472,7 +1473,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           [csrf_name]: csrf_hash
         }
       }).done(function(result){
-        if(!result || result.status !== 'success'){
+        if(!result || result.status !== 'success' || !(Number(result.customer_id) > 0)){
           showToast((result && result.message) || 'Could not add customer', 'error');
           return;
         }

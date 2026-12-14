@@ -858,4 +858,5 @@ return [
 	'4.0.9.379v' => '4.0.9.379_sales_list_outstanding_balance_wiring.sql',
 	// Offer pay-now or unpaid WhatsApp ordering, and verify Paystack returns server-side.
 	'4.0.9.380v' => '4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql',
+	'4.0.9.381v' => '4.0.9.381_pos_customer_creation.sql',
 ];

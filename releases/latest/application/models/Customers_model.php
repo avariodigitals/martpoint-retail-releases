@@ -62,7 +62,9 @@ class Customers_model extends CI_Model {
 		foreach(array('customer_code','birthday','status','delete_bit') as $field){
 			$select[] = $this->db->field_exists($field, 'db_customers') ? 'c.'.$field : 'NULL AS '.$field;
 		}
-		$query = $this->db->select(implode(',', $select))
+		// The list contains NULL aliases for optional columns on older installs.
+		// Identifier escaping would turn NULL into a nonexistent column name.
+		$query = $this->db->select(implode(',', $select), false)
 			->from('db_customers c')->where('c.store_id', (int)$storeId)
 			->where('(' . implode(' OR ', $conditions) . ')', null, false);
 		if($excludeId) $query->where('c.id !=', (int)$excludeId);

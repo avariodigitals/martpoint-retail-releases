@@ -89,10 +89,10 @@ class Customers extends MY_Controller {
 		header('Content-Type: application/json; charset=utf-8');
 		header('Cache-Control: no-cache, no-store, must-revalidate');
 		
-		$customer_name = $this->input->post('customer_name', TRUE);
-		$mobile = $this->input->post('mobile', TRUE);
+		$customer_name = trim((string)$this->input->post('customer_name', TRUE));
+		$mobile = trim((string)$this->input->post('mobile', TRUE));
 		
-		if (empty($customer_name)) {
+		if ($customer_name === '') {
 			echo json_encode(['status' => 'error', 'message' => 'Customer name is required']);
 			exit;
 		}
@@ -109,12 +109,13 @@ class Customers extends MY_Controller {
 				->where('LOWER(TRIM(c.customer_name)) =', $nameKey)
 				->or_group_start();
 		if($phoneKey !== ''){
-			$exact->where("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.mobile, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') =", $phoneKey, false);
-			if($this->db->field_exists('phone', 'db_customers')) $exact->or_where("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') =", $phoneKey, false);
+			$exact->where("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.mobile, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') = ".$this->db->escape($phoneKey), null, false);
+			if($this->db->field_exists('phone', 'db_customers')) $exact->or_where("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(c.phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '') = ".$this->db->escape($phoneKey), null, false);
 		}else{
 			$exact->where('c.id =', -1);
 		}
-		$exact->group_end()
+		// Store the result row, not the always-truthy query builder.
+		$exact = $exact->group_end()
 			->group_end()->order_by('c.id', 'asc')->limit(1)->get()->row();
 		if($exact){
 			echo json_encode(array(
@@ -170,8 +171,8 @@ class Customers extends MY_Controller {
 			'status' => 1
 		];
 		
-		$this->db->insert('db_customers', $customer_data);
-		$customer_id = $this->db->insert_id();
+		$inserted = $this->db->insert('db_customers', $customer_data);
+		$customer_id = $inserted ? (int)$this->db->insert_id() : 0;
 		
 		if ($customer_id) {
 			echo json_encode([

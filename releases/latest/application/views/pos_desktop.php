@@ -1123,15 +1123,44 @@ $pos_json = static function ($value) {
       margin-bottom: 6px;
       color: var(--mp-ink);
     }
-    .modal .form-group input {
+    .modal .form-group input,
+    .modal .form-group textarea {
       width: 100%;
       padding: 12px 14px;
       border: 1px solid var(--mp-border);
       border-radius: 12px;
       font-size: 15px;
+      font-family: inherit;
+      background: var(--mp-surface);
+      color: var(--mp-text);
       outline: none;
     }
-    .modal .form-group input:focus { border-color: var(--mp-primary); }
+    .modal .form-group textarea { resize: vertical; min-height: 80px; }
+    .modal .form-group input:focus,
+    .modal .form-group textarea:focus { border-color: var(--mp-primary); }
+    .customer-select .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--mp-ink);
+    }
+    .customer-select .form-control {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--mp-border);
+      border-radius: 12px;
+      font: inherit;
+      font-size: 14px;
+      background: var(--mp-surface);
+      color: var(--mp-text);
+      outline: none;
+    }
+    .customer-select textarea.form-control { min-height: 76px; resize: vertical; }
+    .customer-select .form-control:focus { border-color: var(--mp-primary); }
+    .customer-select .form-control[readonly] { background: var(--mp-bg); color: var(--mp-muted); }
+    #addCustomerModal .modal { max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; }
     .modal-actions {
       display: flex;
       gap: 10px;
@@ -4091,6 +4120,7 @@ $pos_json = static function ($value) {
         const addressRequest = new FormData();
         addressRequest.append('customer_id', id);
         addressRequest.append('store_id', String(<?= (int)get_current_store_id(); ?>));
+        addressRequest.append('csrf_test_name', csrfToken);
         posFetchJson(baseUrl + '/customers/get_customer_details', { method: 'POST', body: addressRequest })
           .then(customer => {
             if (String(document.getElementById('customerSelect').value) !== String(id)) return;
@@ -4595,9 +4625,11 @@ $pos_json = static function ($value) {
         body: formData
       })
       .then(res => {
-          if (res.status === 'success' && res.customer_id) {
+          if (res.status === 'success' && Number(res.customer_id) > 0) {
             // Update customer selection
-            const label = phone ? name + ' (' + phone + ')' : name;
+            const savedName = res.customer_name || name;
+            const savedPhone = res.mobile || phone;
+            const label = savedPhone ? savedName + ' (' + savedPhone + ')' : savedName;
             const select = document.getElementById('customerSelect');
             const option = document.createElement('option');
             option.value = res.customer_id;
@@ -4610,6 +4642,7 @@ $pos_json = static function ($value) {
             document.getElementById('customerAddress').value = res.address || '';
             document.getElementById('customerAddressLoaded').value = res.existing ? '1' : (res.address ? '1' : '0');
             document.getElementById('customerEmail').value = res.email || '';
+            handleCustomerChange();
             closeAddCustomer();
             showToast(res.existing ? 'Existing customer selected' : 'Customer added', label, 'success');
             saveBtn.disabled = false;
