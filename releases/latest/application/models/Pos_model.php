@@ -177,14 +177,10 @@ class Pos_model extends CI_Model {
           if(is_valid_date($bc_data->expire_date) && $expiry_settings->stop_selling_expired == 1 && $bc_data->expire_date < $today){
             return json_encode(array('error' => 'This batch has expired ('.$bc_data->expire_date.'). Cannot sell expired items.'));
           }
-          $sales_price = ($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($bc_data->mrp) && $bc_data->mrp > 0) ? $bc_data->mrp : $bc_data->sales_price;
+          $sales_price = mp_item_pos_base_price($bc_data, $price_type);
           $sales_price = get_price_level_price($customer_id, $sales_price, $bc_data->sales_price);
-		  if(!mp_customer_has_group($customer_id) && (float)($bc_data->discount ?? 0) > 0 && mp_item_discount_dates_active($bc_data, $today)){
-			  $discountValue = (float)$bc_data->discount;
-			  $discountType = strtolower((string)($bc_data->discount_type ?? ''));
-			  if($discountType === 'finalprice') $sales_price = min((float)$sales_price, max(0, $discountValue));
-			  elseif($discountType === 'percentage') $sales_price = max(0, (float)$sales_price * (1 - min(100, max(0, $discountValue)) / 100));
-			  else $sales_price = max(0, (float)$sales_price - min((float)$sales_price, max(0, $discountValue)));
+		  if(!mp_customer_has_group($customer_id)){
+			  $sales_price = mp_item_discount_price($bc_data, $sales_price, $today);
 		  }
           $item_tax_amt = ($bc_data->tax_type=='Inclusive') ? calculate_inclusive($sales_price, $bc_data->tax) : calculate_exclusive($sales_price, $bc_data->tax);
           return json_encode(array(
@@ -228,7 +224,7 @@ class Pos_model extends CI_Model {
                             : $selected_unit->selling_price;
           $effective_price = get_price_level_price($customer_id, $unit_price, $selected_unit->wholesale_price);
       } else {
-          $effective_price = ($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($res1->mrp) && $res1->mrp > 0) ? $res1->mrp : $res1->sales_price;
+          $effective_price = mp_item_pos_base_price($res1, $price_type);
           $effective_price = get_price_level_price($customer_id, $effective_price, $res1->sales_price);
       }
 	      // Apply the item's configured sale discount before any dated
@@ -236,21 +232,9 @@ class Pos_model extends CI_Model {
 	      // the price used when the item is opened into the cart.
 	      $original_effective_price = (float)$effective_price;
 	      $item_discount_amount = 0;
-	      if(!mp_customer_has_group($customer_id) && (float)($res1->discount ?? 0) > 0 && mp_item_discount_dates_active($res1, $today)){
-		  $itemDiscount = (float)$res1->discount;
-		  $itemDiscountType = strtolower((string)($res1->discount_type ?? ''));
-		  if($itemDiscountType === 'finalprice'){
-			  $effective_price = min($original_effective_price, max(0, $itemDiscount));
-			  $item_discount_amount = $original_effective_price - $effective_price;
-		  } elseif($itemDiscountType === 'percentage'){
-			  $item_discount_amount = $original_effective_price * ($itemDiscount / 100);
-			  $item_discount_amount = min($original_effective_price, max(0, $item_discount_amount));
-			  $effective_price = max(0, $original_effective_price - $item_discount_amount);
-		  } else {
-			  $item_discount_amount = $itemDiscount;
-			  $item_discount_amount = min($original_effective_price, max(0, $item_discount_amount));
-			  $effective_price = max(0, $original_effective_price - $item_discount_amount);
-		  }
+	      if(!mp_customer_has_group($customer_id)){
+		  $effective_price = mp_item_discount_price($res1, $original_effective_price, $today);
+		  $item_discount_amount = $original_effective_price - $effective_price;
 	      }
       $item_tax_amt = ($res1->tax_type=='Inclusive') ? calculate_inclusive($effective_price,$res1->tax) :calculate_exclusive($effective_price,$res1->tax);
 	      
@@ -433,18 +417,14 @@ class Pos_model extends CI_Model {
 	        			? (($price_type == 'wholesale' && !empty($default_unit->wholesale_price) && $default_unit->wholesale_price > 0)
 	        			    ? $default_unit->wholesale_price
 	        			    : $default_unit->selling_price)
-				: (($price_type == 'retail' && mp_feature_enabled('auto_retail_markup') && !empty($res2->mrp) && $res2->mrp > 0) ? $res2->mrp : $res2->sales_price);
+				: mp_item_pos_base_price($res2, $price_type);
 				if(!empty($res2->is_bundle)){
 					if(!isset($this->extras_model)) $this->load->model('Extras_model', 'extras_model');
 					$display_price = $this->extras_model->bundleUnitPrice($res2, $store_id);
 				}
 				$item_sales_price = get_price_level_price($customer_id,$display_price,$default_unit ? $default_unit->wholesale_price : $res2->sales_price);
-				if(!mp_customer_has_group($customer_id) && (float)$discount > 0 && mp_item_discount_dates_active($res2, $today)){
-					$itemDiscount = (float)$discount;
-					$discountType = strtolower((string)($discount_type ?? ''));
-					if($discountType === 'finalprice') $item_sales_price = min((float)$item_sales_price, max(0, $itemDiscount));
-					elseif($discountType === 'percentage') $item_sales_price = max(0, (float)$item_sales_price * (1 - min(100, max(0, $itemDiscount)) / 100));
-					else $item_sales_price = max(0, (float)$item_sales_price - min((float)$item_sales_price, max(0, $itemDiscount)));
+				if(!mp_customer_has_group($customer_id)){
+					$item_sales_price = mp_item_discount_price($res2, $item_sales_price, $today);
 				}
 				$item_sales_price = number_format($item_sales_price,decimals(),'.','');
 

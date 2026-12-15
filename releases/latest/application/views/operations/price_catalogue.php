@@ -50,7 +50,7 @@ $store_name = $this->session->userdata('store_name') ?: 'MartPoint';
 <div class="mp-page-head">
   <div>
     <h2><?= htmlspecialchars($page_title); ?></h2>
-    <div class="mp-page-sub"><?= htmlspecialchars($store_name); ?> &mdash; View and update prices across your catalogue</div>
+    <div class="mp-page-sub"><?= htmlspecialchars($store_name); ?> &mdash; Standard retail POS prices. Customer-specific prices may differ. Edit the wholesale/base price to update pricing.</div>
   </div>
   <div style="display:flex;gap:10px;flex-wrap:wrap;">
     <button class="mp-qa-btn" style="background:var(--mp-bg);color:var(--mp-ink);border:1px solid var(--mp-border);" onclick="exportCSV()">
@@ -116,11 +116,11 @@ $store_name = $this->session->userdata('store_name') ?: 'MartPoint';
       <table id="price-table" class="mp-tbl">
         <thead>
           <tr>
-            <th>#</th><th>Code</th><th>Item Name</th><th>Category</th><th>Brand</th><th>Price</th><th>Discount</th><th>Effective Price</th><th>Stock</th>
+            <th>#</th><th>Code</th><th>Item Name</th><th>Category</th><th>Brand</th><th>Wholesale / Base Price</th><th>Retail Price</th><th>Discount</th><th>POS Retail Price</th><th>Stock</th>
           </tr>
         </thead>
         <tbody id="price-tbody">
-          <tr><td colspan="9" class="mp-empty-state">Loading items…</td></tr>
+          <tr><td colspan="10" class="mp-empty-state">Loading items…</td></tr>
         </tbody>
       </table>
     </div>
@@ -165,7 +165,7 @@ $('#filter-category').on('change', loadPriceList);
 function loadPriceList(){
   var category = $('#filter-category').val();
   var search = $('#filter-search').val().trim();
-  $('#price-tbody').html('<tr><td colspan="9" class="mp-empty-state"><i class="fa fa-spinner fa-spin"></i> Loading…</td></tr>');
+  $('#price-tbody').html('<tr><td colspan="10" class="mp-empty-state"><i class="fa fa-spinner fa-spin"></i> Loading…</td></tr>');
 
   $.post('<?= base_url("operations/price_catalogue_ajax"); ?>', {
     [csrfName]: (typeof window.csrfHash !== 'undefined') ? window.csrfHash : csrfHash,
@@ -176,7 +176,7 @@ function loadPriceList(){
     if(resp.csrfHash) csrfHash = resp.csrfHash;
     if(window.csrfHash && resp.csrfHash) window.csrfHash = resp.csrfHash;
     if(!resp.data || resp.data.length === 0){
-      $('#price-tbody').html('<tr><td colspan="9" class="mp-empty-state">No items found. Adjust your filters and try again.</td></tr>');
+      $('#price-tbody').html('<tr><td colspan="10" class="mp-empty-state">No items found. Adjust your filters and try again.</td></tr>');
       updateStats(0, 0, 0);
       return;
     }
@@ -194,12 +194,12 @@ function loadPriceList(){
         }
       });
       html += '</tr>';
-      if(row[6] && row[6].indexOf('label-warning') !== -1) discounted++;
+      if(row[7] && row[7].indexOf('label-warning') !== -1) discounted++;
     });
     $('#price-tbody').html(html);
     updateStats(resp.data.length, resp.data.length, discounted);
   }).fail(function(){
-    $('#price-tbody').html('<tr><td colspan="9" class="mp-empty-state error">Failed to load. Please try again.</td></tr>');
+    $('#price-tbody').html('<tr><td colspan="10" class="mp-empty-state error">Failed to load. Please try again.</td></tr>');
   });
 }
 
@@ -234,7 +234,7 @@ function savePrice(itemId, input){
   }, function(resp){
     if(typeof resp === 'string'){ try { resp = JSON.parse(resp); } catch(e){ resp = {success: false}; } }
     if(resp.success){
-      if(resp.csrf_hash) csrfHash = resp.csrf_hash;
+      if(resp.csrf_hash) { csrfHash = resp.csrf_hash; window.csrfHash = resp.csrf_hash; }
       toastr['success']('Price updated successfully.');
       loadPriceList();
     } else {

@@ -7,6 +7,23 @@ class Item_selling_units_model extends CI_Model {
 		parent::__construct();
 	}
 
+	/** Resolve POS defaults for a whole price catalogue without one query per item. */
+	public function get_default_units(array $item_ids, $store_id = null){
+		if(empty($item_ids)) return [];
+		if(empty($store_id)) $store_id = get_current_store_id();
+		$has_templates = $this->db->field_exists('is_template', 'db_item_selling_units');
+		$this->db->select('su.*, u.unit_name, u.shortcode')->from('db_item_selling_units su')
+			->join('db_units u', 'u.id = su.unit_id', 'left')
+			->where_in('su.item_id', $item_ids)->where('su.store_id', $store_id)->where('su.status', 1);
+		if($has_templates) $this->db->where('su.is_template', 0);
+		$rows = $this->db->order_by('su.is_default', 'desc')->order_by('su.id', 'asc')->get()->result();
+		$defaults = [];
+		foreach($rows as $row){
+			if(!isset($defaults[$row->item_id])) $defaults[$row->item_id] = $row;
+		}
+		return $defaults;
+	}
+
 	/**
 	 * Get all selling units for an item.
 	 * is_template=1 are parent product templates; is_template=0 are sellable units.

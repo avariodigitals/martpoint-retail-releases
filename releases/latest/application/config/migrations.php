@@ -859,4 +859,6 @@ return [
 	// Offer pay-now or unpaid WhatsApp ordering, and verify Paystack returns server-side.
 	'4.0.9.380v' => '4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql',
 	'4.0.9.381v' => '4.0.9.381_pos_customer_creation.sql',
+	// Shared POS retail pricing and active-sale handling in both price catalogues.
+	'4.0.9.383v' => '4.0.9.383_price_catalogue_pos_consistency.sql',
 ];

@@ -7,7 +7,7 @@
   <meta http-equiv='Pragma' content='no-cache'>
   <meta http-equiv='Expires' content='0'>
   <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'>
-  <title><?= $store_name ?? $SITE_TITLE ?? 'MartPoint'; ?> — Price Catalogue</title>
+  <title><?= htmlspecialchars($SITE_TITLE ?? 'MartPoint'); ?> — Price Catalogue</title>
   <link rel='preconnect' href='https://fonts.googleapis.com'>
   <link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap' rel='stylesheet'>
   <link rel='stylesheet' href='<?= $theme_link; ?>css/font-awesome-4.7.0/css/font-awesome.min.css'>
@@ -57,7 +57,7 @@
       <div class='topbar'>
         <a href='<?= base_url('mobile/more'); ?>' class='back'><i class='fa fa-chevron-left'></i></a>
         <div class='topbar-titles'>
-          <div class='store-name'><?= htmlspecialchars($store_name ?? $SITE_TITLE ?? 'MartPoint'); ?></div>
+          <div class='store-name'><?= htmlspecialchars($SITE_TITLE ?? 'MartPoint'); ?></div>
           <h1>Price Catalogue</h1>
         </div>
       </div>
@@ -69,7 +69,7 @@
         </div>
         <div class='kpi-card orange'>
           <div class='label'>Discounted</div>
-          <?php $discounted = count(array_filter($products, function($p){ return (float)$p->discount > 0; })); ?>
+          <?php $discounted = count(array_filter($products, function($p){ return $p->has_discount; })); ?>
           <div class='value'><?= number_format($discounted); ?></div>
         </div>
       </div>
@@ -82,32 +82,28 @@
       <div class='card cat-list'>
         <?php if(!empty($products)): ?>
           <?php foreach($products as $item):
-            $price = (float)$item->sales_price;
-            $effective = $price;
-            if(strtolower((string)$item->discount_type) == 'finalprice' && (float)$item->discount > 0){
-              $effective = min($price, (float)$item->discount);
-            } elseif($item->discount_type == 'Fixed' && (float)$item->discount > 0){
-              $effective = max(0, $price - (float)$item->discount);
-            } elseif($item->discount_type == 'Percentage' && (float)$item->discount > 0){
-              $effective = max(0, $price - ($price * (float)$item->discount / 100));
-            }
-            if((float)$item->online_price > 0){
-              $effective = min($effective, (float)$item->online_price);
-            }
-            $has_discount = (float)$item->discount > 0;
+            $price = $item->retail_price;
+            $effective = $item->effective_price;
+            $has_discount = $item->has_discount;
           ?>
             <div class='cat-item' data-name='<?= strtolower(htmlspecialchars($item->item_name)); ?>' data-code='<?= strtolower(htmlspecialchars($item->item_code ?? '')); ?>' data-category='<?= strtolower(htmlspecialchars($item->category_name ?? '')); ?>' data-brand='<?= strtolower(htmlspecialchars($item->brand_name ?? '')); ?>'>
               <div class='left'>
                 <div class='name'><?= htmlspecialchars($item->item_name); ?></div>
                 <div class='meta'><?= htmlspecialchars($item->item_code ?: '-'); ?> · <?= htmlspecialchars($item->category_name ?: 'No category'); ?><?= !empty($item->brand_name) ? ' · ' . htmlspecialchars($item->brand_name) : ''; ?></div>
-                <?php if($has_discount): ?>
+                <?php if($item->has_item_discount): ?>
                   <span class='badge discount'><?= strtolower((string)$item->discount_type) == 'finalprice' ? 'Final price' : ($item->discount_type == 'Percentage' ? (float)$item->discount . '% off' : store_number_format((float)$item->discount) . ' off'); ?></span>
+                <?php endif; ?>
+                <?php if($item->promo_name !== ''): ?>
+                  <span class='badge discount'><?= htmlspecialchars($item->promo_name); ?></span>
                 <?php endif; ?>
               </div>
               <div class='right'>
                 <div class='price'><?= store_number_format($effective); ?></div>
                 <?php if($has_discount): ?>
                   <div class='discount'><s><?= store_number_format($price); ?></s></div>
+                <?php endif; ?>
+                <?php if($item->catalogue_unit_name !== ''): ?>
+                  <div class='meta'>per <?= htmlspecialchars($item->catalogue_unit_name); ?></div>
                 <?php endif; ?>
                 <div class='stock'><?= number_format((float)$item->stock, 0); ?> in stock</div>
               </div>

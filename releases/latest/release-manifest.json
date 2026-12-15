@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.381",
-    "previous_version": "4.0.9.380",
-    "release_date": "2026-12-14",
+    "version": "4.0.9.383",
+    "previous_version": "4.0.9.381",
+    "release_date": "2026-12-15",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -2746,8 +2746,8 @@
         },
         {
             "path": "application/views/mobile/price_catalogue.php",
-            "hash": "82684cc4df42636e2de3af3c490ff79e88f8d0469f1d9808bf999fa971bdb16f",
-            "size": 8966
+            "hash": "c3245350ce769bae906c57386529c276094ec5eeb16ffbaf750cb4dc17aac3e3",
+            "size": 8697
         },
         {
             "path": "application/views/mobile/op_staff_commission.php",
@@ -5946,8 +5946,8 @@
         },
         {
             "path": "application/views/operations/price_catalogue.php",
-            "hash": "403ca76342a723933f0787c97015841590fda24fd66f7689123e2d041cee1c51",
-            "size": 12280
+            "hash": "823a1948afe7c49d449a384f1c3eb6ad099e9b8e30bb393f810170a07efdeb9c",
+            "size": 12430
         },
         {
             "path": "application/views/operations/staff_commission.php",
@@ -7316,8 +7316,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "5bcd8e4cb071b876d509533cf1542a82c7b95192690e429efd4b120b64b598d4",
-            "size": 58799
+            "hash": "5f703ad634f5e80d3283ba8625072a27da13fd9e4b81c81508fa3cd9cc9412ae",
+            "size": 58946
         },
         {
             "path": "application/config/routes.php",
@@ -7791,8 +7791,8 @@
         },
         {
             "path": "application/models/Pos_model.php",
-            "hash": "c8b5502c7c44418b50277baf51bb8fdac03430729a53f37307f5bc928836e361",
-            "size": 99500
+            "hash": "02022fb745c0db189a9a7e297ba7179a17c6065f3b47a79d80a8c1160e11af95",
+            "size": 97452
         },
         {
             "path": "application/models/Patient_billing_model.php",
@@ -8161,8 +8161,8 @@
         },
         {
             "path": "application/models/Item_selling_units_model.php",
-            "hash": "eb956b0e533843f0d5bf9bdcb5d26f8d6d2270552bb6108897a7810ea3f02b67",
-            "size": 7906
+            "hash": "d50bc44a4ca2885bfd6a8f5adeb55f268dc9eda9199aed2242fb76a42981855d",
+            "size": 8780
         },
         {
             "path": "application/models/Recipe_category_model.php",
@@ -8293,6 +8293,11 @@
             "path": "application/models/Extras_model.php",
             "hash": "1b44130355e4485a7f80c5fdcf779a1a9c5ccdb37108f5ea9f33a243bca0bb64",
             "size": 20698
+        },
+        {
+            "path": "application/models/Price_catalogue_model.php",
+            "hash": "d2be86b3abcc7ff9d6e771ad09c56df31a64616ba14933ac01696a147e7047a0",
+            "size": 3218
         },
         {
             "path": "application/models/Accounts_model.php",
@@ -9016,8 +9021,8 @@
         },
         {
             "path": "application/controllers/Operations.php",
-            "hash": "2f8d58c37f5d84db8884f62cbc867abc3ace2ce3cb421af0dc04912bd34225f3",
-            "size": 161438
+            "hash": "86b2c3019fc82dd30f7cd77701f27873975fabd20109ecbe1b8c631907e4d016",
+            "size": 160696
         },
         {
             "path": "application/controllers/Patient_docs.php",
@@ -9251,8 +9256,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "3f94d3d6125d0e558b76eb632dd33398d97f393e27ac634eeb4dd78b32035238",
-            "size": 469249
+            "hash": "db5bdab22337d9893d23243534d40b7455626c95119b112cc878d282300d41e1",
+            "size": 468746
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -13911,7 +13916,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "a9b1e64479f26de69067921ce721f08559f4f8ef7c4bb020044f4169eb70b6f3",
+            "hash": "47378b094dc6cbe44c0ab6ecdc1d026dbe82b6fbb0eba5cfc3ef3900d634c554",
             "size": 138085
         },
         {
@@ -14041,8 +14046,8 @@
         },
         {
             "path": "application/helpers/retail_pricing_helper.php",
-            "hash": "a8a37e4ebc3bc80ffc58988af90138f6e5a2c87204ada20ca120d43274b22e73",
-            "size": 2354
+            "hash": "2563d2b4220fd3ec568b73e06c9cd2a4e3a037c1c8e651b4b72f4fe6fdbf1166",
+            "size": 3469
         },
         {
             "path": "application/helpers/appinfo_helper.php",
@@ -21123,7 +21128,8 @@
         "4.0.9.378_sales_list_outstanding_balance_consistency.sql",
         "4.0.9.379_sales_list_outstanding_balance_wiring.sql",
         "4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql",
-        "4.0.9.381_pos_customer_creation.sql"
+        "4.0.9.381_pos_customer_creation.sql",
+        "4.0.9.383_price_catalogue_pos_consistency.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21132,6 +21138,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "15e8a2ae057880911efddd29df9a3bbdfc7c6917db85a3239969131acd14f8989aabf9ce661518f49b624f088c702ee236079b65c7b9a578e0c2c39ffbdd2c07",
-    "changelog": "Release 4.0.9.381"
+    "signature": "2d10b31a230977a3c2c8ac83a71f70a3f4c8eeb6c3492fcd33482bbcca4d92487eb6135c8be6298b12397a98856493be187efe40c34e2a9b072075cfb77ecc0e",
+    "changelog": "Release 4.0.9.383"
 }

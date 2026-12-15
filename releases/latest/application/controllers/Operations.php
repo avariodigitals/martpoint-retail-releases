@@ -1865,39 +1865,12 @@ class Operations extends MY_Controller {
         $categoryId = (int)$this->input->post('category');
         $search = trim($this->input->post('search'));
 
-        $this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.online_price, a.discount_type, a.discount, a.stock, a.status, b.category_name, c.brand_name');
-        $this->db->from('db_items a');
-        $this->db->join('db_category b', 'b.id = a.category_id', 'left');
-        $this->db->join('db_brands c', 'c.id = a.brand_id', 'left');
-        $this->db->where('a.store_id', $store_id);
-        $this->db->where('a.status', 1);
-        if($categoryId){
-            $this->db->where('a.category_id', $categoryId);
-        }
-        if($search){
-            $this->db->group_start();
-            $this->db->like('a.item_name', $search);
-            $this->db->or_like('a.item_code', $search);
-            $this->db->group_end();
-        }
-        $this->db->order_by('a.item_name', 'asc');
-        $items = $this->db->get()->result();
+        $this->load->model('Price_catalogue_model', 'price_catalogue_model');
+        $items = $this->price_catalogue_model->products($store_id, $categoryId, $search);
 
         $data = [];
         $no = 1;
         foreach($items as $item){
-            $effectivePrice = $item->sales_price;
-            if(strtolower((string)$item->discount_type) === 'finalprice' && $item->discount > 0){
-                $effectivePrice = min((float)$item->sales_price, (float)$item->discount);
-            } elseif($item->discount_type == 'Fixed' && $item->discount > 0){
-                $effectivePrice = max(0, $item->sales_price - $item->discount);
-            } elseif($item->discount_type == 'Percentage' && $item->discount > 0){
-                $effectivePrice = max(0, $item->sales_price - ($item->sales_price * $item->discount / 100));
-            }
-            if($item->online_price > 0){
-                $effectivePrice = min($effectivePrice, $item->online_price);
-            }
-
             $row = [];
             $row[] = $no++;
             $row[] = htmlspecialchars($item->item_code ?: '-');
@@ -1905,14 +1878,19 @@ class Operations extends MY_Controller {
             $row[] = htmlspecialchars($item->category_name ?: '-');
             $row[] = htmlspecialchars($item->brand_name ?: '-');
             $row[] = '<span class="price-display" data-item-id="'.$item->id.'">'.store_number_format($item->sales_price).'</span>';
-            $row[] = $item->discount > 0 ? '<span class="label label-warning">'.htmlspecialchars($item->discount_type.': '.$item->discount).'</span>' : '<span class="text-muted">-</span>';
-            $row[] = '<strong>'.store_number_format($effectivePrice).'</strong>';
+            $row[] = store_number_format($item->retail_price)
+                . ($item->catalogue_unit_name !== '' ? ' / '.htmlspecialchars($item->catalogue_unit_name) : '');
+            $discountLabel = $item->has_item_discount ? $item->discount_type.': '.$item->discount : '';
+            if ($item->promo_name !== '') $discountLabel .= ($discountLabel !== '' ? ' + ' : '').$item->promo_name;
+            $row[] = $item->has_discount ? '<span class="label label-warning">'.htmlspecialchars($discountLabel).'</span>' : '<span class="text-muted">-</span>';
+            $row[] = '<strong>'.store_number_format($item->effective_price).'</strong>';
             $row[] = $item->stock !== null ? (int)$item->stock : '-';
             $data[] = $row;
         }
 
         echo json_encode([
             'draw' => (int)($this->input->post('draw') ?? 0),
+            'csrfHash' => $this->security->get_csrf_hash(),
             'recordsTotal' => count($data),
             'recordsFiltered' => count($data),
             'data' => $data,
@@ -1938,7 +1916,12 @@ class Operations extends MY_Controller {
             return;
         }
 
-        $this->db->where('id', $itemId)->update('db_items', ['sales_price' => $newPrice]);
+        $prices = mp_apply_retail_markup([
+            'sales_price' => $newPrice,
+            'service_bit' => (int)($item->service_bit ?? 0),
+        ], mp_retail_markup_config($store_id));
+        unset($prices['service_bit']);
+        $this->db->where('id', $itemId)->where('store_id', $store_id)->update('db_items', $prices);
         $capture = mp_audit_capture();
         if ($capture) $capture->priceChanged($store_id, $itemId, $item,
             $this->db->where('id', $itemId)->limit(1)->get('db_items')->row(),

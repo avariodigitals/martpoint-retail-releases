@@ -49,3 +49,26 @@ function mp_item_discount_dates_active($item, $as_of_date = null) {
     return (empty($start) || $start <= $today)
         && (empty($end) || $end >= $today);
 }
+
+/** Shared by POS and price catalogues; online_price belongs to the storefront. */
+function mp_item_pos_base_price($item, $price_type = 'retail', $retail_markup_enabled = null) {
+    $item = (object)$item;
+    if ($retail_markup_enabled === null) $retail_markup_enabled = mp_feature_enabled('auto_retail_markup');
+    if ($price_type === 'retail' && $retail_markup_enabled
+        && (float)($item->mrp ?? 0) > 0) {
+        return (float)$item->mrp;
+    }
+    return (float)($item->sales_price ?? 0);
+}
+
+/** Apply only a currently active item sale, after selecting the POS price tier. */
+function mp_item_discount_price($item, $price, $as_of_date = null) {
+    $item = (object)$item;
+    $price = (float)$price;
+    $discount = (float)($item->discount ?? 0);
+    if ($discount <= 0 || !mp_item_discount_dates_active($item, $as_of_date)) return $price;
+    $type = strtolower((string)($item->discount_type ?? ''));
+    if ($type === 'finalprice') return min($price, $discount);
+    $amount = $type === 'percentage' ? $price * $discount / 100 : $discount;
+    return max(0, $price - min($price, max(0, $amount)));
+}

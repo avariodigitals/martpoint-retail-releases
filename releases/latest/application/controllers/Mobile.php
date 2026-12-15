@@ -4925,16 +4925,8 @@ class Mobile extends MY_Controller {
 		$data['active'] = 'more';
 		$store_id = get_current_store_id();
 
-		$this->db->select('a.id, a.item_name, a.item_code, a.sales_price, a.online_price, a.discount_type, a.discount, a.stock, b.category_name, c.brand_name');
-		$this->db->from('db_items a');
-		$this->db->group_start()->where('a.item_group', NULL)->or_where('a.item_group !=', 'Variants')->group_end();
-		$this->db->join('db_category b', 'b.id = a.category_id', 'left');
-		$this->db->join('db_brands c', 'c.id = a.brand_id', 'left');
-		$this->db->where('a.store_id', $store_id);
-		$this->db->where('a.status', 1);
-		$this->db->where('a.service_bit !=', 1);
-		$this->db->order_by('a.item_name', 'asc');
-		$data['products'] = $this->db->get()->result();
+		$this->load->model('Price_catalogue_model', 'price_catalogue_model');
+		$data['products'] = $this->price_catalogue_model->products($store_id);
 
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$data['branch_name'] = get_store_name();
