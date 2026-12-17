@@ -861,4 +861,5 @@ return [
 	'4.0.9.381v' => '4.0.9.381_pos_customer_creation.sql',
 	// Shared POS retail pricing and active-sale handling in both price catalogues.
 	'4.0.9.383v' => '4.0.9.383_price_catalogue_pos_consistency.sql',
+	'4.0.9.384v' => '4.0.9.384_mobile_discount_balance_repair.sql',
 ];

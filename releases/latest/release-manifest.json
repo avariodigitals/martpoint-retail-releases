@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.383",
-    "previous_version": "4.0.9.381",
-    "release_date": "2026-12-15",
+    "version": "4.0.9.384",
+    "previous_version": "4.0.9.383",
+    "release_date": "2026-12-17",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -7316,8 +7316,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "5f703ad634f5e80d3283ba8625072a27da13fd9e4b81c81508fa3cd9cc9412ae",
-            "size": 58946
+            "hash": "bef376fcc6f26554b2b122ec2af6348d2b0f09a6b2e8e8ec636c83c0e2fcb3b7",
+            "size": 59011
         },
         {
             "path": "application/config/routes.php",
@@ -9256,8 +9256,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "db5bdab22337d9893d23243534d40b7455626c95119b112cc878d282300d41e1",
-            "size": 468746
+            "hash": "ca5021f8ac20aa0caaa942a06ad2d412ee07781abec26d35630926988b33090a",
+            "size": 468874
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -11193,6 +11193,11 @@
             "path": "application/libraries/Usage_reporter.php",
             "hash": "18f69743a74c1ea997b5732fde002853793eee53f3428127c39b737bb310048b",
             "size": 7827
+        },
+        {
+            "path": "application/libraries/Invoice_discount_repair.php",
+            "hash": "7b1613e70f27d0b6750a04a4ebb63f2a960b2bad4a292ced93bfbfd7d17f0364",
+            "size": 7342
         },
         {
             "path": "application/libraries/Invoice_payment_link.php",
@@ -13916,7 +13921,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "47378b094dc6cbe44c0ab6ecdc1d026dbe82b6fbb0eba5cfc3ef3900d634c554",
+            "hash": "ddfddf5c3591fac183d81860ef7a0ea118189402f1dad8083f485ad358926a88",
             "size": 138085
         },
         {
@@ -21129,7 +21134,8 @@
         "4.0.9.379_sales_list_outstanding_balance_wiring.sql",
         "4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql",
         "4.0.9.381_pos_customer_creation.sql",
-        "4.0.9.383_price_catalogue_pos_consistency.sql"
+        "4.0.9.383_price_catalogue_pos_consistency.sql",
+        "4.0.9.384_mobile_discount_balance_repair.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21138,6 +21144,6 @@
         "uploads/",
         "backups/"
     ],
-    "signature": "2d10b31a230977a3c2c8ac83a71f70a3f4c8eeb6c3492fcd33482bbcca4d92487eb6135c8be6298b12397a98856493be187efe40c34e2a9b072075cfb77ecc0e",
-    "changelog": "Release 4.0.9.383"
+    "signature": "9edd777f62842f97f70029d648b59db696a5ed73f619e85f1be75914415db6dfc61c57d9ced45c933bb5bb12e129408517513a47a449cb5cd4a642b15b64740b",
+    "changelog": "Release 4.0.9.384"
 }

@@ -3532,7 +3532,8 @@ class Mobile extends MY_Controller {
 			$tax_type = $item['tax_type'] ?? 'Exclusive';
 			$tax_id = $item['tax_id'] ?? 0;
 			$tax_name = $item['tax_name'] ?? '';
-			$discount = 0;
+			// Item prices already contain their accepted item discounts. Preserve
+			// the invoice discount for totals, payment allocation and approval.
 
 			$line_total = $qty * $price;
 			if($tax_type == 'Exclusive'){
