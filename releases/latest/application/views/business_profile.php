@@ -544,6 +544,7 @@
         data: $(this).serialize(),
         dataType: 'json',
         success: function(res) {
+          if (res.redirect) { location.assign(res.redirect); return; }
           if (res.status === 'success') {
             toastr.success(res.message);
             setTimeout(function() { location.reload(); }, 800);

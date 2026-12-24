@@ -10,7 +10,36 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 class Demo_seeder extends CI_Model {
 
+    private $refreshStarter = false;
+
     private $blueprints = array(
+        'electronics' => array(
+            'store_name'=>'Zonat Electronics','theme'=>array('#1D4ED8','#38BDF8'),
+            'units'=>array('Piece'=>'PCS','Set'=>'SET'),
+            'categories'=>array('Computers','Mobile Devices','Audio','Accessories'),
+            'products'=>array(array('14-inch Business Laptop','Computers',650000,480000,12),array('Android Smartphone 128GB','Mobile Devices',180000,135000,20),array('Wireless Headphones','Audio',42000,27000,30),array('USB-C Charger 65W','Accessories',18000,11000,40),array('Wireless Keyboard and Mouse','Accessories',25000,16000,25),array('Bluetooth Speaker','Audio',35000,22000,18)),
+            'services'=>array('Device Setup','Data Transfer','Laptop Maintenance'),
+            'suppliers'=>array('Circuit Trade Distribution','Digital Supply House','Connect Wholesale'),
+            'posts'=>array('Choosing a Business Laptop','Caring for Device Batteries','A Guide to Chargers'),
+        ),
+        'auto_parts' => array(
+            'store_name'=>'Zonat Auto Parts','theme'=>array('#B91C1C','#F59E0B'),
+            'units'=>array('Piece'=>'PCS','Set'=>'SET','Litre'=>'L'),
+            'categories'=>array('Engine Parts','Brakes','Filters','Lubricants','Electrical'),
+            'products'=>array(array('Passenger Car Oil Filter','Filters',6500,4200,40),array('Front Brake Pad Set','Brakes',28000,18000,24),array('Engine Oil 5W-30 4L','Lubricants',35000,25000,30),array('Spark Plug Set','Engine Parts',18000,11000,20),array('12V Vehicle Battery','Electrical',85000,62000,12),array('Engine Air Filter','Filters',9500,6000,35)),
+            'services'=>array('Parts Fitment Check','Battery Test','Trade Order Preparation'),
+            'suppliers'=>array('Motor Trade Supplies','Reliable Parts Distribution','RoadReady Wholesale'),
+            'posts'=>array('Matching Parts to Your Vehicle','When to Replace Brake Pads','Choosing Engine Oil'),
+        ),
+        'printing' => array(
+            'store_name'=>'Zonat Print Studio','theme'=>array('#6D28D9','#EC4899'),
+            'units'=>array('Sheet'=>'SHT','Pack'=>'PK','Roll'=>'ROLL'),
+            'categories'=>array('Paper and Card','Print Consumables','Finishing Materials'),
+            'products'=>array(array('A4 Copy Paper 80gsm Ream','Paper and Card',6500,4500,40),array('A3 Art Card 300gsm Pack','Paper and Card',22000,15000,20),array('Cyan Printing Ink 1L','Print Consumables',28000,19000,12),array('Black Printing Ink 1L','Print Consumables',26000,18000,12),array('Gloss Lamination Film Roll','Finishing Materials',35000,24000,10),array('Binding Comb Pack','Finishing Materials',8500,5500,25)),
+            'services'=>array('Business Card Printing','Flyer Printing','Booklet Binding'),
+            'suppliers'=>array('PaperCraft Distribution','Colour Supply House','FinishPro Wholesale'),
+            'posts'=>array('Preparing Artwork for Print','Choosing Paper Weight','Finishing Your Print Job'),
+        ),
         'pharmacy' => array(
             'store_name' => 'Zonat Pharmacy & Healthcare', 'theme' => array('#0F766E', '#14B8A6'),
             'units' => array('Pack' => 'PK', 'Bottle' => 'BTL', 'Tablet' => 'TAB', 'Piece' => 'PCS'),
@@ -201,6 +230,7 @@ class Demo_seeder extends CI_Model {
         $store = $this->_row('db_store', array('id' => $store_id));
         if (!$store) return array('ok' => false, 'error' => 'Store not found.');
         $key = $this->_canonical_industry($industry_type);
+        if ($key === null) return array('ok'=>false,'error'=>'This industry has no demo seed pack.');
         $data = $this->blueprints[$key];
         $result = array('ok' => true, 'store_id' => $store_id, 'industry' => $key, 'added' => array(), 'existing' => array());
         $prefix = 'MP-DEMO-'.$store_id.'-'.strtoupper($key).'-';
@@ -282,16 +312,26 @@ class Demo_seeder extends CI_Model {
     private function _insert_example($table, $where, $data, &$result) {
         if (!$this->db->table_exists($table)) return 0;
         $row = $this->_row($table, $where);
-        if ($row) { $result['existing'][$table] = ($result['existing'][$table] ?? 0) + 1; return (int)$row->id; }
+        if ($row) {
+            // A round trip back to an industry must restore its labelled rows.
+            // Preserve quantities, prices and other edits made in that demo.
+            if (isset($data['status'], $row->status) && (string)$row->status !== (string)$data['status']) {
+                if (!$this->db->where('id',(int)$row->id)->update($table,array('status'=>$data['status']))) throw new RuntimeException('Could not restore demo example.');
+            }
+            $result['existing'][$table] = ($result['existing'][$table] ?? 0) + 1;
+            return (int)$row->id;
+        }
         if (!$this->db->insert($table, $this->_filter($table, $data))) throw new RuntimeException('Could not insert demo example into '.$table.'.');
         $result['added'][$table] = ($result['added'][$table] ?? 0) + 1;
         return (int)$this->db->insert_id();
     }
 
-    public function seed_full_demo($store_id, $industry_type) {
+    public function seed_full_demo($store_id, $industry_type, $refreshStarter = false) {
+        $this->refreshStarter = (bool)$refreshStarter;
         $store_id = (int)$store_id;
         if ($store_id < 1) return array('ok' => false, 'error' => 'Invalid store.');
         $key = $this->_canonical_industry($industry_type);
+        if ($key === null) return array('ok'=>false,'error'=>'This industry has no demo seed pack.');
         $data = $this->blueprints[$key];
         $result = array('ok' => true, 'industry' => $key, 'products' => 0, 'services' => 0, 'customers' => 0, 'leads' => 0, 'suppliers' => 0, 'purchase_invoices' => 0, 'posts' => 0, 'accounts' => 0, 'locations' => 0, 'prescriptions' => 0);
 
@@ -386,6 +426,7 @@ class Demo_seeder extends CI_Model {
             'garden' => 'garden_centre', 'garden_centre_landscaping' => 'garden_centre', 'garden_centre' => 'garden_centre',
             'physio' => 'physiotherapy', 'physiotherapy_rehabilitation' => 'physiotherapy',
             'pharmacy' => 'pharmacy', 'medical_store' => 'pharmacy', 'fashion' => 'fashion', 'skincare' => 'skincare',
+            'electronics'=>'electronics','auto_parts'=>'auto_parts','printing'=>'printing',
             // Food presets share the RestaurantOS catalogue and fulfilment flow.
             'restaurant' => 'restaurant', 'fast_food' => 'restaurant', 'cafe' => 'restaurant',
             'pizza_shop' => 'restaurant', 'shawarma' => 'restaurant', 'juice_bar' => 'restaurant',
@@ -394,7 +435,8 @@ class Demo_seeder extends CI_Model {
             // Tyre shops run their own catalogue; never fall back to retail.
             'tyre_shop' => 'tyre_shop',
         );
-        return isset($map[$industry]) ? $map[$industry] : 'general_retail';
+        if ($industry === 'general_retail') return 'general_retail';
+        return isset($map[$industry]) ? $map[$industry] : null;
     }
 
     /**
@@ -975,7 +1017,8 @@ class Demo_seeder extends CI_Model {
         if (!$this->db->table_exists('db_customers')) return;
         foreach (array('Amina Bello', 'Chinedu Okafor', 'Fatima Yusuf', 'David Mensah', 'Zonat Trade Customer', 'Grace Eze') as $index => $name) {
             $email = 'demo.'.$industry.'.customer'.($index + 1).'@example.com';
-            $id = $this->_save('db_customers', array('store_id' => $store_id, 'email' => $email), array('store_id' => $store_id, 'count_id' => $this->_next_count('db_customers', $store_id), 'customer_code' => 'CUS/'.str_pad($store_id, 2, '0', STR_PAD_LEFT).'/'.str_pad($index + 1, 4, '0', STR_PAD_LEFT), 'customer_name' => $name, 'customer_type' => 'Retail', 'mobile' => '080'.str_pad($index + 1, 8, '0', STR_PAD_LEFT), 'email' => $email, 'city' => 'Lagos', 'address' => 'Demo customer address, Lagos', 'created_date' => date('Y-m-d'), 'created_time' => date('h:i:s a'), 'created_by' => 'demo', 'status' => 1));
+            $where = array('store_id' => $store_id, $this->refreshStarter ? 'customer_name' : 'email' => $this->refreshStarter ? $name : $email);
+            $id = $this->_save('db_customers', $where, array('store_id' => $store_id, 'count_id' => $this->_next_count('db_customers', $store_id), 'customer_code' => 'CUS/'.str_pad($store_id, 2, '0', STR_PAD_LEFT).'/'.str_pad($index + 1, 4, '0', STR_PAD_LEFT), 'customer_name' => $name, 'customer_type' => 'Retail', 'mobile' => '080'.str_pad($index + 1, 8, '0', STR_PAD_LEFT), 'email' => $email, 'city' => 'Lagos', 'address' => 'Demo customer address, Lagos', 'created_date' => date('Y-m-d'), 'created_time' => date('h:i:s a'), 'created_by' => 'demo', 'status' => 1));
             if ($id) $result['customers']++;
         }
     }
@@ -1030,7 +1073,8 @@ class Demo_seeder extends CI_Model {
         $rows = array(array('Zonat '.$industry.' wholesale enquiry', 'wholesale'), array('Zonat '.$industry.' service enquiry', 'website'), array('Local business partnership enquiry', 'referral'));
         foreach ($rows as $index => $lead) {
             $email = 'demo.'.$industry.'.lead'.($index + 1).'@example.com';
-            $id = $this->_save('db_leads', array('store_id' => $store_id, 'email' => $email), array('store_id' => $store_id, 'name' => $lead[0], 'phone' => '081'.str_pad($index + 1, 8, '0', STR_PAD_LEFT), 'email' => $email, 'source' => $lead[1], 'status' => 'new', 'interest' => $store_name, 'notes' => 'Seeded demo lead for '.$industry.'.', 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')));
+            $where = array('store_id' => $store_id, $this->refreshStarter ? 'name' : 'email' => $this->refreshStarter ? $lead[0] : $email);
+            $id = $this->_save('db_leads', $where, array('store_id' => $store_id, 'name' => $lead[0], 'phone' => '081'.str_pad($index + 1, 8, '0', STR_PAD_LEFT), 'email' => $email, 'source' => $lead[1], 'status' => 'new', 'interest' => $store_name, 'notes' => 'Seeded demo lead for '.$industry.'.', 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')));
             if ($id) $result['leads']++;
         }
     }

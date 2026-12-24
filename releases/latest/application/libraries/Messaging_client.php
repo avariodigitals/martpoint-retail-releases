@@ -206,6 +206,7 @@ class Messaging_client {
     }
 
     public function sendEmail($storeId, $to, $subject, $html, $text, array $options = array()) {
+        if (function_exists('get_config') && !empty(get_config()['demo_workspace_id'])) return array('success'=>false,'message'=>'Email sending is disabled in demo workspaces.');
         $recipients = is_array($to) ? $to : preg_split('/[,;]/',(string)$to);
         if (!empty($options['send_copy_to_owner'])) {
             $store = $this->CI->db->where('id',(int)$storeId)->get('db_store')->row();
@@ -244,6 +245,7 @@ class Messaging_client {
     }
 
     public function sendSms($storeId, $recipient, $text, array $options = array()) {
+        if (function_exists('get_config') && !empty(get_config()['demo_workspace_id'])) return array('success'=>false,'message'=>'SMS sending is disabled in demo workspaces.');
         return $this->request('send',$storeId,array('channel'=>'sms','category'=>Messaging_pricing::category($options),
             'recipient'=>$recipient,'text'=>$text,'request_key'=>hash('sha256',($options['messaging_key'] ?? bin2hex(random_bytes(20))).'|'.$recipient),
             'campaign_id'=>(string)($options['related_record_id'] ?? ''),'retry_failed'=>!empty($options['retry_failed']),'requires_automation'=>!empty($options['requires_automation']),'automation_workflow_key'=>$options['automation_workflow_key']??'','automation_template_key'=>$options['automation_template_key']??''));

@@ -216,6 +216,7 @@ class Email_service extends CI_Model {
 	 * Send a raw email through the active provider
 	 */
 	public function sendRaw($to, $subject, $html, $text = '', array $options = []){
+		if (function_exists('get_config') && !empty(get_config()['demo_workspace_id'])) return array('success'=>false,'message'=>'Email sending is disabled in demo workspaces.');
 		$this->load->library('messaging_client');
 		if(!mp_is_central() && ($this->messaging_client->managed() || Messaging_pricing::category($options)==='promotional')){
 			$r=$this->messaging_client->sendEmail($this->storeId ?: get_current_store_id(),$to,$subject,$html,$text,$options);

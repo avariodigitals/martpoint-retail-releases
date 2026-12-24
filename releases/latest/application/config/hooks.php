@@ -1,6 +1,8 @@
 <?php
 defined('BASEPATH') OR exit('No direct script access allowed');
 
+$hook['pre_controller'][] = array('class'=>'Demo_workspace_guard','function'=>'check','filename'=>'Demo_workspace_guard.php','filepath'=>'hooks');
+
 /*
 | -------------------------------------------------------------------------
 | Hooks

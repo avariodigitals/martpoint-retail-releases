@@ -1477,6 +1477,8 @@ class Default_data_model extends CI_Model {
      */
     private function get_partner_permissions() {
         return array(
+            // Partners need checkout access for setup and demonstrations.
+            'pos',
             // Dashboard
             'dashboard_view','dashboard_info_box_1','dashboard_info_box_2',
             'dashboard_pur_sal_chart','dashboard_recent_items',

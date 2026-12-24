@@ -10,6 +10,23 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class MY_Output extends CI_Output {
 
 	public function _display($output = ''){
+		$demoConfig = function_exists('get_config') ? get_config() : array();
+		$demoId = (string)($demoConfig['demo_workspace_id'] ?? '');
+		if ($demoId !== '' && preg_match('/^[a-f0-9]{32}$/D', $demoId)) {
+			require_once APPPATH.'libraries/Demo_workspace_urls.php';
+			if ($output === '') $output = $this->final_output;
+			$type = strtolower((string)$this->get_content_type());
+			if (strpos($type, 'application/json') === 0) {
+				$value = json_decode($output);
+				if (json_last_error() === JSON_ERROR_NONE) $output = json_encode(Demo_workspace_urls::json($value, $demoId));
+			} elseif (strpos($type, 'text/html') === 0 || strpos($type, 'application/javascript') === 0 || strpos($type, 'text/css') === 0) {
+				$output = Demo_workspace_urls::rewrite($output, $demoId);
+				if (strpos($type, 'text/html') === 0) {
+					$bootstrap='<script src="/demo-runs/'.$demoId.'/theme/js/demo_workspace_storage.js"></script>';
+					$output=preg_replace('~<head(?:\s[^>]*)?>~i','$0'.$bootstrap,$output,1);
+				}
+			}
+		}
 		$slug = trim((string)($_SERVER['MP_CUSTOM_DOMAIN_STORE_SLUG'] ?? ''));
 		$contentType = strtolower((string)$this->get_content_type());
 		if($slug !== '' && strpos($contentType, 'text/html') === 0){

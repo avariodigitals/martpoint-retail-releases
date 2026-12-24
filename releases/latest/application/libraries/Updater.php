@@ -22,6 +22,7 @@ class Updater {
         'application/config/config.php',
         'uploads/',
         'backups/',
+        'demo-runs/',
         '.env',
         'application/config/constants.php',
     ];

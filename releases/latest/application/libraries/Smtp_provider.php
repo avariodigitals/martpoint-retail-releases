@@ -26,6 +26,7 @@ class Smtp_provider implements Email_provider_interface {
 	}
 
 	public function send(array $params){
+		if (function_exists('get_config') && !empty(get_config()['demo_workspace_id'])) return array('success'=>false,'error'=>'Email sending is disabled in demo workspaces.','provider_response'=>null);
 		$validate = $this->validateConfig();
 		if(!$validate['configured']){
 			return ['success' => FALSE, 'error' => $validate['message'], 'provider_response' => NULL];

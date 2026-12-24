@@ -54,6 +54,18 @@ class Business_profile extends MY_Controller {
     }
 
     public function save() {
+        require_once APPPATH.'libraries/Demo_environment.php';
+        if (Demo_environment::demoAddress(get_config(),$_SERVER)) {
+            $current=mp_get_store_profile(get_current_store_id());
+            $selected=$this->input->post('industry_type',TRUE);
+            if ($selected && $selected!==($current['industry_type'] ?? '')) {
+                // A different URL/database generation keeps old tabs out of the replacement.
+                $response=array('status'=>'error','message'=>'Demo workspace setup is required before changing industry.');
+                if (Demo_environment::current()) $response=array('status'=>'error','message'=>'Choose a fresh demo workspace to change industry.','redirect'=>base_url('demo_workspaces').'?industry='.rawurlencode($selected));
+                echo json_encode($response);
+                return;
+            }
+        }
         $this->permission_check('business_profile');
         $store_id = get_current_store_id();
 
@@ -234,10 +246,8 @@ class Business_profile extends MY_Controller {
                 $this->default_data->seed_module_permissions($store_id);
             }
 
-            // Demo/local demo stores also need every persisted demo surface to
-            // follow the selected industry. Insert labelled examples without
-            // archiving live rows or resetting stock from earlier demos.
-            $this->_sync_demo_data($store_id, $industry_type);
+            // Demo industry changes use a fresh workspace; ordinary fleet saves
+            // never insert examples or reset business data.
         }
 
         // Sync storefront_theme_key to db_storefront_settings.theme_id so the theme takes effect immediately.
@@ -287,26 +297,4 @@ class Business_profile extends MY_Controller {
         }
     }
 
-    private function _sync_demo_data($store_id, $industry_type) {
-        $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
-        $local_host = strpos($host, 'martpointretailapp.test') !== false
-            || $host === 'localhost' || strpos($host, '127.0.0.1') !== false
-            || substr($host, -5) === '.test';
-        $demo_host = strpos($host, 'demo.martpoint') !== false;
-        $store = $this->db->select('store_name')->where('id', (int)$store_id)->get('db_store')->row();
-        $zonat_demo_store = $store && preg_match('/^Zonat\b/i', trim((string)$store->store_name));
-        if (!$demo_host && (!$local_host || !$zonat_demo_store) && getenv('MP_DEMO_SEED') !== '1') return;
-
-        try {
-            $this->load->model('Demo_seeder', 'demo_seeder');
-            $result = $this->demo_seeder->seed_examples($store_id, $industry_type);
-            if (empty($result['ok'])) {
-                log_message('error', 'Demo industry sync failed for store '.$store_id.': '.json_encode($result));
-            }
-        } catch (Throwable $e) {
-            // Profile changes must still save if optional demo content cannot
-            // be generated; record the failure for local/demo diagnostics.
-            log_message('error', 'Demo industry sync exception for store '.$store_id.': '.$e->getMessage());
-        }
-    }
 }

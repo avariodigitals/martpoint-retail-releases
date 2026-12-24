@@ -110,7 +110,8 @@ class Install_seed extends CI_Controller {
     private function _apply_demo_data($store_id, $industry_type) {
         // We identify a demo instance by the server name or a specific environment flag
         $server_name = $_SERVER['HTTP_HOST'] ?? '';
-        if (strpos($server_name, 'demo.martpoint') !== false) {
+        require_once APPPATH.'libraries/Demo_environment.php';
+        if (Demo_environment::current() && $this->config->item('demo_fixture_build') === true) {
             $this->load->model('Demo_seeder');
             $this->Demo_seeder->seed_full_demo($store_id, $industry_type);
         }

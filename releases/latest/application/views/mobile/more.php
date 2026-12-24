@@ -73,6 +73,7 @@
       <div class="greeting">Hello, <?= htmlspecialchars(function_exists('mp_current_user_first_name') ? mp_current_user_first_name('User') : $display_name); ?></div>
 
       <div class="menu-grid">
+        <?php $this->load->view('demo_workspace_banner'); ?>
         <?php
           $group_icons = [
             'Overview' => 'fa-home',

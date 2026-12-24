@@ -859,7 +859,13 @@ return [
 	// Offer pay-now or unpaid WhatsApp ordering, and verify Paystack returns server-side.
 	'4.0.9.380v' => '4.0.9.380_storefront_whatsapp_choice_and_paystack_return.sql',
 	'4.0.9.381v' => '4.0.9.381_pos_customer_creation.sql',
+	// Enable checkout for existing implementation Partners as well as new roles.
+	'4.0.9.382v' => '4.0.9.382_partner_pos_permission.sql',
 	// Shared POS retail pricing and active-sale handling in both price catalogues.
 	'4.0.9.383v' => '4.0.9.383_price_catalogue_pos_consistency.sql',
 	'4.0.9.384v' => '4.0.9.384_mobile_discount_balance_repair.sql',
+	// Demo runtime is disabled by default; recover POS grants on fleets already past .382.
+	'4.0.9.385v' => '4.0.9.385_demo_workspaces_partner_pos.sql',
+	// Demo preparation automation is enabled only by its protected local setup.
+	'4.0.9.386v' => '4.0.9.386_demo_release_automation.sql',
 ];

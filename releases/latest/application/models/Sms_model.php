@@ -138,6 +138,7 @@ class Sms_model extends CI_Model {
 	}
 	//Send Messagr
 	public function send_sms($mobile,$message,array $options=array()){
+		if (function_exists('get_config') && !empty(get_config()['demo_workspace_id'])) return 'failed: SMS sending is disabled in demo workspaces.';
 
         $store_id = (int)($options['store_id'] ?? get_current_store_id());
         $this->load->library('messaging_client');
@@ -251,6 +252,7 @@ class Sms_model extends CI_Model {
 	 * @return array{total:int,successful:int,failed:int,results:array}
 	 */
 	public function send_bulk(array $recipients, $message, $store_id = null, array $options=array()){
+		if (function_exists('get_config') && !empty(get_config()['demo_workspace_id'])) return array('total'=>count($recipients),'successful'=>0,'failed'=>count($recipients),'results'=>array());
 		$store_id = $store_id ?: get_current_store_id();
 		$out = ['total' => count($recipients), 'successful' => 0, 'failed' => 0, 'results' => []];
 		if(empty($recipients)){ return $out; }

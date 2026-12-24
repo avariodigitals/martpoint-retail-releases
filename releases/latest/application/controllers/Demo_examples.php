@@ -5,7 +5,8 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 class Demo_examples extends CI_Controller {
     public function __construct() {
         parent::__construct();
-        if (PHP_SAPI !== 'cli') { show_404(); exit; }
+        require_once APPPATH.'libraries/Demo_environment.php';
+        if (PHP_SAPI !== 'cli' || !Demo_environment::current() || $this->config->item('demo_fixture_build') !== true) { show_404(); exit; }
         $this->load->database();
         $this->load->model('Demo_seeder', 'examples');
     }

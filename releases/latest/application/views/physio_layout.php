@@ -604,6 +604,7 @@ body{display:block!important;height:auto!important;min-height:100%!important;ove
     <div class="physio-nav-label">Help</div>
     <nav class="physio-nav-list" aria-label="Clinic help">
       <?= $nav('Help & guides','dashboard/help','fa-question-circle',true); ?>
+      <?php require_once APPPATH.'libraries/Demo_environment.php'; if (Demo_environment::current()) echo $nav('Demo workspaces','demo_workspaces','fa-th-large',true); ?>
     </nav>
     <div class="physio-rail-spacer"></div>
   </aside>
