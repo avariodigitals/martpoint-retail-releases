@@ -54,7 +54,12 @@ class Demo_workspace_provisioner {
     }
     protected function query($db,$sql) {
         $result=$db->query($sql);
-        if ($result===false) throw new RuntimeException('The demo fixture could not be prepared.');
+        if ($result===false) {
+            $reference='D'.strtoupper(substr(bin2hex(random_bytes(4)),0,8));
+            $details='Demo preparation failed ['.$reference.'] MySQL '.$db->errno.': '.preg_replace('/[\r\n\t]+/',' ',substr((string)$db->error,0,240));
+            log_message('error',$details);
+            throw new RuntimeException('The sample data could not be loaded. Give support reference '.$reference.' to the demo operator.');
+        }
         return $result;
     }
     public function build(array $run) {

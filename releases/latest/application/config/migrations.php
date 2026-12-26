@@ -868,4 +868,6 @@ return [
 	'4.0.9.385v' => '4.0.9.385_demo_workspaces_partner_pos.sql',
 	// Demo preparation automation is enabled only by its protected local setup.
 	'4.0.9.386v' => '4.0.9.386_demo_release_automation.sql',
+	// Clearer demo launcher and actionable isolated-database preparation errors.
+	'4.0.9.387v' => '4.0.9.387_demo_workspace_ux.sql',
 ];

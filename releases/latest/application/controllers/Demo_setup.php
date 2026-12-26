@@ -7,7 +7,9 @@ class Demo_setup extends MY_Controller {
         require_once APPPATH.'libraries/Demo_environment.php';
         if(!Demo_environment::demoAddress(get_config(),$_SERVER)||!empty(get_config()['demo_workspace_id'])){show_404();exit;}
         parent::__construct();$this->load_global();
-        if(!is_admin()){show_error('Demo hosting setup requires a system administrator.',403);exit;}
+        // Match MartPoint's existing privileged access rule: the install Admin
+        // and the demo installation's Store Admin are both authorised here.
+        if(!special_access()){show_error('Demo hosting setup requires an Admin or Store Admin account.',403);exit;}
     }
     private function location() {
         require_once APPPATH.'libraries/Demo_setup_store.php';

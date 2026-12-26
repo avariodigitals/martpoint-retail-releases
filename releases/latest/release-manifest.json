@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.386",
-    "previous_version": "4.0.9.384",
-    "release_date": "2026-12-24",
+    "version": "4.0.9.387",
+    "previous_version": "4.0.9.386",
+    "release_date": "2026-12-26",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -4921,8 +4921,8 @@
         },
         {
             "path": "application/views/demo_workspaces.php",
-            "hash": "f8f09e9bd29c59de6706f39044a7d9938574158081a72f28e6d685a26311b1c6",
-            "size": 4269
+            "hash": "4ac736d68d04323a5cac497bfe9812467478416b02c965b2412363d4f0df1a81",
+            "size": 8779
         },
         {
             "path": "application/views/city-list.php",
@@ -7341,8 +7341,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "d5f6de43d3cb3f301f9ec1e25ec47066b938df7104f7edc59afad69f2e062402",
-            "size": 59434
+            "hash": "728a9ce843b865c8f159ed6d48057a7b05cb590d750dbfd32f7633cc9463f483",
+            "size": 59565
         },
         {
             "path": "application/config/routes.php",
@@ -8991,8 +8991,8 @@
         },
         {
             "path": "application/controllers/Demo_setup.php",
-            "hash": "a9568f94bcc7ca4404fbf140b0909740d9df7e3bc3431fb52fbd4dc9c7410f9c",
-            "size": 7477
+            "hash": "b6b0d0991e04a1b412f6ebbb45a2e592c1f15e29a901e1ef56be1efeb54e686d",
+            "size": 7649
         },
         {
             "path": "application/controllers/Money_transfer.php",
@@ -11226,8 +11226,8 @@
         },
         {
             "path": "application/libraries/Demo_workspace_provisioner.php",
-            "hash": "453445c028a618f08867a838100844d1d9c0eb417a2bb985d72dd6fe820d4c00",
-            "size": 19012
+            "hash": "f747efee95159d5d9184e8a76c89eb3d73c41ce5ea160a2a1b1320c7fa381903",
+            "size": 19366
         },
         {
             "path": "application/libraries/Paypal_lib.php",
@@ -14006,7 +14006,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "6462d225d27e197e0b1cebca654023047f26477c7c5900ab1a8b44178916fe73",
+            "hash": "bac7723f226db192560105b68c5a3e31992f48556cebd3a0baeacc6613715878",
             "size": 138085
         },
         {
@@ -21238,7 +21238,8 @@
         "4.0.9.383_price_catalogue_pos_consistency.sql",
         "4.0.9.384_mobile_discount_balance_repair.sql",
         "4.0.9.385_demo_workspaces_partner_pos.sql",
-        "4.0.9.386_demo_release_automation.sql"
+        "4.0.9.386_demo_release_automation.sql",
+        "4.0.9.387_demo_workspace_ux.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21248,6 +21249,6 @@
         "backups/",
         "demo-runs/"
     ],
-    "signature": "95adb686a55b3699ac3f794604d97bf3819b41b243b83e7e9d48571f133cd5bca18af056d2fd130469167ff18b00bae4df30858a94a5af7379b6828bfc409f03",
-    "changelog": "Release 4.0.9.386"
+    "signature": "ebb7ae8a3605bb96440be209a850c6d7c7d6ade4d66d6dd83d700ac63f65fad49a8f2a7857d8c47fcf74e4ccab4f1335b7f8c7a6b2d0f40a2b10d4d7a9b0d50c",
+    "changelog": "Release 4.0.9.387"
 }
