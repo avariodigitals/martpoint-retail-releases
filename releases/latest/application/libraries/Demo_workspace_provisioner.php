@@ -121,6 +121,7 @@ class Demo_workspace_provisioner {
             $sql=file_get_contents($sqlPath);
             if ($sql===false) throw new RuntimeException('Cannot read demo fixture.');
             require_once APPPATH.'libraries/Demo_fixture_sql.php';
+            $sql=Demo_fixture_sql::compatible($sql);
             foreach(Demo_fixture_sql::statements($sql) as $statement) $this->query($db,$statement);
             require_once APPPATH.'libraries/Demo_database_refresh.php';
             Demo_database_refresh::dates($db,$fixture);

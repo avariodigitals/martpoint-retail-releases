@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.387",
-    "previous_version": "4.0.9.386",
-    "release_date": "2026-12-26",
+    "version": "4.0.9.388",
+    "previous_version": "4.0.9.387",
+    "release_date": "2026-12-27",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -7341,8 +7341,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "728a9ce843b865c8f159ed6d48057a7b05cb590d750dbfd32f7633cc9463f483",
-            "size": 59565
+            "hash": "49aa937d462dbf93bbd7bf1ecac3445d9e539cf0152951356a3bc4d27c39ba94",
+            "size": 59709
         },
         {
             "path": "application/config/routes.php",
@@ -9431,8 +9431,8 @@
         },
         {
             "path": "application/libraries/Demo_fixture_sql.php",
-            "hash": "6a2ad13b79883a939492d0b321b6a059535c2fb55801bc70f3c1e97cfa27a119",
-            "size": 2349
+            "hash": "3d72fdd5f843fdf8d374c53b7156422e69050fda78e532c23f564c146f47f7e6",
+            "size": 2574
         },
         {
             "path": "application/libraries/MY_Email.php",
@@ -11226,8 +11226,8 @@
         },
         {
             "path": "application/libraries/Demo_workspace_provisioner.php",
-            "hash": "f747efee95159d5d9184e8a76c89eb3d73c41ce5ea160a2a1b1320c7fa381903",
-            "size": 19366
+            "hash": "094ac95f07e8301657238ea8dca7edee0ea1fc300853a70150622138e200c3b2",
+            "size": 19419
         },
         {
             "path": "application/libraries/Paypal_lib.php",
@@ -14006,7 +14006,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "bac7723f226db192560105b68c5a3e31992f48556cebd3a0baeacc6613715878",
+            "hash": "5b839a1efb2f6bc927cf3cf0ca8659b7c83cfba928f81287714b4dddf2aa5d94",
             "size": 138085
         },
         {
@@ -21239,7 +21239,8 @@
         "4.0.9.384_mobile_discount_balance_repair.sql",
         "4.0.9.385_demo_workspaces_partner_pos.sql",
         "4.0.9.386_demo_release_automation.sql",
-        "4.0.9.387_demo_workspace_ux.sql"
+        "4.0.9.387_demo_workspace_ux.sql",
+        "4.0.9.388_demo_fixture_collation_compat.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21249,6 +21250,6 @@
         "backups/",
         "demo-runs/"
     ],
-    "signature": "ebb7ae8a3605bb96440be209a850c6d7c7d6ade4d66d6dd83d700ac63f65fad49a8f2a7857d8c47fcf74e4ccab4f1335b7f8c7a6b2d0f40a2b10d4d7a9b0d50c",
-    "changelog": "Release 4.0.9.387"
+    "signature": "4ee1d8826264dd939e0246a1aafaf9fa2b52ab059604ac7fc9c96ca2eecf54ab4d10137fa6ef3a30eeb6c2a6ae3966d01e475d24d34d13ea74b65d4c40e18c08",
+    "changelog": "Release 4.0.9.388"
 }

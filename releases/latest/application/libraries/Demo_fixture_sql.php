@@ -2,6 +2,11 @@
 defined('BASEPATH') OR exit('No direct script access allowed');
 
 class Demo_fixture_sql {
+    /** Convert MySQL 8-only fixture collations for MySQL 5.7/MariaDB hosts. */
+    public static function compatible($sql) {
+        return preg_replace('/\butf8mb4_0900_ai_ci\b/i','utf8mb4_unicode_ci',(string)$sql);
+    }
+
     /** Parse dump statements without mistaking quoted instructions for SQL. */
     public static function statements($sql) {
         $sql=preg_replace('~/\*![0-9]{5}\s*(.*?)\*/~s','$1',$sql);

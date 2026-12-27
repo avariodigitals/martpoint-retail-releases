@@ -870,4 +870,6 @@ return [
 	'4.0.9.386v' => '4.0.9.386_demo_release_automation.sql',
 	// Clearer demo launcher and actionable isolated-database preparation errors.
 	'4.0.9.387v' => '4.0.9.387_demo_workspace_ux.sql',
+	// Re-map the starter snapshot's MySQL 8 collation for shared MySQL 5.7 hosts.
+	'4.0.9.388v' => '4.0.9.388_demo_fixture_collation_compat.sql',
 ];
