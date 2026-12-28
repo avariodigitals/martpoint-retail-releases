@@ -19,6 +19,13 @@ class Demo_runtime_builder {
             // Updater's done flag means one STEP completed, until step 8.
             if (!is_array($state) || empty($state['done']) || (int)($state['step']??0)<8) throw new RuntimeException('The demo update must finish before preparing a new runtime. Existing demonstrations remain available.');
         }};
+        // Every registered update must be on disk: an interrupted upload (for example a
+        // full disk) otherwise yields a runtime whose schema upgrade fails without detail.
+        $required=array();
+        foreach($registry as$files)foreach((array)$files as$file)$required[]='updates/migrations/'.$file;
+        $missing=array();
+        foreach($required as$file)if(!is_file($root.'/'.$file)||!is_readable($root.'/'.$file))$missing[]=basename($file);
+        if($missing)throw new RuntimeException('The demo install is missing '.count($missing).' update file(s): '.implode(', ',array_slice($missing,0,5)).(count($missing)>5?', ...':'').'. Re-upload the release files, then try again. Existing demonstrations remain available.');
         $checkUpdate();$registryHash=hash_file('sha256',$root.'/application/config/migrations.php');
         $lock=fopen($private.'/runtime.lock','c');
         if (!$lock || !flock($lock,LOCK_EX)) throw new RuntimeException('Demo runtime preparation is busy.');
@@ -26,7 +33,13 @@ class Demo_runtime_builder {
             @chmod($private.'/runtime.lock',0600);
             $metaPath=$private.'/runtime-current.json';
             $meta=is_file($metaPath)?json_decode(file_get_contents($metaPath),true):null;
-            if (is_array($meta) && ($meta['version'] ?? '')===$version && is_file($meta['path'] ?? '') && hash_equals($meta['sha256'],hash_file('sha256',$meta['path']))) return $meta;
+            if (is_array($meta) && ($meta['version'] ?? '')===$version && is_file($meta['path'] ?? '') && hash_equals((string)($meta['sha256'] ?? ''),hash_file('sha256',$meta['path']))) {
+                // A runtime cached from an incomplete install is rebuilt, never reused.
+                $cached=new ZipArchive();$complete=$cached->open($meta['path'])===true;
+                if($complete){foreach($required as$file)if($cached->locateName($file)===false){$complete=false;break;}$cached->close();}
+                if($complete)return $meta;
+                @unlink($meta['path']);
+            }
             $zipPath=$private.'/runtime-'.$version.'-'.bin2hex(random_bytes(6)).'.zip';
             $zip=new ZipArchive();
             if ($zip->open($zipPath,ZipArchive::CREATE|ZipArchive::EXCL)!==true) throw new RuntimeException('Cannot prepare the demo runtime.');

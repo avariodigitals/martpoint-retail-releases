@@ -936,6 +936,17 @@ $pos_json = static function ($value) {
       outline: none;
     }
     .discount-control input:disabled { background: var(--mp-bg); color: var(--mp-muted); }
+    .net-chip .net-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mp-muted); flex-shrink: 0; }
+    .net-chip.is-ready .net-dot { background: var(--mp-success); }
+    .net-chip.is-pending { color: var(--mp-warning); border-color: currentColor; }
+    .net-chip.is-pending .net-dot { background: var(--mp-warning); }
+    .net-chip.is-offline { color: var(--mp-danger); border-color: currentColor; }
+    .net-chip.is-offline .net-dot { background: var(--mp-danger); }
+    .shift-chip.needs-shift { color: var(--mp-warning); border-color: currentColor; }
+    .shift-field-label { display: block; font-size: 13px; font-weight: 600; margin: 14px 0 6px; color: var(--mp-ink); }
+    .shift-input { width: 100%; padding: 10px 12px; border: 1px solid var(--mp-border); border-radius: 8px; font-size: 15px; background: var(--mp-surface); color: var(--mp-ink); box-sizing: border-box; }
+    .shift-hint { font-size: 13px; color: var(--mp-muted); margin: 12px 0 0; }
+    .shift-error { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(220,38,38,.08); color: var(--mp-danger); font-size: 13px; }
     .clock-notice {
       font-size: 12px;
       color: var(--mp-warning);
@@ -1624,6 +1635,16 @@ $pos_json = static function ($value) {
       <span id="themeIcon"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></span>
       <span id="themeLabel" style="color: var(--mp-text);">Dark</span>
     </button>
+    <button class="header-btn net-chip is-ready" id="netChip" onclick="posNetChipClick()" title="Checking offline readiness…">
+      <i class="net-dot"></i><span id="netChipText">Online</span>
+    </button>
+    <?php if(!empty($can_manage_shifts)): ?>
+    <button class="header-btn shift-chip<?= (empty($open_shift) && !empty($shift_required)) ? ' needs-shift' : ''; ?>" id="shiftBtn" onclick="shiftBtnClick()"
+      title="<?= !empty($open_shift) ? htmlspecialchars('Shift '.$open_shift->shift_code.(!empty($open_shift->till_label) ? ' · '.$open_shift->till_label : '').' — click to count and close', ENT_QUOTES) : 'Open your cashier shift with an opening float'; ?>">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+      <span id="shiftBtnText"><?= !empty($open_shift) ? 'Close Shift' : 'Open Shift'; ?></span>
+    </button>
+    <?php endif; ?>
     <?php if(empty($attendance_exempt)): ?>
     <button class="header-btn" id="clockBtn" onclick="toggleClock()">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -1898,6 +1919,11 @@ $pos_json = static function ($value) {
           <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           Clock in before accepting payment.
         </div>
+        <div class="clock-notice" id="shiftNotice" style="display:none">
+          <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          Open your shift before accepting payment.
+          <a href="#" onclick="openShiftModal(); return false;" style="margin-left:auto;font-weight:600;color:inherit;text-decoration:underline;">Open shift</a>
+        </div>
         <div class="cart-actions" style="display: flex; gap: 8px; margin: 10px 0;">
           <button type="button" class="pay-action" style="flex: 1;" onclick="holdCurrentCart()" id="holdCartBtn">Hold</button>
           <button type="button" class="pay-action" style="flex: 1;" onclick="openHoldPopup()">Hold List</button>
@@ -2123,6 +2149,32 @@ $pos_json = static function ($value) {
     </div>
   </div>
 
+  <?php if(!empty($can_manage_shifts)): ?>
+  <div class="modal-backdrop" id="shiftModal">
+    <div class="modal" style="max-width: 440px;">
+      <h3>Open your shift</h3>
+      <p>Count the cash in the drawer and enter it as your opening float. Every payment you take is then recorded on this shift's Z-report.</p>
+      <?php if(!empty($tills)): ?>
+      <label class="shift-field-label" for="shiftTillSelect">Till</label>
+      <select id="shiftTillSelect">
+        <?php foreach($tills as $till): ?>
+        <option value="<?= (int)$till->id ?>"><?= htmlspecialchars($till->till_name . (!empty($till->account_name) ? ' — ' . $till->account_name : '')) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <?php else: ?>
+      <p class="shift-hint">No till is assigned to you, so the store's default cash account is used.</p>
+      <?php endif; ?>
+      <label class="shift-field-label" for="shiftFloatInput">Opening float</label>
+      <input type="number" id="shiftFloatInput" class="shift-input" min="0" step="0.01" value="0" inputmode="decimal">
+      <div id="shiftModalError" class="shift-error" style="display:none"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeShiftModal()">Cancel</button>
+        <button class="btn-primary" id="shiftOpenBtn" onclick="submitOpenShift()" style="margin-left: auto;">Open shift</button>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
   <div class="modal-backdrop" id="calculatorModal">
     <div class="modal" style="max-width:360px;">
       <h3>Calculator</h3>
@@ -2176,8 +2228,8 @@ $pos_json = static function ($value) {
     </div>
   </div>
 
-  <script src="<?= base_url('theme/js/customer_pricing.js'); ?>?v=1"></script>
-  <script src="<?= rtrim($theme_link, '/') ?>/js/mp-offline-db.js?v=4"></script>
+  <script src="<?= base_url('theme/js/customer_pricing.js'); ?>?v=2"></script>
+  <script src="<?= rtrim($theme_link, '/') ?>/js/mp-offline-db.js?v=6"></script>
   <script>
     const products = <?= $pos_json($products ?? []) ?>;
     const catalogueCategories = <?= $pos_json($catalogue_categories ?? []) ?>;
@@ -2198,6 +2250,13 @@ $pos_json = static function ($value) {
     const WEIGHT_SCALE_MODE = <?= $pos_json($weight_scale_mode ?? 'analog') ?>;
     const WAREHOUSE_ID = <?= $pos_json((string)$warehouse_id) ?>;
     const WALKIN_CUSTOMER_ID = <?= $pos_json((string)$walkin_customer_id) ?>;
+    const POS_USER_ID = <?= $pos_json((string)$this->session->userdata('inv_userid')) ?>;
+    // The offline catalogue is kept per store and outlet so a shared device
+    // never sells another branch's prices.
+    const POS_STORE_ID = <?= $pos_json((string)get_current_store_id()) ?>;
+    const OFFLINE_SCOPE = 'store' + POS_STORE_ID + ':wh' + WAREHOUSE_ID;
+    const SHIFT_REQUIRED = <?= $pos_json(!empty($shift_required)) ?>;
+    let openShift = <?= $pos_json(!empty($open_shift) ? ['id' => (int)$open_shift->id, 'code' => (string)$open_shift->shift_code, 'till' => (string)($open_shift->till_label ?? '')] : null) ?>;
     const csrfToken = <?= $pos_json($this->security->get_csrf_hash()) ?>;
     const csrfName = <?= $pos_json($this->security->get_csrf_token_name()) ?>;
     let martpointPaySalesId = 0;
@@ -2510,15 +2569,162 @@ $pos_json = static function ($value) {
       options.headers = options.headers || {};
       options.headers['X-Requested-With'] = 'XMLHttpRequest';
       if (!('Accept' in options.headers)) options.headers['Accept'] = 'application/json';
-      return fetch(url, options).then(r => r.text().then(body => {
-        let res = null;
-        try { res = JSON.parse(body); } catch (e) { res = null; }
-        if (res && typeof res === 'object') return res;
-        throw new Error(posHttpMessage(r.status, body, r.redirected));
-      }), () => {
+      // A connected-but-dead network (Wi-Fi up, internet down) can leave a
+      // request hanging for minutes. timeoutMs turns that into a network
+      // failure so the till can switch to offline instead of freezing.
+      const callerSignal = options.signal || null;
+      const timeoutMs = Number(options.timeoutMs) || 0;
+      delete options.timeoutMs;
+      let timer = null;
+      if (timeoutMs > 0 && typeof AbortController !== 'undefined') {
+        const ctrl = new AbortController();
+        if (callerSignal) {
+          if (callerSignal.aborted) ctrl.abort();
+          else callerSignal.addEventListener('abort', () => ctrl.abort(), { once: true });
+        }
+        options.signal = ctrl.signal;
+        timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      }
+      return fetch(url, options).then(r => {
+        posNetworkSeen(true);
+        return r.text().then(body => {
+          let res = null;
+          try { res = JSON.parse(body); } catch (e) { res = null; }
+          if (res && typeof res === 'object') return res;
+          throw new Error(posHttpMessage(r.status, body, r.redirected));
+        });
+      }, () => {
+        // A request the till cancelled itself (a newer search) says nothing
+        // about the connection.
+        if (!(callerSignal && callerSignal.aborted)) posNetworkSeen(false);
         throw new Error('Could not reach the server. Check your internet connection and try again.');
+      }).finally(() => { if (timer) clearTimeout(timer); });
+    }
+
+    function isPosNetworkError(err) {
+      return /Could not reach the server/i.test(String((err && err.message) || err || ''));
+    }
+
+    /* ─── Offline readiness ─────────────────────────────────────────────
+       The till keeps selling through a dropped connection: products come
+       from this device's copy of the catalogue and payments queue locally,
+       then sync once the server answers again. */
+    let posOnline = navigator.onLine !== false;
+    let posProbeTimer = null;
+    let offlineCatalogueCount = 0;
+    let offlineCatalogueSyncing = false;
+    const OFFLINE_CATALOGUE_MAX_AGE_MS = 4 * 60 * 60 * 1000;
+
+    function posNetworkSeen(ok) {
+      if (ok === posOnline) return;
+      posOnline = ok;
+      if (ok) {
+        if (posProbeTimer) { clearInterval(posProbeTimer); posProbeTimer = null; }
+        showToast('Back online', 'Connection restored. Sales saved on this device will sync now.', 'success');
+        if (window.syncQueuedDesktopSales) setTimeout(window.syncQueuedDesktopSales, 300);
+      } else {
+        showToast('Working offline', 'The server cannot be reached. Keep selling — payments are saved on this device and sync when the connection returns.', 'warning');
+        if (!posProbeTimer) posProbeTimer = setInterval(probePosServer, 15000);
+      }
+      updateNetChip();
+    }
+
+    function probePosServer() {
+      fetch(baseUrl + '/sw.js?probe=' + Date.now(), { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+        .then(r => { if (r.ok) posNetworkSeen(true); }, () => {});
+    }
+    window.addEventListener('online', probePosServer);
+    window.addEventListener('offline', () => posNetworkSeen(false));
+    if (!posOnline && !posProbeTimer) posProbeTimer = setInterval(probePosServer, 15000);
+
+    function updateNetChip() {
+      const chip = document.getElementById('netChip');
+      const label = document.getElementById('netChipText');
+      if (!chip || !label) return;
+      const pendingCount = window.MPOfflineDB ? MPOfflineDB.countPendingSales().catch(() => 0) : Promise.resolve(0);
+      pendingCount.then(pending => {
+        chip.classList.remove('is-offline', 'is-pending', 'is-ready');
+        const ready = offlineCatalogueCount > 0
+          ? offlineCatalogueCount + ' products are saved on this device for offline selling.'
+          : 'This device has no offline copy of the catalogue yet.';
+        if (!posOnline) {
+          chip.classList.add('is-offline');
+          label.textContent = pending > 0 ? 'Offline · ' + pending + ' queued' : 'Offline';
+          chip.title = ready + ' Click to check the connection.';
+        } else if (pending > 0) {
+          chip.classList.add('is-pending');
+          label.textContent = pending + ' to sync';
+          chip.title = pending + ' sale(s) saved while offline. Click to sync now.';
+        } else {
+          chip.classList.add('is-ready');
+          label.textContent = offlineCatalogueSyncing ? 'Preparing offline…' : (offlineCatalogueCount > 0 ? 'Offline ready' : 'Online');
+          chip.title = ready + ' Click to refresh it.';
+        }
       });
     }
+
+    function posNetChipClick() {
+      if (!posOnline) {
+        showToast('Checking connection', 'Trying to reach the server…', 'warning');
+        probePosServer();
+        return;
+      }
+      if (window.syncQueuedDesktopSales) window.syncQueuedDesktopSales();
+      prepareOfflineCatalogue(true);
+    }
+
+    /* Save the whole catalogue for this outlet on the device, in large pages,
+       at most every few hours. Products deleted on the server since the last
+       full download are dropped from the offline copy. */
+    async function prepareOfflineCatalogue(force) {
+      if (!window.MPOfflineDB || offlineCatalogueSyncing || !posOnline) return;
+      const metaKey = 'posCatalogueSync:' + OFFLINE_SCOPE;
+      try {
+        offlineCatalogueCount = await MPOfflineDB.countPosProducts(OFFLINE_SCOPE);
+        const last = await MPOfflineDB.getMeta(metaKey).catch(() => null);
+        const fresh = last && (Date.now() - new Date(last).getTime()) < OFFLINE_CATALOGUE_MAX_AGE_MS;
+        if (!force && fresh && offlineCatalogueCount > 0) { updateNetChip(); return; }
+      } catch (e) { return; }
+      offlineCatalogueSyncing = true;
+      updateNetChip();
+      const startedAt = Date.now();
+      let offset = 0, pages = 0, completed = false;
+      try {
+        while (pages < 75) {
+          const params = new URLSearchParams({ q: '', category: 'All', offset: String(offset), limit: '200', warehouse_id: String(WAREHOUSE_ID) });
+          const res = await posFetchJson(baseUrl + '/pos/catalogue_ajax?' + params.toString(), { timeoutMs: 30000 });
+          if (!res || res.status !== 'success' || !Array.isArray(res.products)) break;
+          await MPOfflineDB.savePosProducts(OFFLINE_SCOPE, res.products);
+          pages++;
+          if (!res.has_more || !res.products.length) { completed = true; break; }
+          offset += res.products.length;
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        // Customer price rules travel with the catalogue so a named customer
+        // can still be priced (and paid) while offline.
+        if (window.MpCustomerPricing && MpCustomerPricing.prime) {
+          await MpCustomerPricing.prime(baseUrl, POS_STORE_ID).catch(() => {});
+        }
+        if (completed) {
+          await MPOfflineDB.prunePosProducts(OFFLINE_SCOPE, startedAt).catch(() => {});
+          await MPOfflineDB.setMeta(metaKey, new Date().toISOString());
+        }
+        offlineCatalogueCount = await MPOfflineDB.countPosProducts(OFFLINE_SCOPE);
+        if (force) showToast('Offline ready', offlineCatalogueCount + ' products saved on this device.', 'success');
+      } catch (e) {
+        // Partial copy stays usable; the next run finishes it.
+      } finally {
+        offlineCatalogueSyncing = false;
+        updateNetChip();
+      }
+    }
+
+    if (window.MPOfflineDB) {
+      MPOfflineDB.savePosProducts(OFFLINE_SCOPE, products).catch(() => {});
+      setTimeout(() => prepareOfflineCatalogue(false), 5000);
+      setInterval(() => prepareOfflineCatalogue(false), 30 * 60 * 1000);
+    }
+    setTimeout(updateNetChip, 0);
 
     /* fetch() for text/HTML endpoints — same plain-English errors. */
     function posFetchText(url, options) {
@@ -2724,7 +2930,9 @@ $pos_json = static function ($value) {
           (p.part_no && p.part_no.toLowerCase().includes(q)) ||
           (p.oem_ref && p.oem_ref.toLowerCase().includes(q)) ||
           (p.xref && p.xref.toLowerCase().includes(q)) ||
-          (p.selling_units || []).some(u => u.barcode && u.barcode.toLowerCase().includes(q));
+          (p.selling_units || []).some(u => u.barcode && u.barcode.toLowerCase().includes(q)) ||
+          (p.barcodes || []).some(b => String(b).toLowerCase().includes(q)) ||
+          (p.batch_candidates || []).some(b => b.barcode && b.barcode.toLowerCase().includes(q));
         return matchesCategory && matchesSearch;
       });
     }
@@ -2758,30 +2966,43 @@ $pos_json = static function ($value) {
         .then(result => {
           if (requestId !== catalogueRequestId) return false;
           if (!result || result.status !== 'success' || !Array.isArray(result.products)) throw new Error((result && result.message) || 'Could not load products.');
-          activeProductIds = [];
-          result.products.forEach(product => {
-            const id = Number(product.id);
-            const existingIndex = products.findIndex(p => Number(p.id) === id);
-            if (existingIndex >= 0) products[existingIndex] = product;
-            else products.push(product);
-            activeProductIds.push(id);
-          });
-          catalogueOffset = Number(offset) || 0;
-          catalogueHasMore = !!result.has_more;
-          renderProducts();
+          applyCataloguePage(result.products, offset, !!result.has_more);
+          if (window.MPOfflineDB) MPOfflineDB.savePosProducts(OFFLINE_SCOPE, result.products).catch(() => {});
           return true;
         })
         .catch(error => {
-          if (requestId === catalogueRequestId) {
-            // A failed page/search request must not blank a working till. Keep
-            // the last rendered page visible and report the request failure.
-            // Only show an inline error when there are no cached products yet.
+          if (requestId !== catalogueRequestId) return false;
+          // A failed page/search request must not blank a working till. Keep
+          // the last rendered page visible and report the request failure.
+          // Only show an inline error when there are no cached products yet.
+          const reportFailure = (message) => {
+            if (requestId !== catalogueRequestId) return false;
+            message = message || error.message || 'Could not load products.';
             if (grid && activeProductIds.length === 0) {
-              grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;color:var(--mp-muted);">' + escapeHtml(error.message || 'Could not load products.') + '</div>';
+              grid.innerHTML = '<div style="grid-column:1/-1;padding:24px;color:var(--mp-muted);">' + escapeHtml(message) + '</div>';
             }
-            showToast('Product catalogue', error.message || 'Could not load products.', 'warning');
-          }
-          return false;
+            showToast('Product catalogue', message, 'warning');
+            return false;
+          };
+          // No connection: search this device's copy of the catalogue instead.
+          if (!isPosNetworkError(error) || !window.MPOfflineDB) return reportFailure();
+          return MPOfflineDB.searchPosProducts(OFFLINE_SCOPE, searchQuery, selectedCategory, offset, cataloguePageSize)
+            .then(local => {
+              if (requestId !== catalogueRequestId) return false;
+              if (local.total > 0) {
+                applyCataloguePage(local.products, offset, local.has_more);
+                return true;
+              }
+              return MPOfflineDB.countPosProducts(OFFLINE_SCOPE).then(count => {
+                if (count === 0) {
+                  return reportFailure('You are offline and this device has no saved catalogue yet. Connect once and the till prepares it automatically.');
+                }
+                if (requestId !== catalogueRequestId) return false;
+                applyCataloguePage([], offset, false);
+                return true;
+              });
+            })
+            .catch(() => reportFailure());
         })
         .finally(() => {
           if (requestId === catalogueRequestId) {
@@ -2790,6 +3011,20 @@ $pos_json = static function ($value) {
             updateCataloguePager();
           }
         });
+    }
+
+    function applyCataloguePage(list, offset, hasMore) {
+      activeProductIds = [];
+      (list || []).forEach(product => {
+        const id = Number(product.id);
+        const existingIndex = products.findIndex(p => Number(p.id) === id);
+        if (existingIndex >= 0) products[existingIndex] = product;
+        else products.push(product);
+        activeProductIds.push(id);
+      });
+      catalogueOffset = Number(offset) || 0;
+      catalogueHasMore = !!hasMore;
+      renderProducts();
     }
 
     function changeCataloguePage(direction) {
@@ -3011,6 +3246,7 @@ $pos_json = static function ($value) {
         if (batch) { scannedBatch = batch; return true; }
         if (p.sku && p.sku.toLowerCase() === qLower) return true;
         if (p.item_code && p.item_code.toLowerCase() === qLower) return true;
+        if ((p.barcodes || []).some(b => String(b).toLowerCase() === qLower)) return true;
         return (p.selling_units || []).some(u => u.barcode && u.barcode.toLowerCase() === qLower);
       });
       // No exact barcode/SKU hit: if the typed search narrowed the grid to one product, add that one
@@ -3691,7 +3927,7 @@ $pos_json = static function ($value) {
         discountRow.style.display = 'none';
       }
       document.getElementById('grandTotal').textContent = formatMoney(total);
-      const canPay = cart.length > 0 && (!clockInRequired || clockedIn);
+      const canPay = cart.length > 0 && (!clockInRequired || clockedIn) && (!SHIFT_REQUIRED || !!openShift);
       document.getElementById('payBtn').disabled = !canPay;
       document.getElementById('payBtn').textContent = cart.length === 0 ? 'Pay' : `Pay ${formatMoney(total)}`;
       const martpointPayBtn = document.getElementById('martpointPayBtn');
@@ -3726,6 +3962,8 @@ $pos_json = static function ($value) {
       redeemBtn.disabled = !canRedeem;
       redeemBtn.textContent = 'Redeem';
       document.getElementById('clockNotice').style.display = cart.length > 0 && clockInRequired && !clockedIn ? 'flex' : 'none';
+      const shiftNotice = document.getElementById('shiftNotice');
+      if (shiftNotice) shiftNotice.style.display = cart.length > 0 && SHIFT_REQUIRED && !openShift ? 'flex' : 'none';
     }
 
     function syncTableShippingState() {
@@ -4459,8 +4697,114 @@ $pos_json = static function ($value) {
       .catch(err => {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Hold';
+        if (isPosNetworkError(err) && window.MPOfflineDB) { holdCartOnDevice(payload); return; }
         openAlertModal('Hold failed', posErrorText(err, 'Could not hold the sale. Please try again.'));
       });
+    }
+
+    /* ─── Holds kept on this device (taken while offline) ─────────────
+       They stay on this till until recalled here; loading one moves it back
+       into the cart and removes it from the device. */
+    function localHoldsForThisTill() {
+      if (!window.MPOfflineDB) return Promise.resolve([]);
+      return MPOfflineDB.getHoldInvoices()
+        .then(list => (list || []).filter(h => h && h.source === 'pos_desktop' && h.scope === OFFLINE_SCOPE))
+        .catch(() => []);
+    }
+
+    function holdCartOnDevice(payload) {
+      let customerName = '';
+      try {
+        const sel = document.getElementById('customerSelect');
+        const opt = sel && sel.options ? sel.options[sel.selectedIndex] : null;
+        customerName = opt ? opt.textContent.trim() : '';
+      } catch (e) {}
+      const totalEl = document.getElementById('grandTotal');
+      MPOfflineDB.saveHoldInvoice({
+        source: 'pos_desktop',
+        scope: OFFLINE_SCOPE,
+        cashierUserId: POS_USER_ID,
+        reference_id: payload.reference_id || '',
+        customer_id: payload.customer_id || 0,
+        customer_name: customerName,
+        grand_total_text: totalEl ? totalEl.textContent : '',
+        price_type: priceType,
+        table_id: payload.table_id || 0,
+        discount: payload.discount || 0,
+        shipping_id: payload.shipping ? payload.shipping.id : 0,
+        sales_note: payload.sales_note || '',
+        cart: JSON.parse(JSON.stringify(cart))
+      }).then(() => {
+        closeHoldModal();
+        const n = cart.length;
+        showToast('Held on this device', n + ' item' + (n !== 1 ? 's' : '') + ' held offline. Recall it from Hold List on this till.', 'warning');
+        resetCart();
+      }).catch(() => openAlertModal('Hold failed', 'The connection failed and this hold could not be saved on the device. Keep the page open and try again.'));
+    }
+
+    function loadLocalHold(holdId) {
+      const doLoad = () => localHoldsForThisTill().then(list => {
+        const hold = list.find(h => Number(h.holdId) === Number(holdId));
+        if (!hold || !Array.isArray(hold.cart) || hold.cart.length === 0) {
+          openAlertModal('Hold not found', 'This hold is no longer saved on this device.');
+          return;
+        }
+        restorePosSalesNote(hold.sales_note);
+        cart.length = 0;
+        const customerSelect = document.getElementById('customerSelect');
+        if (customerSelect && hold.customer_id) {
+          customerSelect.value = hold.customer_id;
+          syncCustomerSearchFromSelect();
+          handleCustomerChange(true);
+        }
+        if (hold.price_type === 'wholesale' || hold.price_type === 'retail') {
+          priceType = hold.price_type;
+          setPriceType(priceType);
+        }
+        const tableSelect = document.getElementById('tableSelect');
+        if (tableSelect) tableSelect.value = String(parseInt(hold.table_id, 10) || 0);
+        syncTableShippingState();
+        discountAmount = parseFloat(hold.discount) || 0;
+        document.getElementById('discountInput').value = discountAmount;
+        if (hold.shipping_id && (!tableSelect || (parseInt(tableSelect.value, 10) || 0) === 0)) {
+          const shipSel = document.getElementById('shippingSelect');
+          if (shipSel && shipSel.querySelector('option[value="' + hold.shipping_id + '"]')) {
+            shipSel.value = hold.shipping_id;
+            onShippingChange();
+          }
+        }
+        hold.cart.forEach(item => cart.push(item));
+        return MPOfflineDB.deleteHoldInvoice(hold.holdId).catch(() => {}).then(() => {
+          closeHoldPopup();
+          updateCart();
+          renderProducts();
+          showToast('Hold loaded', hold.cart.length + ' item(s) restored from this device', 'success');
+        });
+      }).catch(() => openAlertModal('Could not load hold', 'The hold saved on this device could not be read.'));
+      if (cart.length > 0) openConfirmModal('Load hold?', 'Loading a hold will replace the current cart. Continue?', doLoad);
+      else doLoad();
+    }
+
+    function deleteLocalHold(holdId) {
+      openConfirmModal('Delete hold?', 'This hold saved on this device will be removed permanently.', () => {
+        MPOfflineDB.deleteHoldInvoice(Number(holdId))
+          .then(() => { showToast('Hold deleted', 'Removed from this device', 'success'); openHoldPopup(); })
+          .catch(() => openAlertModal('Delete failed', 'Could not remove the hold from this device.'));
+      });
+    }
+
+    function localHoldRowsHtml(list) {
+      return list.map(h => `
+              <tr style="border-bottom: 1px solid var(--mp-border);" data-local-hold-id="${Number(h.holdId)}">
+                <td style="padding: 10px;">${escapeHtml(h.reference_id || '-')} <span style="display:inline-block;margin-left:6px;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:600;color:var(--mp-warning);border:1px solid currentColor;">On this device</span></td>
+                <td style="padding: 10px;">${escapeHtml(h.customer_name || 'Walk-in')}</td>
+                <td style="padding: 10px; font-weight: 600;">${escapeHtml(h.grand_total_text || '')}</td>
+                <td style="padding: 10px;">${escapeHtml(h.timestamp ? new Date(h.timestamp).toLocaleString() : '')}</td>
+                <td style="padding: 10px; white-space: nowrap; text-align: right;">
+                  <button class="btn-primary" style="padding:6px 12px; font-size:12px;" onclick="loadLocalHold(${Number(h.holdId)})">Load</button>
+                  <button class="btn-secondary" style="padding:6px 12px; font-size:12px;" onclick="deleteLocalHold(${Number(h.holdId)})">Delete</button>
+                </td>
+              </tr>`).join('');
     }
 
     function loadHold(holdId) {
@@ -4797,18 +5141,19 @@ $pos_json = static function ($value) {
     window.openHoldPopup = function() {
       closeAllPopups();
       document.getElementById('holdPopup').classList.add('active');
-      // Refresh hold list from server
-      posFetchJson(baseUrl + '/pos/get_holds_ajax', {
+      // Holds saved on this device first, then the server's list.
+      localHoldsForThisTill().then(localHolds => posFetchJson(baseUrl + '/pos/get_holds_ajax', {
         method: 'GET',
         headers: { 'Accept': 'application/json' }
       })
         .then(data => {
           const tbody = document.querySelector('#holdPopup table tbody');
           if (!tbody) return;
-          if (!data.holds || data.holds.length === 0) {
+          const localHtml = localHoldRowsHtml(localHolds);
+          if ((!data.holds || data.holds.length === 0) && !localHtml) {
             tbody.innerHTML = '<tr><td colspan="5" style="padding: 24px; text-align: center; color: var(--mp-muted);">No recent holds</td></tr>';
           } else {
-            tbody.innerHTML = data.holds.map(h => `
+            tbody.innerHTML = localHtml + (data.holds || []).map(h => `
               <tr style="border-bottom: 1px solid var(--mp-border);" data-hold-id="${h.id}">
                 <td style="padding: 10px;">${h.reference_id || '-'}</td>
                 <td style="padding: 10px;">${h.customer_name || 'Walk-in'}</td>
@@ -4825,14 +5170,17 @@ $pos_json = static function ($value) {
         .catch(err => {
           const tbody = document.querySelector('#holdPopup table tbody');
           if (tbody) {
-            tbody.innerHTML = '';
+            const offline = isPosNetworkError(err);
+            tbody.innerHTML = localHoldRowsHtml(localHolds);
             const row = tbody.insertRow();
             const cell = row.insertCell();
             cell.colSpan = 5;
-            cell.style.cssText = 'padding: 24px; text-align: center; color: var(--mp-danger);';
-            cell.textContent = posErrorText(err, 'Failed to load holds. Please try again.');
+            cell.style.cssText = 'padding: 16px 24px; text-align: center; color: ' + (offline ? 'var(--mp-muted)' : 'var(--mp-danger)') + ';';
+            cell.textContent = offline
+              ? (localHolds.length ? 'Offline — holds saved on the server will show when the connection returns.' : 'Offline — no holds are saved on this device. Server holds will show when the connection returns.')
+              : posErrorText(err, 'Failed to load holds. Please try again.');
           }
-        });
+        }));
     };
 
     window.openSalesListPopup = function() {
@@ -5196,6 +5544,7 @@ $pos_json = static function ($value) {
     });
 
     window.openPaymentPopup = function(mode) {
+      if (SHIFT_REQUIRED && !openShift) { window.openShiftModal(); return; }
       const grandTotalText = document.getElementById('grandTotal').textContent;
       const due = parseFloat(grandTotalText.replace(/[₦,]/g, '')) || 0;
       document.getElementById('paymentAmountDue').textContent = grandTotalText;
@@ -5374,7 +5723,8 @@ $pos_json = static function ($value) {
       posFetchJson(baseUrl + '/mobile/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        timeoutMs: 25000
       })
       .then(res => {
         submitBtn.disabled = false;
@@ -5396,6 +5746,13 @@ $pos_json = static function ($value) {
             setTimeout(() => window.location.reload(), 800);
           }
         } else {
+          if (res && res.shift_required) {
+            closePaymentPopup();
+            openShift = null;
+            updateCart();
+            window.openShiftModal();
+            return;
+          }
           if (res && res.approval_required) {
             approvedDiscountLog = null;
             closePaymentPopup();
@@ -5409,7 +5766,7 @@ $pos_json = static function ($value) {
       .catch(err => {
         submitBtn.disabled = false;
         submitBtn.textContent = mode === 'plan' ? 'Create Plan' : 'Pay';
-        const networkError = !navigator.onLine || /Could not reach the server|network|failed to fetch|load failed/i.test(posErrorText(err, ''));
+        const networkError = !navigator.onLine || isPosNetworkError(err) || /network|failed to fetch|load failed/i.test(posErrorText(err, ''));
         if (networkError && window.MPOfflineDB) {
           const queued = Object.assign({}, payload, { idempotencyKey: payload.pos_idempotency_key || payload.restaurant_order_key });
           MPOfflineDB.queueSale({
@@ -5418,11 +5775,16 @@ $pos_json = static function ($value) {
             transport: 'json',
             idempotencyKey: queued.idempotencyKey,
             receiptPayload: queued,
+            // Only the cashier who took the sale replays it, so it lands on
+            // their own shift and Z-report.
+            cashierUserId: POS_USER_ID,
+            shiftId: openShift ? openShift.id : null,
             status: 'pending'
           }).then(queueId => {
             closePaymentPopup();
-            showToast('Sale queued offline', 'Saved on this device and will sync when the connection returns. Queue #' + queueId, 'warning');
+            showToast('Sale saved offline', 'Saved on this device and will sync when the connection returns. Queue #' + queueId, 'warning');
             resetCart();
+            updateNetChip();
           }).catch(() => openAlertModal('Payment failed', 'The connection failed and this sale could not be saved locally. Keep the page open and try again.'));
           return;
         }
@@ -5430,31 +5792,105 @@ $pos_json = static function ($value) {
       });
     };
 
+    let desktopSyncRunning = false;
     async function syncQueuedDesktopSales() {
-      if (!navigator.onLine || !window.MPOfflineDB) return;
-      const queued = await MPOfflineDB.getPendingSales();
-      for (const sale of queued) {
-        if (!sale.payload || sale.transport !== 'json') continue;
-        await MPOfflineDB.updateSaleStatus(sale.queueId, 'syncing').catch(() => {});
-        try {
-          const res = await posFetchJson(sale.url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: JSON.stringify(sale.payload)
-          });
-          if (res.status === 'success') {
-            await MPOfflineDB.removeQueuedSale(sale.queueId);
-            showToast('Offline sale synced', 'The queued sale was posted exactly once.', 'success');
-          } else {
-            await MPOfflineDB.updateSaleStatus(sale.queueId, 'failed', res.message || 'Server rejected sale');
+      if (desktopSyncRunning || navigator.onLine === false || !window.MPOfflineDB) return;
+      desktopSyncRunning = true;
+      let synced = 0;
+      try {
+        const queued = await MPOfflineDB.getPendingSales();
+        for (const sale of queued) {
+          if (!sale.payload || sale.transport !== 'json') continue;
+          // Another cashier's queued sale waits for that cashier to sign in.
+          if (sale.cashierUserId && String(sale.cashierUserId) !== String(POS_USER_ID)) continue;
+          await MPOfflineDB.updateSaleStatus(sale.queueId, 'syncing').catch(() => {});
+          try {
+            // The replay flag tells the server this payment was taken while
+            // offline, inside a shift; the page's current CSRF token replaces
+            // the one captured when the sale was queued.
+            const body = Object.assign({}, sale.payload, { offline_replay: 1, csrf_test_name: csrfToken });
+            const res = await posFetchJson(sale.url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify(body),
+              timeoutMs: 30000
+            });
+            if (res.status === 'success') {
+              await MPOfflineDB.removeQueuedSale(sale.queueId);
+              synced++;
+            } else {
+              await MPOfflineDB.updateSaleStatus(sale.queueId, 'failed', res.message || 'Server rejected sale');
+              showToast('Queued sale not accepted', 'Queue #' + sale.queueId + ': ' + escapeHtml(res.message || 'The server rejected this sale.'), 'danger');
+            }
+          } catch (err) {
+            await MPOfflineDB.updateSaleStatus(sale.queueId, 'failed', posErrorText(err, 'Sync failed'));
+            if (isPosNetworkError(err)) break; // still offline — try again later
           }
-        } catch (err) {
-          await MPOfflineDB.updateSaleStatus(sale.queueId, 'failed', posErrorText(err, 'Sync failed'));
         }
+      } finally {
+        desktopSyncRunning = false;
+        if (synced) showToast('Offline sales synced', synced + ' sale' + (synced === 1 ? '' : 's') + ' saved while offline now posted, each exactly once.', 'success');
+        updateNetChip();
       }
     }
+    window.syncQueuedDesktopSales = syncQueuedDesktopSales;
     window.addEventListener('online', () => setTimeout(syncQueuedDesktopSales, 500));
     setTimeout(syncQueuedDesktopSales, 800);
+
+    /* ─── Cashier shift ─────────────────────────────────────────────── */
+    window.openShiftModal = function () {
+      const modal = document.getElementById('shiftModal');
+      if (!modal) {
+        openAlertModal('Shift required', 'Your shift must be open before taking payment. Ask a manager to give your role "Open / Close Cashier Shifts".');
+        return;
+      }
+      closeAllPopups();
+      const till = document.getElementById('shiftTillSelect');
+      if (till) buildDesktopSelect(till);
+      const err = document.getElementById('shiftModalError');
+      if (err) err.style.display = 'none';
+      modal.classList.add('active');
+      setTimeout(() => { const f = document.getElementById('shiftFloatInput'); if (f) { f.focus(); f.select(); } }, 50);
+    };
+    window.closeShiftModal = function () {
+      const modal = document.getElementById('shiftModal');
+      if (modal) modal.classList.remove('active');
+    };
+    window.shiftBtnClick = function () {
+      if (openShift) { window.location.href = baseUrl + '/cashier_shifts/close_form'; return; }
+      window.openShiftModal();
+    };
+    window.submitOpenShift = function () {
+      const btn = document.getElementById('shiftOpenBtn');
+      const err = document.getElementById('shiftModalError');
+      const floatEl = document.getElementById('shiftFloatInput');
+      const till = document.getElementById('shiftTillSelect');
+      const showError = (message) => { if (err) { err.textContent = message; err.style.display = 'block'; } };
+      const amount = String((floatEl && floatEl.value) || '0').trim();
+      if (amount === '' || isNaN(Number(amount)) || Number(amount) < 0) { showError('Enter the opening float as a number (0 or more).'); return; }
+      const form = new FormData();
+      form.append('opening_float', amount);
+      form.append('till_id', till ? till.value : '');
+      form.append(csrfName, csrfToken);
+      btn.disabled = true;
+      btn.textContent = 'Opening…';
+      posFetchJson(baseUrl + '/cashier_shifts/open', { method: 'POST', body: form, timeoutMs: 20000 })
+        .then(res => {
+          if (!res || res.status !== 'success') { showError((res && res.message) || 'Could not open the shift.'); return; }
+          openShift = { id: Number(res.shift_id), code: String(res.shift_code || ''), till: till && till.selectedOptions[0] ? till.selectedOptions[0].textContent : '' };
+          const shiftBtn = document.getElementById('shiftBtn');
+          const shiftText = document.getElementById('shiftBtnText');
+          if (shiftBtn) { shiftBtn.classList.remove('needs-shift'); shiftBtn.title = 'Shift ' + openShift.code + ' — click to count and close'; }
+          if (shiftText) shiftText.textContent = 'Close Shift';
+          window.closeShiftModal();
+          updateCart();
+          showToast('Shift opened', 'Shift ' + openShift.code + ' is open. You can take payments now.', 'success');
+        })
+        .catch(e => showError(isPosNetworkError(e)
+          ? 'You are offline. A shift can only be opened while connected — reconnect, then try again.'
+          : posErrorText(e, 'Could not open the shift.')))
+        .finally(() => { btn.disabled = false; btn.textContent = 'Open shift'; });
+    };
 
     // Pharmacy: pre-select the patient from the medical note
     if (medicalNoteCustomerId) {

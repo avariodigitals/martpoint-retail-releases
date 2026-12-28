@@ -1070,3 +1070,4 @@ $lang['create_variant' ] = 'Créer une variante';
 $lang['sales_return_payments' ] = 'Paiements de retour de vente';
 $lang['sales_return_payments_report' ] = 'Rapport sur les paiements de retour des ventes';
 $lang['currency_codes' ] = 'Codes de devise';
+$lang['this_is_a_computer_generated_invoice'] = 'এটি একটি কম্পিউটার-জেনারেটেড চালান।';

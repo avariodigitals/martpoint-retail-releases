@@ -30,10 +30,44 @@ class Customer_pricing_model extends CI_Model {
     public function policy($store, $customer) {
         $key = (int)$store . ':' . (int)$customer;
         if (isset($this->policies[$key])) return $this->policies[$key];
-        $p = ['source'=>'normal', 'group_id'=>null, 'name'=>'', 'direction'=>'Increase', 'percent'=>0,
-            'decimals'=>max(0, min(4, (int)mp_get_store_receipt_setting($store, 'decimals', 2)))];
         $c = $customer ? $this->db->where('store_id', (int)$store)->where('id', (int)$customer)
             ->where('status', 1)->get('db_customers')->row() : null;
+        $installed = $this->installed();
+        $p = $this->build_policy($this->store_decimals($store), $c, function($group_id) use ($store, $installed) {
+            return $installed ? $this->db->where('id', (int)$group_id)->where('store_id', (int)$store)
+                ->where('active', 1)->get('db_customer_pricing_groups')->row() : null;
+        });
+        return $this->policies[$key] = $p;
+    }
+
+    /**
+     * Every active customer's policy for the store, keyed by customer id, so a
+     * till can price customers while offline. Same rules and version hash as
+     * policy(); the server still validates the version when the sale posts.
+     */
+    public function policies_for_store($store) {
+        $decimals = $this->store_decimals($store);
+        $groups = [];
+        if ($this->installed()) {
+            foreach ($this->db->where('store_id', (int)$store)->where('active', 1)
+                ->get('db_customer_pricing_groups')->result() as $g) $groups[(int)$g->id] = $g;
+        }
+        $lookup = function($group_id) use ($groups) { return $groups[(int)$group_id] ?? null; };
+        $out = [];
+        foreach ($this->db->where('store_id', (int)$store)->where('status', 1)->get('db_customers')->result() as $c) {
+            $out[(int)$c->id] = $this->build_policy($decimals, $c, $lookup);
+        }
+        return $out;
+    }
+
+    private function store_decimals($store) {
+        return max(0, min(4, (int)mp_get_store_receipt_setting($store, 'decimals', 2)));
+    }
+
+    /** $group_for(id) returns the active group row for this store, or null. */
+    private function build_policy($decimals, $c, callable $group_for) {
+        $p = ['source'=>'normal', 'group_id'=>null, 'name'=>'', 'direction'=>'Increase', 'percent'=>0,
+            'decimals'=>$decimals];
         if ($c) {
             // NULL preserves legacy nonzero overrides. An explicit "custom" supports 0%.
             $mode = $c->pricing_rule_mode ?? null;
@@ -42,9 +76,8 @@ class Customer_pricing_model extends CI_Model {
                 $p['name'] = 'Customer adjustment';
                 $p['direction'] = $c->price_level_type === 'Decrease' ? 'Decrease' : 'Increase';
                 $p['percent'] = (float)$c->price_level;
-            } elseif ($this->installed() && !empty($c->pricing_group_id)) {
-                $g = $this->db->where('id', (int)$c->pricing_group_id)->where('store_id', (int)$store)
-                    ->where('active', 1)->get('db_customer_pricing_groups')->row();
+            } elseif (!empty($c->pricing_group_id)) {
+                $g = $group_for($c->pricing_group_id);
                 if ($g) {
                     $p['source'] = 'group'; $p['group_id'] = (int)$g->id; $p['name'] = $g->name;
                     $p['direction'] = $g->direction; $p['percent'] = (float)$g->percent;
@@ -52,7 +85,7 @@ class Customer_pricing_model extends CI_Model {
             }
         }
         $p['version'] = hash('sha256', json_encode($p));
-        return $this->policies[$key] = $p;
+        return $p;
     }
 
     public function assignment($store, $input) {

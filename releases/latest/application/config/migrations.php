@@ -874,4 +874,6 @@ return [
 	'4.0.9.388v' => '4.0.9.388_demo_fixture_collation_compat.sql',
 	// Fresh installs resume exactly and apply migrations; demo workspaces prepare after the launcher is answered.
 	'4.0.9.389v' => '4.0.9.389_fresh_install_resumable_batches.sql',
+	// Offline desktop till, required open shift, phone close-shift, sign-off setting, Paystack webhook signatures.
+	'4.0.9.390v' => '4.0.9.390_offline_till_shift_controls.sql',
 ];

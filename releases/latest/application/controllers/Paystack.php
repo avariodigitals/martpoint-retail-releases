@@ -659,15 +659,14 @@ class Paystack extends MY_Controller {
 			return;
 		}
 
-		// Verify webhook signature (optional but recommended)
-		if($settings->test_mode == 0){
-			$valid = !empty($settings->webhook_secret)
-				&& $this->paystack->verify_webhook_signature($input, $settings->webhook_secret);
-			if(!$valid){
-				http_response_code(401);
-				echo 'Invalid signature';
-				return;
-			}
+		// Every webhook must carry Paystack's signature, made with the account's
+		// secret key (test and live alike). Unsigned or forged events are
+		// refused before anything is recorded.
+		if(!$this->paystack->webhook_signature_valid($input, $settings)){
+			log_message('error', 'Paystack webhook refused: signature did not match the configured secret key (reference '.$reference.').');
+			http_response_code(401);
+			echo 'Invalid signature';
+			return;
 		}
 
 		// Handle charge.success event

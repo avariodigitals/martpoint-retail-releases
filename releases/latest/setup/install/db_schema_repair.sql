@@ -4164,7 +4164,7 @@ SET @sql := IF(
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tbl) = 1
   AND (SELECT COUNT(*) FROM information_schema.COLUMNS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = @tbl AND COLUMN_NAME = @col) = 0,
-  CONCAT('ALTER TABLE `', @tbl, '` ADD COLUMN `', @col, '` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT ''https://www.martpoint.com.ng/status/feed'''),
+  CONCAT('ALTER TABLE `', @tbl, '` ADD COLUMN `', @col, '` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT ''https://www.martpoint.com.ng/api/status'''),
   'DO 0');
 PREPARE s FROM @sql; EXECUTE s; DEALLOCATE PREPARE s;
 

@@ -89,10 +89,12 @@ class Pos extends MY_Controller {
 		// Cashier shift (Z-Report) status for the POS top bar
 		$data['open_shift'] = null;
 		$data['can_manage_shifts'] = false;
+		$data['shift_required'] = false;
 		if($this->permissions('cashier_shifts_manage') && mp_feature_enabled('cashier_shifts')){
 			$data['can_manage_shifts'] = true;
 			if($this->db->table_exists('db_cashier_shifts')){
 				$this->load->model('cashier_shifts_model');
+				$data['shift_required'] = $this->cashier_shifts_model->shift_required_for_current_user();
 				$data['open_shift'] = $this->cashier_shifts_model->get_open_shift();
 				$data['tills']      = $this->cashier_shifts_model->get_tills_for_user();
 				if(!empty($data['open_shift'])){
@@ -552,7 +554,10 @@ class Pos extends MY_Controller {
 	public function catalogue_ajax(){
 		$this->permission_check_with_msg('pos');
 		$store_id = (int)get_current_store_id();
-		$limit = 40;
+		// 40 per page for the grid; the till's offline download asks for larger
+		// pages (capped) so a whole catalogue arrives in a few requests.
+		$limit = (int)$this->input->get('limit', TRUE);
+		$limit = $limit > 0 ? min(200, $limit) : 40;
 		$offset = min(1000000, max(0, (int)$this->input->get('offset', TRUE)));
 		$search = trim((string)$this->input->get('q', TRUE));
 		$search = function_exists('mb_substr') ? mb_substr($search, 0, 100) : substr($search, 0, 100);
@@ -731,6 +736,23 @@ class Pos extends MY_Controller {
 		$rotation = $this->pos_inventory_rotation->method($store_id);
 		$this->load->model('pos_model', 'pos_model');
 		$batch_map = $ids ? $this->pos_model->pos_batch_candidates($ids,$store_id,$warehouse_id,$stop_expired,$today) : array();
+		// Item barcodes travel with each product so the till can still match a
+		// scanned barcode from its offline copy of the catalogue.
+		$barcode_map = array();
+		if($ids && $this->db->table_exists('db_item_barcodes')
+			&& $this->db->field_exists('item_id','db_item_barcodes')
+			&& $this->db->field_exists('barcode','db_item_barcodes')){
+			foreach(array_chunk($ids,500) as $chunk){
+				$this->db->select('item_id, barcode')->from('db_item_barcodes')->where_in('item_id', $chunk);
+				if($this->db->field_exists('store_id','db_item_barcodes')) $this->db->where('store_id', $store_id);
+				if($this->db->field_exists('status','db_item_barcodes')) $this->db->where('status', 1);
+				$barcode_query = $this->db->get();
+				if($barcode_query) foreach($barcode_query->result() as $row){
+					$code = trim((string)$row->barcode);
+					if($code !== '') $barcode_map[(int)$row->item_id][$code] = $code;
+				}
+			}
+		}
 		$this->load->model('item_selling_units_model', 'selling_units');
 		if($products && $this->db->table_exists('db_promotions')){
 			$this->load->model('promotions_model');
@@ -773,6 +795,7 @@ class Pos extends MY_Controller {
 				$p['batch_candidates']=array_map(function($batch){return array('id'=>(int)$batch->id,'batch_lot'=>(string)($batch->batch_lot??''),'barcode'=>(string)($batch->barcode??''),'expire_date'=>$batch->expire_date?:null,'qty'=>(float)$batch->qty);},$batch_map[$p['id']]['candidates']??array());
 			}else $p['batch_candidates']=array();
 			$p['batch_rotation_method']=$rotation;
+			$p['barcodes']=array_values($barcode_map[$p['id']]??array());
 			$p['expired']=!empty($p['expire_date'])&&is_valid_date($p['expire_date'])&&$p['expire_date']<$today&&$stop_expired===1;
 			$p['expire_date']=!empty($p['expire_date'])?$p['expire_date']:null; $p['batch_lot']=!empty($p['batch_lot'])?$p['batch_lot']:null;
 			$p['selling_units']=array();

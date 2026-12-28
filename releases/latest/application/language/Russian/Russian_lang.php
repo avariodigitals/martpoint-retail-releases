@@ -1091,3 +1091,4 @@ $lang['create_variant' ] = 'Создать вариант';
 $lang['sales_return_payments' ] = 'Платежи по возврату продаж';
 $lang['sales_return_payments_report' ] = 'Отчет о платежах по возврату продаж';
 $lang['currency_codes' ] = 'Коды валют';
+$lang['this_is_a_computer_generated_invoice'] = 'Этот счёт сформирован автоматически.';

@@ -757,3 +757,4 @@ $lang['show_all_users_quotations'			] 	=  		'ಎಲ್ಲಾ ಬಳಕೆದಾ�
 /**/
 $lang['adjustment'							] 	=  		'ಹೊಂದಾಣಿಕೆ';
 $lang['transfer'							] 	=  		'ವರ್ಗಾವಣೆ';
+$lang['this_is_a_computer_generated_invoice'] = 'ಇದು ಕಂಪ್ಯೂಟರ್‌ನಿಂದ ರಚಿಸಲಾದ ಇನ್‌ವಾಯ್ಸ್.';

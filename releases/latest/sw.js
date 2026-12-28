@@ -1,5 +1,5 @@
 /* MartPoint Retail PWA Service Worker */
-const CACHE_NAME = 'martpoint-v36';
+const CACHE_NAME = 'martpoint-v37';
 const OFFLINE_PAGE = '/offline.html';
 
 /* Core shell pages.
@@ -70,6 +70,7 @@ const STATIC_ASSETS = [
   '/theme/js/coupons/coupon.js',
   '/theme/js/coupons/generate.js',
   '/theme/js/mp-offline-db.js',
+  '/theme/js/customer_pricing.js',
   '/theme/js/pos.js',
   '/theme/js/approval-modal.js'
 ];
@@ -81,9 +82,13 @@ self.addEventListener('install', function(event) {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(ALL_CACHED);
-    }).catch(function(err) {
-      console.warn('[SW] Precache failed for some assets:', err);
+      // One missing file must not leave the whole till uncached: addAll()
+      // is all-or-nothing, so cache each entry on its own.
+      return Promise.all(ALL_CACHED.map(function(url) {
+        return cache.add(url).catch(function(err) {
+          console.warn('[SW] Precache skipped ' + url + ':', err);
+        });
+      }));
     })
   );
 });
@@ -121,9 +126,11 @@ function isNavigationRequest(req) {
 }
 
 function isStaticAsset(req) {
-  var url = req.url;
+  // Pages load assets with a version suffix (mp-offline-db.js?v=6). Match on
+  // the path alone, or the till's offline scripts are never served from cache.
+  var path = new URL(req.url).pathname;
   return STATIC_ASSETS.some(function(asset) {
-    return url.endsWith(asset);
+    return path === asset || path.endsWith(asset);
   });
 }
 
@@ -167,7 +174,7 @@ self.addEventListener('fetch', function(event) {
         }
         return response;
       }).catch(function(err) {
-        return caches.match(req).then(function(cached) {
+        return caches.match(req, { ignoreSearch: true }).then(function(cached) {
           if (cached) return cached;
           return caches.match(OFFLINE_PAGE);
         }).then(function(response) {
@@ -202,7 +209,7 @@ self.addEventListener('fetch', function(event) {
   // Static assets — cache-first for performance
   if (isStaticAsset(req)) {
     event.respondWith(
-      caches.match(req).then(function(cached) {
+      caches.match(req, { ignoreSearch: true }).then(function(cached) {
         if (cached) {
           // Background refresh
           fetch(req).then(function(response) {

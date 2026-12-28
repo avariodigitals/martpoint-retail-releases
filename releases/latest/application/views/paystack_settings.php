@@ -183,9 +183,11 @@
       </div>
 
       <div class="form-group">
-        <label class="col-sm-3 control-label">Webhook Secret (Optional)</label>
+        <label class="col-sm-3 control-label">Webhook URL</label>
         <div class="col-sm-6">
-          <input type="text" class="form-control" id="webhook_secret" name="webhook_secret" value="<?=htmlspecialchars($webhook_secret);?>" placeholder="For webhook signature verification">
+          <input type="text" class="form-control" id="paystack_webhook_url" value="<?=htmlspecialchars(base_url('paystack/webhook'));?>" readonly onclick="this.select();">
+          <span class="mp-form-hint">Paste this into Paystack → Settings → API Keys &amp; Webhooks, for the same Test or Live mode. Paystack signs webhooks with your secret key above, so no separate webhook secret is needed.</span>
+          <input type="hidden" id="webhook_secret" name="webhook_secret" value="<?=htmlspecialchars($webhook_secret);?>">
         </div>
       </div>
       <div class="mp-settings-actions" style="margin-top:18px!important;">

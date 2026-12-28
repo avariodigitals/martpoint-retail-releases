@@ -82,8 +82,13 @@ class Usage_reporter {
             if($now-(int)($state[$clock.'_attempt'] ?? 0)<900)return false;
             $state[$clock.'_attempt']=$now;$this->writeState($file,$state);
             if(empty($state['token'])){
-                $state['token']=$this->enrol($url);$this->writeState($file,$state);
-                if(!$state['token']){$this->diagnostic('private install enrollment was rejected; anonymous hostname reporting is disabled.');return false;} // No anonymous hostname attribution for new clients.
+                // A refused install stays refused until someone enrols it: ask again daily,
+                // not on every 15-minute check-in (one request and one log line each time).
+                if($now-(int)($state['enrol_rejected'] ?? 0)<86400)return false;
+                $state['token']=$this->enrol($url);
+                if(!$state['token'])$state['enrol_rejected']=$now; else unset($state['enrol_rejected']);
+                $this->writeState($file,$state);
+                if(!$state['token']){$this->diagnostic('private install enrollment was rejected; anonymous hostname reporting is disabled. Next attempt in 24 hours.');return false;} // No anonymous hostname attribution for new clients.
             }
             $this->payload=['token'=>$state['token'],'type'=>$system?'system':'usage'];
             $this->payload[$system?'system_at':'activity_at']=gmdate('c',$now);

@@ -54,6 +54,22 @@ class Mobile extends MY_Controller {
 	}
 
 	/** Active cashier locations for the mobile POS, with an authorized selection. */
+	/**
+	 * Cashier shift state for the mobile till: whether a shift must be open
+	 * before payment, the cashier's open shift (if any) and the tills they can
+	 * open it on. Mirrors what Pos::index gives the desktop till.
+	 */
+	private function _mobile_shift_context(){
+		$ctx = ['shift_required' => false, 'open_shift' => null, 'tills' => []];
+		if(!function_exists('mp_feature_enabled') || !mp_feature_enabled('cashier_shifts')) return $ctx;
+		if(!$this->permissions('cashier_shifts_manage')) return $ctx;
+		$this->load->model('cashier_shifts_model', 'till_shifts');
+		$ctx['shift_required'] = $this->till_shifts->shift_required_for_current_user();
+		$ctx['open_shift'] = $this->till_shifts->get_open_shift();
+		$ctx['tills'] = $this->till_shifts->get_tills_for_user();
+		return $ctx;
+	}
+
 	private function _mobile_pos_location_context(){
 		$store_id = (int)get_current_store_id();
 		$allowed = function_exists('mp_allowed_warehouse_ids') ? mp_allowed_warehouse_ids($store_id) : null;
@@ -647,6 +663,7 @@ class Mobile extends MY_Controller {
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$data['branch_name'] = get_store_name() . ' · Today';
 		$data = array_merge($data, $this->_mobile_pos_location_context());
+		$data = array_merge($data, $this->_mobile_shift_context());
 		$store_id = get_current_store_id();
 		$data['show_sale_stock_labels'] = 1;
 		if($this->db->table_exists('db_storefront_settings') && $this->db->field_exists('show_sale_stock_labels', 'db_storefront_settings')){
@@ -690,6 +707,7 @@ class Mobile extends MY_Controller {
 		$data['count_id'] = get_last_count_id('db_sales');
 		$data['display_name'] = $this->session->userdata('display_name') ?: $this->session->userdata('username') ?: 'User';
 		$data['branch_name'] = get_store_name() . ' · Today';
+		$data = array_merge($data, $this->_mobile_shift_context());
 		$store_id = get_current_store_id();
 		$data['show_sale_stock_labels'] = 1;
 		if($this->db->table_exists('db_storefront_settings') && $this->db->field_exists('show_sale_stock_labels', 'db_storefront_settings')){
@@ -3381,13 +3399,37 @@ class Mobile extends MY_Controller {
 		}
 		
 		$this->permission_check('sales_add');
-		if(!$this->is_cashier_clocked_in()){
+		// A replayed offline sale was taken while the cashier was on the till;
+		// they may have clocked out by the time the connection came back.
+		$clock_replay = !empty($input['offline_replay']) && trim((string)($input['pos_idempotency_key'] ?? '')) !== '';
+		if(!$clock_replay && !$this->is_cashier_clocked_in()){
 			ob_end_clean();
 			echo json_encode(['status' => 'error', 'message' => 'Please clock in before making a sale.']);
 			exit;
 		}
 		if(empty($input)){
 			$input = $this->input->post();
+		}
+
+		// A till payment needs an open cashier shift so it lands on a Z-report.
+		// Holds take no money and stay allowed. A sale the device queued while
+		// offline was taken inside a shift at the time; its replay must not be
+		// rejected just because the shift has since been closed.
+		$requested_action = (string)($input['action'] ?? 'pay');
+		$is_offline_replay = !empty($input['offline_replay'])
+			&& trim((string)($input['pos_idempotency_key'] ?? '')) !== '';
+		if($requested_action !== 'hold' && !$is_offline_replay){
+			$this->load->model('cashier_shifts_model', 'till_shifts');
+			if($this->till_shifts->shift_required_for_current_user()
+				&& !$this->till_shifts->get_open_shift()){
+				ob_end_clean();
+				echo json_encode([
+					'status'         => 'error',
+					'shift_required' => true,
+					'message'        => 'Open your cashier shift before taking payment.',
+				]);
+				exit;
+			}
 		}
 
 		$store_id = get_current_store_id();
@@ -5396,6 +5438,7 @@ class Mobile extends MY_Controller {
 				['title' => 'New Quotation', 'desc' => 'Create a price quote', 'icon' => 'fa-quote-left', 'url' => 'mobile/quotation_form', 'perm' => 'quotation_add', 'color' => 'purple'],
 				['title' => 'Quotations', 'desc' => 'Quotes & converted invoices', 'icon' => 'fa-list-alt', 'url' => 'mobile/quotations', 'perm' => 'quotation_view', 'color' => 'yellow'],
 				['title' => 'Holds', 'desc' => 'Resume saved sales', 'icon' => 'fa-hand-paper-o', 'url' => 'mobile/holds', 'perm' => 'sales_add', 'color' => 'orange'],
+				['title' => 'Cashier Shift', 'desc' => 'Count the till and close your shift', 'icon' => 'fa-lock', 'url' => 'cashier_shifts/close_form', 'perm' => 'cashier_shifts_manage', 'feature' => 'cashier_shifts', 'color' => 'red'],
 				['title' => 'Sales List', 'desc' => 'View all sales', 'icon' => 'fa-list', 'url' => 'mobile/sales_list', 'perm' => 'sales_view', 'color' => 'blue'],
 				['title' => 'Sales Returns', 'desc' => 'Returned sales invoices', 'icon' => 'fa-undo', 'url' => 'mobile/sales_returns', 'perm' => 'sales_return_view', 'color' => 'orange'],
 				['title' => 'Due Payments', 'desc' => 'Unpaid invoices', 'icon' => 'fa-money', 'url' => 'mobile/due', 'perm' => 'sales_view', 'color' => 'red'],

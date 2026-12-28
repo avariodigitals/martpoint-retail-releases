@@ -1258,7 +1258,7 @@ $(function(){
 });
 </script>
 
-<script src="<?php echo base_url('theme/js/mp-offline-db.js'); ?>?v=3"></script>
+<script src="<?php echo base_url('theme/js/mp-offline-db.js'); ?>?v=6"></script>
 <script>
 /* ─── Offline Support (shared for all pages) ─── */
 (function(){

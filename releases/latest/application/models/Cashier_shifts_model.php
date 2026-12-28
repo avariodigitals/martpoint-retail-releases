@@ -301,7 +301,11 @@ class Cashier_shifts_model extends CI_Model {
 		$tot_expected_cash  = floatval($expected['expected_cash']);
 		$tot_expected_other = floatval($expected['expected_other']);
 
-		// Manager sign-off (optional)
+		// Manager sign-off: optional unless the store requires it.
+		$signoff_required = $this->signoff_required_for_store($store_id);
+		if($signoff_required && trim((string)$manager_pin) === ''){
+			return array('status'=>'error','signoff_required'=>true,'message'=>'A manager must sign off this close. Ask a manager to enter their PIN.');
+		}
 		$manager_user_id = null; $manager_username = null; $approval_status = 'not_required';
 		if(!empty($manager_pin)){
 			$approval_status = 'pending';
@@ -310,11 +314,18 @@ class Cashier_shifts_model extends CI_Model {
 				$this->db->from("db_users u");
 				$this->db->join("db_roles r", "r.id = u.role_id", "left");
 				$this->db->where("u.status", 1);
+				// Only this store's managers (or the platform owner) can sign off
+				// its shifts; a manager from another branch must not.
+				if($this->db->field_exists('store_id', 'db_users')){
+					$this->db->group_start()->where('u.store_id', $store_id)->or_where('u.id', 1)->group_end();
+				}
 				$users = $this->db->get()->result();
 				foreach($users as $u){
 					$role_ok = ($u->id == 1 || stripos($u->role_name, 'Admin') !== false ||
 						stripos($u->role_name, 'Owner') !== false || stripos($u->role_name, 'Manager') !== false);
 					if(!$role_ok){ continue; }
+					// A required sign-off is a second person checking the count.
+					if($signoff_required && (int)$u->id === (int)$shift->cashier_user_id){ continue; }
 					$pin_hash = !empty($u->approval_pin) ? $u->approval_pin : $u->password;
 					// Approval PINs historically used md5, while normal MartPoint
 					// passwords use password_hash(). Accept both formats so a valid
@@ -331,7 +342,9 @@ class Cashier_shifts_model extends CI_Model {
 					}
 				}
 				if($approval_status === 'pending'){
-					return array('status'=>'error','message'=>'Manager sign-off failed: PIN did not match any authorised manager.');
+					return array('status'=>'error','message'=>$signoff_required
+						? 'Manager sign-off failed: the PIN did not match a manager of this store other than the cashier.'
+						: 'Manager sign-off failed: PIN did not match any authorised manager.');
 				}
 			}
 		}
@@ -480,6 +493,35 @@ class Cashier_shifts_model extends CI_Model {
 		$this->db->where_not_in('u.id', get_excluded_user_ids($store_id));
 		$this->db->order_by("u.username", "asc");
 		return $this->db->get()->result();
+	}
+
+	/**
+	 * Whether the current user must have an open shift before taking a till
+	 * payment.
+	 *
+	 * Applies when the store runs Cashier Shifts, has not switched the rule off
+	 * (Store settings → "Require an open shift to sell", on by default) and
+	 * the user is someone who runs a till — i.e. holds the
+	 * cashier_shifts_manage permission (cashier roles get it by default, admins
+	 * have every permission). Users who never run a till keep selling as before.
+	 */
+	public function shift_required_for_current_user($store_id = null){
+		if(!function_exists('mp_feature_enabled') || !mp_feature_enabled('cashier_shifts')){ return false; }
+		$this->ensure_tables();
+		if(!$this->db->table_exists('db_cashier_shifts')){ return false; }
+		if(empty($store_id)){ $store_id = get_current_store_id(); }
+		$required = function_exists('mp_get_store_setting')
+			? mp_get_store_setting($store_id, 'pos', 'require_open_shift', 1)
+			: 1;
+		if(!(int)$required){ return false; }
+		return (bool)$this->permissions('cashier_shifts_manage');
+	}
+
+	/** Whether closing a shift needs a manager's PIN (Store settings; off by default). */
+	public function signoff_required_for_store($store_id = null){
+		if(empty($store_id)){ $store_id = get_current_store_id(); }
+		return function_exists('mp_get_store_setting')
+			&& (int)mp_get_store_setting($store_id, 'pos', 'shift_close_signoff', 0) === 1;
 	}
 
 	/** Quick permission helper (mirrors MY_Controller). */

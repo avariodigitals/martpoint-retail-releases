@@ -1802,13 +1802,14 @@ class Online_store extends MY_Controller {
 		$fields = ['id','warehouse_name'];
 		if($this->db->field_exists('branch_type','db_warehouse')) $fields[] = 'branch_type';
 		if($this->db->field_exists('stock_source_id','db_warehouse')) $fields[] = 'stock_source_id';
-		$this->db->select(implode(',', $fields))->from('db_warehouse')->where('store_id',(int)$storeId)->where('status',1);
+		$hasBranchType = $this->db->field_exists('branch_type','db_warehouse');
+		// Resolve the staff scope first: it runs its own queries, which would otherwise
+		// merge into this half-built one ("Column 'id' in field list is ambiguous").
 		$allowed = function_exists('mp_allowed_warehouse_ids') ? mp_allowed_warehouse_ids((int)$storeId) : null;
-		if(is_array($allowed)){
-			if(!$allowed) return [];
-			$this->db->where_in('id',$allowed);
-		}
-		if($this->db->field_exists('branch_type','db_warehouse')){
+		if(is_array($allowed) && !$allowed) return [];
+		$this->db->select(implode(',', $fields))->from('db_warehouse')->where('store_id',(int)$storeId)->where('status',1);
+		if(is_array($allowed)) $this->db->where_in('id',$allowed);
+		if($hasBranchType){
 			$this->db->group_start()->where('branch_type IS NULL',null,false)->or_where('branch_type !=','pickup_hub')->group_end();
 		}
 		return $this->db->order_by('warehouse_name','ASC')->get()->result();

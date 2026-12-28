@@ -3352,7 +3352,7 @@ ALTER TABLE `db_sitesettings` ADD COLUMN `incident_url` varchar(255) CHARACTER S
 ALTER TABLE `db_sitesettings` ADD COLUMN `install_key` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL;
 -- db_sitesettings.install_key
 
-ALTER TABLE `db_sitesettings` ADD COLUMN `status_feed_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'https://www.martpoint.com.ng/status/feed';
+ALTER TABLE `db_sitesettings` ADD COLUMN `status_feed_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'https://www.martpoint.com.ng/api/status';
 -- db_sitesettings.status_feed_url
 
 ALTER TABLE `db_store` ADD COLUMN `booking_hours_json` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL;

@@ -34,6 +34,16 @@ class Customer_groups extends MY_Controller {
     }
 
     /** Read-only quote endpoint is available to sales/quotation staff, scoped to this store. */
+    /** Every active customer's price rule for this store, for offline tills. */
+    public function pricing_all() {
+        if (!$this->permissions('sales_add')) {
+            $this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(['error'=>'Pricing access denied.'])); return;
+        }
+        $store = get_current_store_id();
+        $result = ['store_id'=>(int)$store, 'policies'=>(object)$this->customer_pricing->policies_for_store($store), 'generated_at'=>date('c')];
+        $this->output->set_header('Cache-Control: no-store')->set_content_type('application/json')->set_output(json_encode($result));
+    }
+
     public function pricing() {
         if (!$this->permissions('sales_add') && !$this->permissions('sales_edit') && !$this->permissions('quotation_add') && !$this->permissions('quotation_edit')) {
             $this->output->set_status_header(403)->set_content_type('application/json')->set_output(json_encode(['error'=>'Pricing access denied.'])); return;

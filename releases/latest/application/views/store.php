@@ -32,6 +32,8 @@ if(!isset($q_id)){
 // Session Lock (idle timeout + snooze) defaults — stored in db_store_settings
 $idle_enabled        = isset($idle_enabled) ? (int)$idle_enabled : 0;
 $weight_scale_mode  = isset($weight_scale_mode) && in_array($weight_scale_mode, array('digital', 'analog', 'hybrid'), true) ? $weight_scale_mode : 'analog';
+$require_open_shift = isset($require_open_shift) ? (int)$require_open_shift : 1;
+$shift_close_signoff = isset($shift_close_signoff) ? (int)$shift_close_signoff : 0;
 $idle_timeout_minutes= isset($idle_timeout_minutes) && (int)$idle_timeout_minutes > 0 ? (int)$idle_timeout_minutes : 15;
 $idle_warning_seconds= isset($idle_warning_seconds) && (int)$idle_warning_seconds > 0 ? (int)$idle_warning_seconds : 60;
 $snooze_enabled      = isset($snooze_enabled) ? (int)$snooze_enabled : 0;
@@ -594,6 +596,32 @@ $snooze_image        = isset($snooze_image) ? $snooze_image : '';
                                                    </div>
                                                 </div>
                                              </div>
+                                             <?php if(function_exists('mp_feature_enabled') && mp_feature_enabled('cashier_shifts')): ?>
+                                             <div class="col-md-12">
+                                                <div class="form-group">
+                                                   <label for="require_open_shift" class="col-sm-3 control-label">Require an open shift to sell</label>
+                                                   <div class="col-sm-4">
+                                                      <select class="form-control select2" id="require_open_shift" name="require_open_shift" style="width:100%;">
+                                                         <option value="1" <?= $require_open_shift === 1 ? 'selected' : ''; ?>>Yes — cashiers open a shift with a float before taking payment</option>
+                                                         <option value="0" <?= $require_open_shift === 0 ? 'selected' : ''; ?>>No — allow payment without an open shift</option>
+                                                      </select>
+                                                      <small class="text-muted">Applies to staff who can open and close cashier shifts. Every payment then lands on that cashier's Z-report.</small>
+                                                   </div>
+                                                </div>
+                                             </div>
+                                             <div class="col-md-12">
+                                                <div class="form-group">
+                                                   <label for="shift_close_signoff" class="col-sm-3 control-label">Manager sign-off to close a shift</label>
+                                                   <div class="col-sm-4">
+                                                      <select class="form-control select2" id="shift_close_signoff" name="shift_close_signoff" style="width:100%;">
+                                                         <option value="0" <?= $shift_close_signoff === 0 ? 'selected' : ''; ?>>Optional — cashier can close on their own</option>
+                                                         <option value="1" <?= $shift_close_signoff === 1 ? 'selected' : ''; ?>>Required — a manager of this store enters their PIN</option>
+                                                      </select>
+                                                      <small class="text-muted">When required, the manager must be someone other than the cashier closing the shift.</small>
+                                                   </div>
+                                                </div>
+                                             </div>
+                                             <?php endif; ?>
                                              <div class="col-md-12">
                                                 <div class="form-group">
                                                    <label for="sales_invoice_formats" class="col-sm-3 control-label"><?= $this->lang->line('sales_invoice_formats'); ?><label class="text-danger">*</label> </label>

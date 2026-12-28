@@ -310,7 +310,7 @@ $(function(){
 </script>
 
 <!-- Offline Support -->
-<script src="<?php echo base_url('theme/js/mp-offline-db.js'); ?>?v=4"></script>
+<script src="<?php echo base_url('theme/js/mp-offline-db.js'); ?>?v=6"></script>
 <script>
 (function(){
   function updateNetworkStatus(){

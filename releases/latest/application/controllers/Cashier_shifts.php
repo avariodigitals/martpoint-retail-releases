@@ -81,9 +81,32 @@ class Cashier_shifts extends MY_Controller {
 		exit;
 	}
 
+	/** Phones (not tablets) get the dedicated mobile shift screen. */
+	private function wants_mobile_view(){
+		return function_exists('is_mobile') && is_mobile()
+			&& !(function_exists('is_tablet') && is_tablet())
+			&& $this->input->get('mobile') !== '0';
+	}
+
+	/** Mobile close-shift screen; with no open shift it says so and links to the till. */
+	private function render_mobile_close($shift){
+		$data = $this->data;
+		$data['page_title'] = 'Close Shift';
+		$data['store_name'] = function_exists('get_store_name') ? get_store_name() : ($data['SITE_TITLE'] ?? 'MartPoint');
+		$data['shift'] = $shift;
+		$data['expected'] = $shift ? $this->shifts->compute_expected($shift) : null;
+		$data['signoff_required'] = $this->shifts->signoff_required_for_store();
+		$data['can_view_report'] = $this->permissions('z_report');
+		$this->load->view('mobile/cashier_shift_close', $data);
+	}
+
 	/** Open / close landing for the current cashier. */
 	public function manage(){
 		$this->permission_check('cashier_shifts_manage');
+		if($this->wants_mobile_view()){
+			$this->render_mobile_close($this->shifts->get_open_shift());
+			return;
+		}
 		$data = $this->data;
 		$data['page_title'] = $this->lang->line('cashier_shifts');
 		$data['open_shift'] = $this->shifts->get_open_shift();
@@ -111,6 +134,10 @@ class Cashier_shifts extends MY_Controller {
 	public function close_form(){
 		$this->permission_check('cashier_shifts_manage');
 		$shift = $this->shifts->get_open_shift();
+		if($this->wants_mobile_view()){
+			$this->render_mobile_close($shift);
+			return;
+		}
 		if(!$shift){
 			$this->session->set_flashdata('failed', 'You have no open shift to close.');
 			redirect(base_url('cashier_shifts/manage'),'refresh');
@@ -119,6 +146,7 @@ class Cashier_shifts extends MY_Controller {
 		$data['page_title'] = 'Close Shift — '.$shift->shift_code;
 		$data['shift']      = $shift;
 		$data['expected']   = $this->shifts->compute_expected($shift);
+		$data['signoff_required'] = $this->shifts->signoff_required_for_store();
 		$data['content'] = $this->load->view('cashier_shift/close', $data, TRUE);
 		$this->load->view('mp_layout', $data);
 	}

@@ -1080,3 +1080,4 @@ $lang['create_variant'			]	=		'إنشاء متغير';
 $lang['sales_return_payments'			]	=		'مدفوعات إرجاع المبيعات';
 $lang['sales_return_payments_report'			]	=		'تقرير مدفوعات إرجاع المبيعات';
 $lang['currency_codes'			]	=		'رموز العملات';
+$lang['this_is_a_computer_generated_invoice'] = 'هذه فاتورة تم إنشاؤها بواسطة الكمبيوتر.';

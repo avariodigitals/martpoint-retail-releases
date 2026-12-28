@@ -725,7 +725,7 @@ var mp_service_staff_map = <?= json_encode($service_staff_map ?? []); ?>;
   <?php } ?>
   var walkin_customer_id = <?=json_encode($walkin_customer_id ?? null);?>;
 </script>
-<script src="<?php echo $theme_link; ?>js/mp-offline-db.js?v=3"></script>
+<script src="<?php echo $theme_link; ?>js/mp-offline-db.js?v=6"></script>
 <script src="<?php echo $theme_link; ?>js/pos.js?v=17"></script>
 <script src="<?php echo $theme_link; ?>js/pos-custom-orders.js?v=1"></script>
 <script src="<?php echo $theme_link; ?>js/approval-modal.js?v=4"></script>

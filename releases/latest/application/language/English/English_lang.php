@@ -1131,3 +1131,4 @@ $lang['tills_add'					] = 		'Add Till';
 $lang['tills_edit'					] = 		'Edit Till';
 $lang['tills_delete'					] = 		'Delete Till';
 $lang['tills_view'					] = 		'View Tills';
+$lang['this_is_a_computer_generated_invoice'] = 'This is a computer-generated invoice.';

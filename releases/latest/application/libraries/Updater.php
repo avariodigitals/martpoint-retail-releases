@@ -832,7 +832,9 @@ subscription to receive updates.';
             }
             $this->touchAutoCheck('status-feed.stamp');
             $url = $this->getSitesetting('status_feed_url');
-            if ($url === '') {
+            // Installs before 4.0.9.390 saved the retired /status/feed address,
+            // which 404s and filled every log with an error each check.
+            if ($url === '' || preg_match('~^https?://(www\.)?martpoint\.com\.ng/status/feed/?$~i', $url)) {
                 $url = 'https://www.martpoint.com.ng/api/status';
             }
             $resp = $this->httpGet($url, 6);
@@ -3396,6 +3398,11 @@ subscription to receive updates.';
                 return $data;
             }
             $lastError = $this->httpLastDetail ?: 'unknown';
+            // A missing or refused address will not change in seconds: retrying a
+            // 4xx only triples the requests and holds the PHP worker for 3s more.
+            if (preg_match('/^HTTP\/?[0-9.]*\s*(4\d\d)\b/', $lastError, $m) && !in_array((int) $m[1], [408, 425, 429], true)) {
+                break;
+            }
             if ($attempts < $maxAttempts) {
                 sleep(min($attempts, 3)); // Backoff: 1s, 2s, 3s
             }

@@ -1084,3 +1084,4 @@ $lang['create_variant' ] = 'Crear variante';
 $lang['sales_return_payments' ] = 'Pagos de devolución de ventas';
 $lang['sales_return_payments_report' ] = 'Informe de pagos de devolución de ventas';
 $lang['currency_codes' ] = 'Códigos de moneda';
+$lang['this_is_a_computer_generated_invoice'] = 'Esta es una factura generada por computadora.';

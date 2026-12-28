@@ -738,7 +738,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
 
   <script src="<?= $theme_link; ?>plugins/jQuery/jquery-2.2.3.min.js"></script>
   <script src="<?= $theme_link; ?>plugins/select2/select2.min.js"></script>
-  <script src="<?= base_url('theme/js/customer_pricing.js'); ?>?v=1"></script>
+  <script src="<?= base_url('theme/js/customer_pricing.js'); ?>?v=2"></script>
   <script>
     var base_url = '<?= base_url(); ?>';
     var cart = [];
@@ -750,6 +750,9 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
     var lastWhatsAppUrl = '';
     var csrf_name = '<?= $this->security->get_csrf_token_name(); ?>';
     var csrf_hash = '<?= $this->security->get_csrf_hash(); ?>';
+    // Cashier shift: a payment needs an open shift when the store requires it.
+    var shiftRequired = <?= !empty($shift_required) ? 'true' : 'false'; ?>;
+    var openShiftId = <?= !empty($open_shift) ? (int)$open_shift->id : 0; ?>;
     var martpointPayEnabled = <?= !empty($martpoint_pay_enabled) ? 'true' : 'false'; ?>;
     var martpointPayProviders = <?= json_encode($martpoint_pay_providers ?? [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE); ?>;
     var mobileMartpointProvider = '';
@@ -1635,6 +1638,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       var customer_id = $('#customer_id').val();
       if(!customer_id){ showToast('Please select a customer', 'warning'); return; }
       if(cart.length === 0){ showToast('Please add at least one item', 'warning'); return; }
+      if(shiftRequired && !openShiftId){ openShiftSheet(); return; }
 
       selectedAction = action;
       $('#redeem_discount').val('0');
@@ -1952,6 +1956,13 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
             } else {
               window.location.href = res.redirect;
             }
+          } else if(res && res.shift_required){
+            $(btn).prop('disabled', false).text(original);
+            $('#payment_confirm, #payment_cancel').prop('disabled', false);
+            $('#payment_modal').removeClass('active');
+            openShiftId = 0;
+            shiftRequired = true;
+            openShiftSheet();
           } else if(res && res.approval_required){
             var wantAmount = mpDiscountAmountTotal();
             var alreadyRetried = (window.__mpApprovalRetryFor === wantAmount);
@@ -2213,6 +2224,46 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       $(this).closest('.modal').removeClass('active');
     });
 
+    function openShiftSheet(){
+      if(!$('#shift_modal').length){
+        showToast('Your shift must be open before taking payment. Ask a manager to give your role "Open / Close Cashier Shifts".', 'error');
+        return;
+      }
+      if($('#shift_till_id').length) initCustomSelect($('#shift_till_id'));
+      $('#shift_modal').addClass('active');
+    }
+
+    $(document).on('click', '#shift_open_btn', function(){
+      var $btn = $(this);
+      var amount = String($('#shift_opening_float').val() || '0').trim();
+      if(amount === '' || isNaN(Number(amount)) || Number(amount) < 0){
+        showToast('Enter the opening float as a number (0 or more).', 'warning');
+        return;
+      }
+      var data = { opening_float: amount, till_id: $('#shift_till_id').val() || '' };
+      data[csrf_name] = csrf_hash;
+      $btn.prop('disabled', true).text('Opening…');
+      $.ajax({
+        url: base_url + 'cashier_shifts/open', type: 'POST', data: data, dataType: 'json', timeout: 20000,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        success: function(res){
+          if(res && res.status === 'success'){
+            openShiftId = Number(res.shift_id) || 0;
+            $('#shift_modal').removeClass('active');
+            showToast('Shift ' + (res.shift_code || '') + ' is open. You can take payments now.', 'success');
+          } else {
+            showToast((res && res.message) || 'Could not open the shift.', 'error');
+          }
+        },
+        error: function(xhr){
+          showToast(xhr.status === 0
+            ? 'You are offline. A shift can only be opened while connected.'
+            : ((typeof mpAjaxError === 'function') ? mpAjaxError(xhr, 'Could not open the shift.') : 'Could not open the shift.'), 'error');
+        },
+        complete: function(){ $btn.prop('disabled', false).text('Open shift'); }
+      });
+    });
+
     $(function(){
       if($('#mobileWarehouseSelect').length) initCustomSelect($('#mobileWarehouseSelect'), changeMobileWarehouse);
       loadCategories();
@@ -2244,6 +2295,33 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       <div id="unit_picker_body" style="display:flex; flex-direction:column; gap:10px;"></div>
     </div>
   </div>
+
+  <?php if(!empty($shift_required)): ?>
+  <div class="modal" id="shift_modal">
+    <div class="modal-box">
+      <button class="modal-close" type="button" aria-label="Close">&times;</button>
+      <h3 style="margin-bottom:8px;">Open your shift</h3>
+      <p style="color:var(--mp-muted);font-size:14px;line-height:1.5;margin:0 0 14px;">Count the cash in the drawer and enter it as your opening float. Every payment you take is then recorded on this shift's Z-report.</p>
+      <?php if(!empty($tills)): ?>
+      <div class="form-group">
+        <label for="shift_till_id">Till</label>
+        <select class="form-control" id="shift_till_id">
+          <?php foreach($tills as $till): ?>
+          <option value="<?= (int)$till->id ?>"><?= htmlspecialchars($till->till_name . (!empty($till->account_name) ? ' — ' . $till->account_name : '')) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <?php else: ?>
+      <p style="color:var(--mp-muted);font-size:13px;margin:0 0 14px;">No till is assigned to you, so the store's default cash account is used.</p>
+      <?php endif; ?>
+      <div class="form-group">
+        <label for="shift_opening_float">Opening float</label>
+        <input type="number" class="form-control" id="shift_opening_float" min="0" step="0.01" value="0" inputmode="decimal">
+      </div>
+      <button class="btn btn-primary" id="shift_open_btn" type="button">Open shift</button>
+    </div>
+  </div>
+  <?php endif; ?>
 
   <?php $this->load->view('mobile/bottom_nav', ['active' => ($active ?? 'sale')]); ?>
   <?php $this->load->view('mobile/mp_alert'); ?>

@@ -517,7 +517,7 @@
 </div>
 <!-- ./wrapper -->
 
-<script src="<?php echo $theme_link; ?>js/mp-offline-db.js?v=3"></script>
+<script src="<?php echo $theme_link; ?>js/mp-offline-db.js?v=6"></script>
 <script src="<?php echo $theme_link; ?>js/purchase.js?v=2"></script>
 <script src="<?php echo $theme_link; ?>js/ajaxselect/supplier_select_ajax.js"></script>  
 

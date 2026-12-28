@@ -44,7 +44,8 @@ class Demo_database_refresh {
             foreach((array)$files as$file){
                 if(!preg_match('/^[a-zA-Z0-9_.-]+\.sql$/D',$file))throw new RuntimeException('Unsafe runtime migration path.');
                 $path=$runtimeRoot.'/updates/migrations/'.$file;
-                if(!is_file($path)||!$execute->invoke($runner,$path))throw new RuntimeException('New workspace schema upgrade failed; the previous demo remains active.');
+                if(!is_file($path))throw new RuntimeException('New workspace schema upgrade failed: update file '.$file.' is missing from the demo runtime. Re-upload the release; the previous demo remains active.');
+                if(!$execute->invoke($runner,$path))throw new RuntimeException('New workspace schema upgrade failed in '.$file.' (the statement errors are logged just before this line); the previous demo remains active.');
             }
         }
         if(!$found)throw new RuntimeException('Runtime version is not registered.');

@@ -119,8 +119,7 @@ class Paystack_model extends CI_Model {
 		}
 		$rows = $this->db->where('enabled', 1)->get($this->table)->result();
 		foreach($rows as $row){
-			if(!empty($row->webhook_secret) && $sig !== ''
-				&& hash_equals(hash_hmac('sha512', $input, $row->webhook_secret), $sig)){
+			if($sig !== '' && $this->webhook_signature_valid($input, $row)){
 				return $row;
 			}
 		}
@@ -1174,8 +1173,26 @@ class Paystack_model extends CI_Model {
 	public function verify_webhook_signature($input, $secret_key)
 	{
 		$signature = isset($_SERVER['HTTP_X_PAYSTACK_SIGNATURE']) ? $_SERVER['HTTP_X_PAYSTACK_SIGNATURE'] : '';
-		if(empty($signature)) { return false; }
+		if(empty($signature) || !is_string($secret_key) || $secret_key === '') { return false; }
 		$computed = hash_hmac('sha512', $input, $secret_key);
 		return hash_equals($computed, $signature);
+	}
+
+	/**
+	 * Paystack signs every webhook (x-paystack-signature) with HMAC-SHA512 of
+	 * the raw body using the account's SECRET KEY — there is no separate
+	 * webhook secret. Older settings asked for an optional "Webhook Secret";
+	 * when it was empty or held anything else, every live webhook was refused.
+	 * The secret key is now the check; a saved webhook secret is still
+	 * accepted so existing setups keep working.
+	 */
+	public function webhook_signature_valid($input, $settings)
+	{
+		if(!$settings) { return false; }
+		foreach(array('secret_key', 'webhook_secret') as $field){
+			$key = isset($settings->{$field}) ? trim((string)$settings->{$field}) : '';
+			if($key !== '' && $this->verify_webhook_signature($input, $key)) { return true; }
+		}
+		return false;
 	}
 }

@@ -61,6 +61,15 @@ class Store_profile_model extends CI_Model {
 				? mp_get_store_pos_setting($q_id, 'weight_scale_mode', 'analog')
 				: 'analog';
 		}
+		// Cashier shifts: a till payment needs an open shift (on unless switched off).
+		$require_open_shift_post = $this->input->post('require_open_shift', TRUE);
+		$require_open_shift = ($require_open_shift_post === null || $require_open_shift_post === '')
+			? (function_exists('mp_get_store_setting') ? (int)mp_get_store_setting($q_id, 'pos', 'require_open_shift', 1) : 1)
+			: ((int)$require_open_shift_post === 1 ? 1 : 0);
+		$shift_close_signoff_post = $this->input->post('shift_close_signoff', TRUE);
+		$shift_close_signoff = ($shift_close_signoff_post === null || $shift_close_signoff_post === '')
+			? (function_exists('mp_get_store_setting') ? (int)mp_get_store_setting($q_id, 'pos', 'shift_close_signoff', 0) : 0)
+			: ((int)$shift_close_signoff_post === 1 ? 1 : 0);
 		$mrp_column = $this->input->post('mrp_column', TRUE);
 		$show_signature = $this->input->post('show_signature', TRUE);
 		$previous_balance_bit = $this->input->post('previous_balance_bit', TRUE);
@@ -337,6 +346,10 @@ class Store_profile_model extends CI_Model {
 				$this->db->trans_rollback();
 				return 'failed';
 			}
+			if(function_exists('mp_set_store_setting')){
+				mp_set_store_setting($q_id, 'pos', 'require_open_shift', $require_open_shift, 'int');
+				mp_set_store_setting($q_id, 'pos', 'shift_close_signoff', $shift_close_signoff, 'int');
+			}
 			if($this->db->table_exists('db_store_industry_settings') && !empty($industry_data)){
 				_mp_set_structured_setting($q_id, 'db_store_industry_settings', $industry_data);
 			}
@@ -398,6 +411,12 @@ class Store_profile_model extends CI_Model {
 			$details['weight_scale_mode'] = function_exists('mp_get_store_pos_setting')
 				? mp_get_store_pos_setting($id, 'weight_scale_mode', 'analog')
 				: 'analog';
+			$details['require_open_shift'] = function_exists('mp_get_store_setting')
+				? (int)mp_get_store_setting($id, 'pos', 'require_open_shift', 1)
+				: 1;
+			$details['shift_close_signoff'] = function_exists('mp_get_store_setting')
+				? (int)mp_get_store_setting($id, 'pos', 'shift_close_signoff', 0)
+				: 0;
 			return $details;
 		}
 	}

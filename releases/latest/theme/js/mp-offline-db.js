@@ -6,7 +6,7 @@ var MPOfflineDB = (function() {
   'use strict';
 
   var DB_NAME = 'MartPointOffline';
-  var DB_VERSION = 5;
+  var DB_VERSION = 6;
   var db = null;
 
   function openDatabase() {
@@ -14,7 +14,12 @@ var MPOfflineDB = (function() {
       if (db) { resolve(db); return; }
       var request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onerror = function() { reject(request.error); };
-      request.onsuccess = function() { db = request.result; resolve(db); };
+      request.onsuccess = function() {
+        db = request.result;
+        // Another tab upgrading the schema must not be blocked by this one.
+        db.onversionchange = function() { try { db.close(); } catch (e) {} db = null; };
+        resolve(db);
+      };
       request.onupgradeneeded = function(event) {
         var database = event.target.result;
         // Items store: caches autocomplete results
@@ -57,6 +62,12 @@ var MPOfflineDB = (function() {
           var holdStore = database.createObjectStore('holdInvoices', { keyPath: 'holdId', autoIncrement: true });
           holdStore.createIndex('reference_id', 'reference_id', { unique: false });
           holdStore.createIndex('timestamp', 'timestamp', { unique: false });
+        }
+        // POS products: full desktop-till product records, keyed per
+        // store + outlet so a shared device never mixes catalogues.
+        if (!database.objectStoreNames.contains('posProducts')) {
+          var posStore = database.createObjectStore('posProducts', { keyPath: 'key' });
+          posStore.createIndex('scope', 'scope', { unique: false });
         }
         // Metadata store
         if (!database.objectStoreNames.contains('meta')) {
@@ -127,6 +138,116 @@ var MPOfflineDB = (function() {
         var req = store.get(id);
         req.onsuccess = function() { resolve(req.result); };
         req.onerror = function() { reject(req.error); };
+      });
+    });
+  }
+
+  /* ─── POS PRODUCTS (desktop till catalogue) ─── */
+  function posProductSearchText(p) {
+    var parts = [p.name, p.sku, p.item_code, p.brand, p.variant_name, p.part_no, p.oem_ref, p.xref, p.category];
+    (p.selling_units || []).forEach(function(u) { if (u && u.barcode) parts.push(u.barcode); });
+    (p.batch_candidates || []).forEach(function(b) { if (b && b.barcode) parts.push(b.barcode); });
+    (p.barcodes || []).forEach(function(b) { if (b) parts.push(typeof b === 'string' ? b : b.barcode); });
+    return parts.filter(Boolean).join(' \u0001 ').toLowerCase();
+  }
+
+  function savePosProducts(scope, products) {
+    products = products || [];
+    if (!products.length) return Promise.resolve(0);
+    return openDatabase().then(function(database) {
+      return new Promise(function(resolve, reject) {
+        var tx = database.transaction('posProducts', 'readwrite');
+        var store = tx.objectStore('posProducts');
+        var now = Date.now();
+        products.forEach(function(p) {
+          if (!p || p.id === undefined || p.id === null) return;
+          store.put({
+            key: scope + ':' + p.id,
+            scope: scope,
+            id: Number(p.id),
+            name: String(p.name || ''),
+            category: String(p.category || 'Uncategorized'),
+            search: posProductSearchText(p),
+            product: p,
+            savedAt: now
+          });
+        });
+        tx.oncomplete = function() { resolve(products.length); };
+        tx.onerror = function() { reject(tx.error); };
+      });
+    });
+  }
+
+  /* Search the cached catalogue the way the till's server search does:
+   * name, SKU, code, brand, variant, part numbers and barcodes. An exact
+   * code/barcode hit is returned first so scanning keeps working. */
+  function searchPosProducts(scope, query, category, offset, limit) {
+    query = String(query || '').toLowerCase().trim();
+    category = category || 'All';
+    offset = Math.max(0, Number(offset) || 0);
+    limit = Math.max(1, Number(limit) || 40);
+    return openDatabase().then(function(database) {
+      return new Promise(function(resolve) {
+        var tx = database.transaction('posProducts', 'readonly');
+        var req = tx.objectStore('posProducts').index('scope').openCursor(IDBKeyRange.only(scope));
+        var exact = [];
+        var matches = [];
+        req.onsuccess = function(event) {
+          var cur = event.target.result;
+          if (!cur) {
+            var sortByName = function(a, b) { return a.name.localeCompare(b.name) || (a.id - b.id); };
+            exact.sort(sortByName); matches.sort(sortByName);
+            var all = exact.concat(matches);
+            resolve({
+              products: all.slice(offset, offset + limit).map(function(r) { return r.product; }),
+              has_more: all.length > offset + limit,
+              total: all.length
+            });
+            return;
+          }
+          var row = cur.value;
+          if (category === 'All' || row.category === category) {
+            if (!query) {
+              matches.push(row);
+            } else if (row.search.indexOf(query) !== -1) {
+              var tokens = row.search.split(' \u0001 ');
+              if (tokens.indexOf(query) !== -1) exact.push(row); else matches.push(row);
+            }
+          }
+          cur.continue();
+        };
+        req.onerror = function() { resolve({ products: [], has_more: false, total: 0 }); };
+      });
+    });
+  }
+
+  /* Drop products not refreshed by the latest full download (deleted or
+   * disabled on the server since). */
+  function prunePosProducts(scope, olderThan) {
+    return openDatabase().then(function(database) {
+      return new Promise(function(resolve, reject) {
+        var tx = database.transaction('posProducts', 'readwrite');
+        var req = tx.objectStore('posProducts').index('scope').openCursor(IDBKeyRange.only(scope));
+        var removed = 0;
+        req.onsuccess = function(event) {
+          var cur = event.target.result;
+          if (!cur) return;
+          if ((cur.value.savedAt || 0) < olderThan) { cur.delete(); removed++; }
+          cur.continue();
+        };
+        tx.oncomplete = function() { resolve(removed); };
+        tx.onerror = function() { reject(tx.error); };
+      });
+    });
+  }
+
+  function countPosProducts(scope) {
+    return openDatabase().then(function(database) {
+      return new Promise(function(resolve) {
+        var tx = database.transaction('posProducts', 'readonly');
+        var req = tx.objectStore('posProducts').index('scope').count(IDBKeyRange.only(scope));
+        req.onsuccess = function() { resolve(req.result || 0); };
+        req.onerror = function() { resolve(0); };
       });
     });
   }
@@ -506,8 +627,9 @@ var MPOfflineDB = (function() {
   function clearAll() {
     return openDatabase().then(function(database) {
       return new Promise(function(resolve, reject) {
-        var tx = database.transaction(['items', 'itemDetails', 'customers', 'suppliers', 'salesQueue', 'purchaseQueue', 'holdInvoices', 'meta'], 'readwrite');
+        var tx = database.transaction(['items', 'itemDetails', 'posProducts', 'customers', 'suppliers', 'salesQueue', 'purchaseQueue', 'holdInvoices', 'meta'], 'readwrite');
         tx.objectStore('items').clear();
+        tx.objectStore('posProducts').clear();
         tx.objectStore('itemDetails').clear();
         tx.objectStore('customers').clear();
         tx.objectStore('suppliers').clear();
@@ -529,6 +651,10 @@ var MPOfflineDB = (function() {
     getItemById: getItemById,
     saveItemDetails: saveItemDetails,
     getItemDetails: getItemDetails,
+    savePosProducts: savePosProducts,
+    searchPosProducts: searchPosProducts,
+    countPosProducts: countPosProducts,
+    prunePosProducts: prunePosProducts,
     saveCustomers: saveCustomers,
     searchCustomers: searchCustomers,
     getCustomerById: getCustomerById,

@@ -107,6 +107,10 @@
             <a href="javascript:refreshExpected();"><i class="fa fa-refresh"></i> Refresh expected values</a>
           </div>
         </div>
+        <div class="cs-close-guidance" id="cs-unsynced-warning" style="display:none;border-color:#fde68a;background:#fffbeb;color:#92400e;">
+          <i class="fa fa-exclamation-triangle" style="color:#d97706;"></i>
+          <div id="cs-unsynced-text"></div>
+        </div>
 
         <div class="cs-close-grid">
           <div class="cs-close-grid-head"><div>Payment method</div><div class="text-right">Expected</div><div class="text-right">Counted amount</div><div class="text-right">Variance</div></div>
@@ -140,7 +144,7 @@
             <textarea class="form-control" id="close_note" name="close_note" rows="3" placeholder="Add a note for the shift record"></textarea>
           </div>
           <div class="form-group" style="margin:0;">
-            <label for="manager_pin">Manager sign-off PIN <small>(only required if your store requires approval)</small></label>
+            <label for="manager_pin">Manager sign-off PIN <?= !empty($signoff_required) ? '<small class="text-danger">(required — a manager other than the cashier)</small>' : '<small>(optional)</small>'; ?></label>
             <div class="input-group">
               <span class="input-group-addon"><i class="fa fa-user-secret"></i></span>
               <input type="password" class="form-control" id="manager_pin" name="manager_pin" placeholder="Enter manager PIN when requested" autocomplete="off">
@@ -245,5 +249,15 @@ $("#close-btn").on("click", function(){
 });
 
 renderMethods();
+// Sales taken offline on this device are not on the server yet, so the
+// expected amounts would be short until they sync. Warn before counting.
+window.addEventListener('load', function(){
+  if(!window.MPOfflineDB || !MPOfflineDB.countPendingSales) return;
+  MPOfflineDB.countPendingSales().then(function(n){
+    if(!n) return;
+    $('#cs-unsynced-text').text(n + ' sale' + (n === 1 ? ' is' : 's are') + ' saved on this device but not yet synced to the server, so the expected amounts below do not include ' + (n === 1 ? 'it' : 'them') + '. Reconnect and open the POS to sync, then refresh expected values before closing.');
+    $('#cs-unsynced-warning').show();
+  }).catch(function(){});
+});
 </script>
 <script>$(".cashier-shift-close-active-li").addClass("active");</script>
