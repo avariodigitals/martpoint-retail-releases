@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.388",
+    "version": "4.0.9.389",
     "previous_version": "4.0.9.387",
-    "release_date": "2026-12-27",
+    "release_date": "2026-12-28",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -4921,8 +4921,8 @@
         },
         {
             "path": "application/views/demo_workspaces.php",
-            "hash": "4ac736d68d04323a5cac497bfe9812467478416b02c965b2412363d4f0df1a81",
-            "size": 8779
+            "hash": "20dd30d26137730389feb7eba5989779082c1df7af3d5830f96a62d22da2f409",
+            "size": 10991
         },
         {
             "path": "application/views/city-list.php",
@@ -7341,8 +7341,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "49aa937d462dbf93bbd7bf1ecac3445d9e539cf0152951356a3bc4d27c39ba94",
-            "size": 59709
+            "hash": "cdd388b40ce67e70feae8abaff4affb2f1c31c0cb3a57829c709fcac0a72fa1d",
+            "size": 59887
         },
         {
             "path": "application/config/routes.php",
@@ -8771,8 +8771,8 @@
         },
         {
             "path": "application/controllers/Demo_workspaces.php",
-            "hash": "c3e9a1116dcf21278fbfeb1671262bbcacd5a605c746ce3d3fd2b647256ba612",
-            "size": 12056
+            "hash": "faa6c613c2419c8a88ea80f0cf5e66c60f52af3511c0dcd564ef4c7870d8a297",
+            "size": 15166
         },
         {
             "path": "application/controllers/Printing_ops.php",
@@ -11241,8 +11241,8 @@
         },
         {
             "path": "application/libraries/Demo_workspace_registry.php",
-            "hash": "5ea6e7e6e8940a5e6a2ee851e14f14eedc2823be19dabe6b670f0be69c2c5555",
-            "size": 7888
+            "hash": "8a84fdeba21137e5f7e31ef7470ba3dd4757d68bf70b14dab35b9a5e2a0519a0",
+            "size": 10291
         },
         {
             "path": "application/libraries/Communication_contacts.php",
@@ -14006,7 +14006,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "5b839a1efb2f6bc927cf3cf0ca8659b7c83cfba928f81287714b4dddf2aa5d94",
+            "hash": "b1f153ce238fdc1df62130e9a6074f677b3c37631ca62b432026a14407bc5152",
             "size": 138085
         },
         {
@@ -21240,7 +21240,8 @@
         "4.0.9.385_demo_workspaces_partner_pos.sql",
         "4.0.9.386_demo_release_automation.sql",
         "4.0.9.387_demo_workspace_ux.sql",
-        "4.0.9.388_demo_fixture_collation_compat.sql"
+        "4.0.9.388_demo_fixture_collation_compat.sql",
+        "4.0.9.389_fresh_install_resumable_batches.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21250,6 +21251,6 @@
         "backups/",
         "demo-runs/"
     ],
-    "signature": "4ee1d8826264dd939e0246a1aafaf9fa2b52ab059604ac7fc9c96ca2eecf54ab4d10137fa6ef3a30eeb6c2a6ae3966d01e475d24d34d13ea74b65d4c40e18c08",
-    "changelog": "Release 4.0.9.388"
+    "signature": "ea9ffa9d48973869227922a43899df238095c66289715611da82992eb70973c3c0825d584cbdca6fd5a3df02f597d1c1f2456e19130d5a9448cdd9950fc1f10a",
+    "changelog": "Release 4.0.9.389"
 }

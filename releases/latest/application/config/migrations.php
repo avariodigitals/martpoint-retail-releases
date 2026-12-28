@@ -872,4 +872,6 @@ return [
 	'4.0.9.387v' => '4.0.9.387_demo_workspace_ux.sql',
 	// Re-map the starter snapshot's MySQL 8 collation for shared MySQL 5.7 hosts.
 	'4.0.9.388v' => '4.0.9.388_demo_fixture_collation_compat.sql',
+	// Fresh installs resume exactly and apply migrations; demo workspaces prepare after the launcher is answered.
+	'4.0.9.389v' => '4.0.9.389_fresh_install_resumable_batches.sql',
 ];

@@ -68,6 +68,28 @@ class Demo_workspaces extends MY_Controller {
             else { $data['content']=$this->load->view('demo_workspaces',$data,true); $this->load->view('mp_layout',$data); }
         } catch (Throwable $e) { show_error(htmlspecialchars($e->getMessage(),ENT_QUOTES,'UTF-8'),403); }
     }
+    /**
+     * Answer the browser now and keep running. Preparing a workspace (runtime
+     * extraction, cPanel database, starter import, schema upgrade) can outlast
+     * the host's or proxy's request limit; the launcher then saw only
+     * "The connection was interrupted", and its reload started another build.
+     */
+    private function respondEarly(array $payload) {
+        $body=json_encode($payload);
+        while (ob_get_level()>0) @ob_end_clean(); // CI would hold it until exit
+        if (!headers_sent()) {
+            http_response_code(202);
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            header('Content-Encoding: none');
+            header('Content-Length: '.strlen($body));
+            header('Connection: close');
+        }
+        echo $body;
+        @flush();
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+        elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+    }
     public function start() {
         $this->output->set_content_type('application/json')->set_header('Cache-Control: no-store');
         try {
@@ -83,16 +105,46 @@ class Demo_workspaces extends MY_Controller {
             $provisioner->preflight($industry);
             $expected=(string)($this->config->item('demo_workspace_id') ?: $this->input->post('generation',true));
             $run=$registry->reserve($owner,$industry,$expected,(int)($settings['max_runs'] ?? 20));
-            try {
-                $details=$run['status']==='ready' ? $run : $provisioner->build($run);
-                $ticket=$registry->ready($run['id'],$run['status']==='ready' ? array() : $details);
+            if ($run['status']==='ready') {
+                $ticket=$registry->ready($run['id'],array());
+                $redirect=$run['url'].'index.php/demo_workspaces/enter?ticket='.rawurlencode($ticket);
+                $this->output->set_output(json_encode(array('status'=>'success','redirect'=>$redirect,'csrf_hash'=>$this->security->get_csrf_hash())));
+                return;
             }
-            catch (Throwable $e) { $registry->fail($run['id']); throw $e; }
-            $redirect=$details['url'].'index.php/demo_workspaces/enter?ticket='.rawurlencode($ticket);
-            $this->output->set_output(json_encode(array('status'=>'success','redirect'=>$redirect,'csrf_hash'=>$this->security->get_csrf_hash())));
+            // The launcher polls status() with the same form lineage (owner).
+            $this->respondEarly(array('status'=>'building','csrf_hash'=>$this->security->get_csrf_hash()));
+            try {
+                $registry->ready($run['id'],$provisioner->build($run));
+            } catch (Throwable $e) {
+                $registry->fail($run['id'],$e->getMessage());
+                log_message('error','Demo workspace build failed: '.$e->getMessage());
+            }
+            exit;
         } catch (Throwable $e) {
             log_message('error','Demo workspace start failed: '.$e->getMessage());
             $this->output->set_status_header(409)->set_output(json_encode(array('status'=>'error','message'=>$e->getMessage(),'csrf_hash'=>$this->security->get_csrf_hash())));
+        }
+    }
+    /** Read-only progress of the workspace a launcher form started (GET: no CSRF state to go stale). */
+    public function status() {
+        $this->output->set_content_type('application/json')->set_header('Cache-Control: no-store');
+        try {
+            list($settings,$registry)=$this->services();
+            $owner=$this->owner($settings,(string)$this->input->get('lineage',true));
+            if (session_status()===PHP_SESSION_ACTIVE) session_write_close();
+            $run=$registry->poll($owner,(string)$this->input->get('industry',true));
+            if (!$run) {
+                $this->output->set_status_header(404)->set_output(json_encode(array('status'=>'none','message'=>'This demo was not started. Reload the page and start it again.')));
+            } elseif ($run['status']==='building') {
+                $this->output->set_output(json_encode(array('status'=>'building','elapsed'=>max(0,time()-(int)$run['created']))));
+            } elseif ($run['status']==='failed') {
+                $this->output->set_status_header(409)->set_output(json_encode(array('status'=>'error','message'=>($run['error'] ?? '') !== '' ? $run['error'] : 'We could not prepare this demo. Your current demo is still available. Please contact the demo operator.')));
+            } else {
+                $ticket=$registry->ready($run['id'],array());
+                $this->output->set_output(json_encode(array('status'=>'success','redirect'=>$run['url'].'index.php/demo_workspaces/enter?ticket='.rawurlencode($ticket))));
+            }
+        } catch (Throwable $e) {
+            $this->output->set_status_header(409)->set_output(json_encode(array('status'=>'error','message'=>$e->getMessage())));
         }
     }
     public function enter() {

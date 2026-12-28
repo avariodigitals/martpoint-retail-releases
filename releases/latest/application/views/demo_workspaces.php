@@ -51,14 +51,40 @@ function applyMode(){if(preparing)return;var mobile=mode.matches;if(mobile!==<?=
 if(mode.addEventListener)mode.addEventListener('change',applyMode);else mode.addListener(applyMode);applyMode();
 var form=document.getElementById('demo-workspace-form'),status=document.getElementById('demo-workspace-status'),button=form.querySelector('button[type="submit"]');
 form.querySelectorAll('input[name="industry"]').forEach(function(input){input.addEventListener('change',function(){form.querySelectorAll('.demo-industry-card').forEach(function(card){card.classList.toggle('is-selected',card.contains(input)&&input.checked);});});});
+var statusUrl=<?= json_encode(base_url('demo_workspaces/status')); ?>;
+function show(kind,text){status.className='demo-status is-visible is-'+kind;status.textContent=text;}
+function finish(){preparing=false;button.disabled=false;applyMode();}
+// A non-JSON body (a host 502/504 page, a login redirect) is reported with its
+// HTTP status instead of being mistaken for a dropped connection.
+async function readJson(response){var text=await response.text();try{return JSON.parse(text);}catch(e){var err=new Error('HTTP '+response.status);err.http=response.status;throw err;}}
 form.addEventListener('submit',async function(event){
-event.preventDefault();preparing=true;button.disabled=true;status.className='demo-status is-visible is-loading';status.textContent='Preparing '+(form.querySelector('input[name="industry"]:checked')?.closest('label').querySelector('strong').textContent||'your demo')+'. This can take a minute. Keep this page open.';
-try{var response=await fetch(form.action,{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}}),result=await response.json();
+event.preventDefault();preparing=true;button.disabled=true;
+var picked=form.querySelector('input[name="industry"]:checked'),label=picked?.closest('label').querySelector('strong').textContent||'your demo',industry=picked?picked.value:'';
+var lineage=form.querySelector('input[name="lineage"]').value,started=Date.now();
+show('loading','Preparing '+label+'. This can take a few minutes. Keep this page open.');
+function done(result){
+if(result.status==='success'&&result.redirect){show('success','Your demo is ready. Opening it now…');location.assign(result.redirect);return true;}
+return false;}
+// The workspace is prepared on the server after the first reply, so a lost
+// reply or a host timeout is not a failure: keep asking with the SAME form
+// (lineage), which recovers the same build instead of starting another.
+async function poll(misses){
+if(Date.now()-started>20*60*1000){show('error','Preparation is taking longer than expected. Your current demo is still available. Reload this page to check, or contact the demo operator.');finish();return;}
+var result,response;
+try{response=await fetch(statusUrl+'?lineage='+encodeURIComponent(lineage)+'&industry='+encodeURIComponent(industry),{credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'},cache:'no-store'});result=await readJson(response);}
+catch(error){if(misses<15){setTimeout(function(){poll(misses+1);},5000);return;}show('error','The connection to the demo server keeps dropping ('+(error.message||'network error')+'). Your current demo is still available. Reload this page to check whether it finished.');finish();return;}
+if(done(result))return;
+if(result.status==='building'){var secs=Math.round((Date.now()-started)/1000);show('loading','Preparing '+label+'… '+Math.floor(secs/60)+'m '+(secs%60)+'s. Keep this page open.');setTimeout(function(){poll(0);},4000);return;}
+if(result.status==='none'&&misses<3){setTimeout(function(){poll(misses+1);},4000);return;}
+show('error',result.message||'We could not prepare this demo. Your current demo is still available. Please contact the demo operator.');finish();}
+try{var response=await fetch(form.action,{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}}),result=await readJson(response);
 if(result.csrf_hash){var csrfName=form.querySelector('input[type="hidden"]').name;Array.from(document.getElementsByName(csrfName)).forEach(function(input){input.value=result.csrf_hash;});}
-if(response.ok&&result.status==='success'&&result.redirect){status.className='demo-status is-visible is-success';status.textContent='Your demo is ready. Opening it now…';location.assign(result.redirect);return;}
-status.className='demo-status is-visible is-error';status.textContent=result.message||'We could not prepare this demo. Your current demo is still available. Please contact the demo operator.';
-}catch(error){status.className='demo-status is-visible is-error';status.textContent='The connection was interrupted. Your current demo is still available. Reload this page before retrying.';}
-preparing=false;button.disabled=false;applyMode();
+if(done(result))return;
+if(result.status==='building'){setTimeout(function(){poll(0);},3000);return;}
+show('error',result.message||'We could not prepare this demo. Your current demo is still available. Please contact the demo operator.');finish();
+}catch(error){
+// The request may have reached the server and still be preparing the demo.
+show('loading','Still preparing '+label+'. Checking progress…');setTimeout(function(){poll(0);},4000);}
 });
 })();
 </script>

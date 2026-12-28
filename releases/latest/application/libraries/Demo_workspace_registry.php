@@ -32,6 +32,7 @@ class Demo_workspace_registry {
         return $this->locked(function (&$state) use ($owner,$industry,$expected,$maximum) {
             if (!preg_match('/^[a-f0-9]{64}$/D', $owner)) throw new RuntimeException('Invalid workspace owner.');
             if (($state['active'][$owner] ?? '') !== $expected) throw new RuntimeException('This demo changed in another window. Open the current demo before switching.');
+            self::expireStale($state);
             foreach ($state['runs'] as $pendingId=>$run) if ($run['owner'] === $owner && in_array($run['status'],array('building','ready'),true)) {
                 if ($run['status']==='ready' && $run['expires']<time()) {
                     $state['runs'][$pendingId]['status']='retired';$state['runs'][$pendingId]['retired_at']=time();continue;
@@ -58,9 +59,51 @@ class Demo_workspace_registry {
             return $ticket;
         });
     }
-    public function fail($id) {
-        $this->locked(function (&$state) use ($id) {
-            if (isset($state['runs'][$id]) && $state['runs'][$id]['status'] === 'building') $state['runs'][$id]['status']='failed';
+    /** Record a failed build and the user-safe reason the launcher shows. */
+    public function fail($id, $reason = '') {
+        $this->locked(function (&$state) use ($id,$reason) {
+            if (isset($state['runs'][$id]) && $state['runs'][$id]['status'] === 'building') {
+                $state['runs'][$id]['status']='failed';
+                $state['runs'][$id]['failed_at']=time();
+                if ($reason!=='') $state['runs'][$id]['error']=substr(preg_replace('/[\r\n\t]+/',' ',(string)$reason),0,300);
+            }
+        });
+    }
+    /**
+     * A build runs after the launcher's request has been answered. If the
+     * host ends PHP before it finishes, nothing marks it failed, and the
+     * owner would wait on a 'building' run forever. Past this age it is
+     * reported as failed; its resources stay quarantined for the operator.
+     */
+    const BUILD_STALE_SECONDS = 900;
+    private static function expireStale(array &$state) {
+        foreach ($state['runs'] as $id=>$run) {
+            if (($run['status'] ?? '')==='building' && (int)($run['created'] ?? 0) < time()-self::BUILD_STALE_SECONDS) {
+                $state['runs'][$id]['status']='failed';
+                $state['runs'][$id]['failed_at']=time();
+                $state['runs'][$id]['error']='Preparation stopped before it finished (the server ended it). Start the demo again; if it repeats, contact the demo operator.';
+            }
+        }
+    }
+    /**
+     * The owner's latest run of this industry, for the launcher to poll while
+     * it is prepared: building, ready, failed — or null if none was reserved.
+     * An expired ready run is retired, exactly as reserve() does.
+     */
+    public function poll($owner, $industry) {
+        return $this->locked(function (&$state) use ($owner,$industry) {
+            if (!preg_match('/^[a-f0-9]{64}$/D', $owner)) throw new RuntimeException('Invalid workspace owner.');
+            self::expireStale($state);
+            $latest=null;
+            foreach ($state['runs'] as $id=>$run) {
+                if ($run['owner']!==$owner || $run['industry']!==$industry || !in_array($run['status'],array('building','ready','failed'),true)) continue;
+                if ($latest===null || (int)$run['created']>=(int)$latest['created']) $latest=$run;
+            }
+            if ($latest && $latest['status']==='ready' && $latest['expires']<time()) {
+                $state['runs'][$latest['id']]['status']='retired';$state['runs'][$latest['id']]['retired_at']=time();
+                return null;
+            }
+            return $latest;
         });
     }
     public function activate($id, $ticket, callable $beforeCommit = null) {
