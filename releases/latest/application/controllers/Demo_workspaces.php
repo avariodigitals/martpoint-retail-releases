@@ -116,7 +116,8 @@ class Demo_workspaces extends MY_Controller {
             try {
                 $registry->ready($run['id'],$provisioner->build($run));
             } catch (Throwable $e) {
-                $registry->fail($run['id'],$e->getMessage());
+                // The build has already removed what it created; only then is it not counted.
+                $registry->fail($run['id'],$e->getMessage(),$provisioner->releasedAfterFailure());
                 log_message('error','Demo workspace build failed: '.$e->getMessage());
             }
             exit;
@@ -198,6 +199,11 @@ class Demo_workspaces extends MY_Controller {
             try { $provisioner->cleanup($run,$registry);$removed++; }
             catch(Throwable $e) { log_message('error','Demo cleanup '.$run['id'].': '.$e->getMessage()); }
         }
-        echo 'Removed '.$removed.' retired demo workspaces. Active demos were preserved.'.PHP_EOL;
+        $released=0;
+        foreach($registry->failed_release_candidates(time()) as $run) {
+            try { $provisioner->releaseQuarantined($run);$registry->mark_released($run['id']);$released++; }
+            catch(Throwable $e) { log_message('error','Demo failed-build release '.$run['id'].': '.$e->getMessage()); }
+        }
+        echo 'Removed '.$removed.' retired demo workspaces and '.$released.' failed builds. Active demos were preserved.'.PHP_EOL;
     }
 }

@@ -1,7 +1,7 @@
 {
     "version": "4.0.9.390",
     "previous_version": "4.0.9.389",
-    "release_date": "2026-12-28",
+    "release_date": "2026-12-29",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -8776,8 +8776,8 @@
         },
         {
             "path": "application/controllers/Demo_workspaces.php",
-            "hash": "faa6c613c2419c8a88ea80f0cf5e66c60f52af3511c0dcd564ef4c7870d8a297",
-            "size": 15166
+            "hash": "8756facf657386471207977ab81628a180b62c3b98260cfa5ce9605bf034459e",
+            "size": 15662
         },
         {
             "path": "application/controllers/Printing_ops.php",
@@ -11231,8 +11231,8 @@
         },
         {
             "path": "application/libraries/Demo_workspace_provisioner.php",
-            "hash": "094ac95f07e8301657238ea8dca7edee0ea1fc300853a70150622138e200c3b2",
-            "size": 19419
+            "hash": "5a0b9f67fb62af99a77a5cd5789f25e0bef88b0ebd34bc3802e9ce0d9265c23e",
+            "size": 22744
         },
         {
             "path": "application/libraries/Paypal_lib.php",
@@ -11246,8 +11246,8 @@
         },
         {
             "path": "application/libraries/Demo_workspace_registry.php",
-            "hash": "8a84fdeba21137e5f7e31ef7470ba3dd4757d68bf70b14dab35b9a5e2a0519a0",
-            "size": 10291
+            "hash": "fb8d629c452ee0903a17be638178e35ab4f7f6c1b944867567c3af02602a5b14",
+            "size": 11631
         },
         {
             "path": "application/libraries/Communication_contacts.php",
@@ -21257,6 +21257,6 @@
         "backups/",
         "demo-runs/"
     ],
-    "signature": "2b9f1b4176e0aa8c802e352512c91f9ecdcace1abffe2fee44a72ae669a0ab9475f2a83656daf469d24a397d257ce01e888ccecc024fdedf61faf317c393c00e",
+    "signature": "48807ce79c5f7a54872cade703751ec469479c65679c2e8d3eccb949d7f99a6312807db028457a181c649579ce5ffe39c84073199d5c08c61409b974f8e3f300",
     "changelog": "Release 4.0.9.390"
 }

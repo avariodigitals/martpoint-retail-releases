@@ -62,7 +62,55 @@ class Demo_workspace_provisioner {
         }
         return $result;
     }
+    /** Resources the current build() call created itself, for rollback if it fails. */
+    private $created=array();
+    private $released=false;
     public function build(array $run) {
+        $this->created=array();$this->released=false;
+        try { return $this->assemble($run); }
+        catch (Throwable $e) { $this->released=$this->releaseFailedBuild(); throw $e; }
+    }
+    /** After a failed build(): true when everything it had created was removed again. */
+    public function releasedAfterFailure() { return $this->released; }
+    /**
+     * Undo only what this build created. Its names come from a fresh random run id,
+     * and creation refuses an existing name, so this can never reach a demo in use.
+     */
+    private function releaseFailedBuild() {
+        $ok=true;
+        foreach (array('user'=>'delete_user','database'=>'delete_database') as $kind=>$action) {
+            if (empty($this->created[$kind])) continue;
+            try { $this->cpanel($action,array('name'=>$this->created[$kind])); }
+            catch (Throwable $e) { $ok=false; log_message('error','Demo rollback could not remove the failed build\'s MySQL '.$kind.': '.$e->getMessage()); }
+        }
+        if (!empty($this->created['directory']) && is_dir($this->created['directory']) && !is_link($this->created['directory'])) {
+            try { $this->removeDirectory($this->created['directory']); }
+            catch (Throwable $e) { $ok=false; log_message('error','Demo rollback could not remove the failed build folder: '.$e->getMessage()); }
+        }
+        $this->created=array();
+        return $ok;
+    }
+    /**
+     * A failed build the host stopped before it could roll back (marked failed by the
+     * registry). Removes its exact database, user and folder if they exist, checked
+     * against cPanel's own lists. Returns true when nothing of it remains.
+     */
+    public function releaseQuarantined(array $run) {
+        $id=$run['id'] ?? '';
+        if (($run['status'] ?? '')!=='failed' || !preg_match('/^[a-f0-9]{32}$/D',$id)) throw new RuntimeException('Only failed demo builds can be released.');
+        $prefix=$this->settings['database_prefix'] ?? $this->settings['cpanel']['user'].'_';
+        $userLimit=(int)($this->settings['mysql_username_limit'] ?? 16);
+        $database=$prefix.'mpd_'.substr($id,0,20);
+        $username=$prefix.'d'.substr($id,0,$userLimit-strlen($prefix)-1);
+        $databases=array();foreach(($this->cpanel('list_databases',array())['data'] ?? array()) as $row) if (isset($row['database'])) $databases[]=$row['database'];
+        $users=array();foreach(($this->cpanel('list_users',array())['data'] ?? array()) as $row) if (isset($row['user'])) $users[]=$row['user'];
+        if (in_array($username,$users,true)) $this->cpanel('delete_user',array('name'=>$username));
+        if (in_array($database,$databases,true)) $this->cpanel('delete_database',array('name'=>$database));
+        $root=realpath($this->settings['document_root']);$directory=$root.'/demo-runs/'.$id;
+        if ($root && is_dir($directory) && !is_link($directory) && realpath($directory)===$directory) $this->removeDirectory($directory);
+        return true;
+    }
+    private function assemble(array $run) {
         $id=$run['id']; $industry=$run['industry'];
         if (!preg_match('/^[a-f0-9]{32}$/D',$id) || !isset($this->settings['fixtures'][$industry])) throw new RuntimeException('This industry is not available for demonstrations.');
         $fixture=$this->settings['fixtures'][$industry];
@@ -75,6 +123,7 @@ class Demo_workspace_provisioner {
         if (is_link($runRoot) || realpath($runRoot)!==$runRoot) throw new RuntimeException('Invalid demo directory.');
         $destination=$runRoot.'/'.$id;
         if (!mkdir($destination,0755)) throw new RuntimeException('Demo directory already exists.');
+        $this->created['directory']=$destination;
         // A failed build remains quarantined and is never selected as active.
         file_put_contents($destination.'/.htaccess',"Require all denied\n");
         $zip=new ZipArchive();
@@ -113,7 +162,9 @@ class Demo_workspace_provisioner {
         $password=bin2hex(random_bytes(24));
         // Existing resources are errors, not candidates for resetting.
         $this->cpanel('create_database',array('name'=>$database));
+        $this->created['database']=$database;
         $this->cpanel('create_user',array('name'=>$username,'password'=>$password));
+        $this->created['user']=$username;
         $this->cpanel('set_privileges_on_database',array('user'=>$username,'database'=>$database,'privileges'=>'ALL PRIVILEGES'));
         $db=$this->connect($database,$username,$password);
         try {

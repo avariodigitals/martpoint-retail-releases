@@ -41,7 +41,8 @@ class Demo_workspace_registry {
                 throw new RuntimeException('A demo is already being prepared. Retry the same industry to recover its invitation.');
             }
             // No automatic reclamation: never erase an ongoing demonstration.
-            $allocated=array_filter($state['runs'],function($run){return $run['status']!=='deleted';});
+            // A failed build whose leftovers were removed holds nothing, so it is not counted.
+            $allocated=array_filter($state['runs'],function($run){return $run['status']!=='deleted' && !($run['status']==='failed' && !empty($run['resources_released']));});
             if (count($allocated) >= $maximum) throw new RuntimeException('Demo capacity reached. Ask the operator to add capacity or retire completed runs.');
             $id = bin2hex(random_bytes(16));
             $state['runs'][$id] = array('id'=>$id,'owner'=>$owner,'industry'=>$industry,'previous'=>$expected,'status'=>'building','created'=>time());
@@ -60,11 +61,13 @@ class Demo_workspace_registry {
         });
     }
     /** Record a failed build and the user-safe reason the launcher shows. */
-    public function fail($id, $reason = '') {
-        $this->locked(function (&$state) use ($id,$reason) {
+    /** $released: the build already removed everything it created, so it frees its capacity. */
+    public function fail($id, $reason = '', $released = false) {
+        $this->locked(function (&$state) use ($id,$reason,$released) {
             if (isset($state['runs'][$id]) && $state['runs'][$id]['status'] === 'building') {
                 $state['runs'][$id]['status']='failed';
                 $state['runs'][$id]['failed_at']=time();
+                if ($released===true) $state['runs'][$id]['resources_released']=true;
                 if ($reason!=='') $state['runs'][$id]['error']=substr(preg_replace('/[\r\n\t]+/',' ',(string)$reason),0,300);
             }
         });
@@ -137,6 +140,20 @@ class Demo_workspace_registry {
         $this->locked(function (&$state) use ($owner,$id) {
             if (($state['active'][$owner] ?? '')!==$id || $id==='') throw new RuntimeException('This demo has already changed.');
             $state['runs'][$id]['status']='retired';$state['runs'][$id]['retired_at']=time();unset($state['active'][$owner]);
+        });
+    }
+    /** Failed builds still holding resources (for example stopped by the host), an hour after failing. */
+    public function failed_release_candidates($now) {
+        return $this->locked(function (&$state) use ($now) {
+            self::expireStale($state);
+            return array_values(array_filter($state['runs'],function($run)use($now,$state){return $run['status']==='failed' && empty($run['resources_released']) && (int)($run['failed_at'] ?? $now)<=$now-3600 && !in_array($run['id'],$state['active'],true);}));
+        });
+    }
+    public function mark_released($id) {
+        $this->locked(function (&$state) use ($id) {
+            $run=$state['runs'][$id] ?? null;
+            if (!$run || $run['status']!=='failed' || in_array($id,$state['active'],true)) throw new RuntimeException('Only failed demo builds can be released.');
+            $state['runs'][$id]['resources_released']=true;$state['runs'][$id]['released_at']=time();
         });
     }
     public function cleanup_candidates($now) {
