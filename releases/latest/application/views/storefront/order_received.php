@@ -277,11 +277,12 @@ $hasBuyerEmail = filter_var($buyerEmail, FILTER_VALIDATE_EMAIL)
       </div>
       <?php if((float)($order->transaction_tax_amount??$order->tax_amount??0)>0): ?><div class="sf-row"><span class="label">Tax</span><span class="value"><?= $cur . number_format($order->transaction_tax_amount??$order->tax_amount, 2); ?><?= ($order->tax_mode_snapshot??'')==='inclusive'?' (included)':''; ?></span></div><?php endif; ?>
       <div class="sf-row">
-        <span class="label">Delivery Fee</span>
+        <?php $isPickupOrder = mp_order_is_pickup($order); ?>
+        <span class="label"><?= $isPickupOrder ? 'Pickup' : 'Delivery Fee'; ?></span>
         <span class="value"><?php
           if(!empty($order->delivery_quote_pending)) echo 'To be confirmed';
           elseif($order->delivery_fee > 0) echo $cur . number_format($order->transaction_delivery_fee ?? $order->delivery_fee, 2);
-          else echo 'Free';
+          else echo $isPickupOrder ? 'Collect from the store' : 'Free';
         ?></span>
       </div>
       <div class="sf-row total">

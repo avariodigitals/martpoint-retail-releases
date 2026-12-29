@@ -768,8 +768,9 @@ function updateShipSummary(subtotal){
     if(fee>0||selectedShippingMethod||selectedCityIdx>=0){
       row.style.display='flex';
       const lbl=row.querySelector('span');
-      if(lbl) lbl.textContent=(cityShipMode&&selectedCityIdx>=0&&!PICKUP_METHODS.some(m=>m.name===selectedShippingMethod))?'Delivery ('+(CITY_SHIPPING[selectedCityIdx].city||CITY_SHIPPING[selectedCityIdx].state||CITY_SHIPPING[selectedCityIdx].country||'Other areas')+')':'Shipping';
-      document.getElementById('summary-shipping').textContent=(fee>0?formatMoney(fee):(selectedShipIsQuote()?'Quoted after order':(selectedCityIdx>=0||selectedShippingMethod?'Free':'—')));
+      const isPickupChoice=!!selectedShippingMethod&&(PICKUP_METHODS.some(m=>m.name===selectedShippingMethod)||/pick[\s_-]*up|collect/i.test(selectedShippingMethod));
+      if(lbl) lbl.textContent=isPickupChoice?'Pickup':(cityShipMode&&selectedCityIdx>=0&&!PICKUP_METHODS.some(m=>m.name===selectedShippingMethod))?'Delivery ('+(CITY_SHIPPING[selectedCityIdx].city||CITY_SHIPPING[selectedCityIdx].state||CITY_SHIPPING[selectedCityIdx].country||'Other areas')+')':'Shipping';
+      document.getElementById('summary-shipping').textContent=(fee>0?formatMoney(fee):(selectedShipIsQuote()?'Quoted after order':(isPickupChoice?'Collect from the store':(selectedCityIdx>=0||selectedShippingMethod?'Free':'—'))));
     }
     else { row.style.display='none'; }
   }
@@ -979,7 +980,7 @@ async function placeOrder(methodOverride, whatsappChoiceConfirmed){
     cartData.forEach(i=>{ msg+=i.qty+' x '+i.name+' — '+formatMoney(sfCartLineTotal(i))+'\n'; (i.addons||[]).forEach(addon=>{msg+='   + '+addon.qty+' x '+addon.name+'\n';}); total+=sfCartLineTotal(i); });
     const shipFee=getShipFee();
     msg+='\nSubtotal: '+formatMoney(total);
-    if(selectedShippingMethod){ msg+='\nShipping: '+selectedShippingMethod+(shipFee>0?' ('+formatMoney(shipFee)+')':(selectedShipIsQuote()?' (fee quoted by store)':' (Free)')); } else if(cityShipMode&&selectedCityIdx>=0){ const z=CITY_SHIPPING[selectedCityIdx]; msg+='\nDelivery Area: '+(z.city||z.state||z.country||'Other areas')+(shipFee>0?' ('+formatMoney(shipFee)+')':' (Free)'); }
+    if(selectedShippingMethod){ msg+='\nShipping: '+selectedShippingMethod+(shipFee>0?' ('+formatMoney(shipFee)+')':(selectedShipIsQuote()?' (fee quoted by store)':(/pick[\s_-]*up|collect/i.test(selectedShippingMethod)?' (customer collects)':' (Free)'))); } else if(cityShipMode&&selectedCityIdx>=0){ const z=CITY_SHIPPING[selectedCityIdx]; msg+='\nDelivery Area: '+(z.city||z.state||z.country||'Other areas')+(shipFee>0?' ('+formatMoney(shipFee)+')':' (Free)'); }
     msg+='\nTotal: '+formatMoney(total+shipFee); msg+='\n\nName: '+name; msg+='\nPhone: '+phone;
     if(email) msg+='\nEmail: '+email; if(address) msg+='\nAddress: '+address; if(selectedShippingMethod) msg+='\nShipping Method: '+selectedShippingMethod; if(sDate) msg+='\nService Date: '+sDate; if(sTime) msg+='\nService Time: '+sTime; if(sNote) msg+='\nService Note: '+sNote; if(TABLE_NUMBER){ msg+='\nTable: '+TABLE_NUMBER; } if(OUTLETS.length>1){ const oc=OUTLETS.find(o=>o.id===selectedOutlet); if(oc){ msg+='\nOrdering from: '+oc.name; } } msg+='\n\nThank you.';
     const wnum='<?= preg_replace('/[^0-9]/', '', $settings->whatsapp_number ?? ''); ?>';

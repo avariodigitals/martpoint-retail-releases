@@ -72,6 +72,27 @@ class Email_service extends CI_Model {
 	 * @param array  $options        ['cc','bcc','reply_to','attachments']
 	 * @return array ['success' => bool, 'message' => string, 'log_id' => int|null]
 	 */
+	/**
+	 * Reword an order template for a pickup order: "Delivery: {delivery_fee}"
+	 * becomes "Pickup: {delivery_fee}" and "Delivery: {shipping_method}"
+	 * becomes "Collection: {shipping_method}". Returns [template, data].
+	 */
+	public static function pickupOrderTemplate($template, array $data){
+		$template = clone $template;
+		$rewritten = FALSE;
+		foreach(['html_body', 'text_body'] as $field){
+			$body = (string)($template->$field ?? '');
+			if($body === '') continue;
+			$new = preg_replace('/Delivery( fee)?:(\s*(?:<\/b>|<\/strong>)?\s*)\{delivery_fee\}/i', 'Pickup:$2{delivery_fee}', $body);
+			$new = preg_replace('/Delivery:(\s*(?:<\/b>|<\/strong>)?\s*)\{shipping_method\}/i', 'Collection:$1{shipping_method}', $new);
+			if($new !== $body){ $template->$field = $new; $rewritten = TRUE; }
+		}
+		if($rewritten && (string)($data['delivery_fee'] ?? '') === 'Pickup — collect from the store'){
+			$data['delivery_fee'] = 'Collect from the store';
+		}
+		return [$template, $data];
+	}
+
 	public function sendTemplate($templateKey, $to, array $data = [], array $options = []){
 		$this->load->library('messaging_client');
 		if($this->messaging_client->managed() && Messaging_pricing::platformTemplate($templateKey)){
@@ -95,6 +116,12 @@ class Email_service extends CI_Model {
 				'message' => "Template '{$templateKey}' is disabled. Skipped.",
 				'log_id'  => NULL
 			];
+		}
+
+		// A pickup order is collected, not delivered: say so instead of "Delivery: Free",
+		// including in store-customised copies of the order templates.
+		if(!empty($data['is_pickup']) && in_array($templateKey, ['online_order_owner', 'online_order_customer'], true)){
+			list($template, $data) = self::pickupOrderTemplate($template, $data);
 		}
 
 		// Parse placeholders

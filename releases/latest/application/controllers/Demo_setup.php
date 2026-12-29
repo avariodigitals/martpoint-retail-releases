@@ -50,7 +50,9 @@ class Demo_setup extends MY_Controller {
             }
             if(empty($settings['fixtures']))throw new RuntimeException('Attach the supplied demo starter ZIP once.');
             require_once APPPATH.'libraries/Demo_runtime_builder.php';require_once APPPATH.'libraries/Demo_workspace_provisioner.php';
+            $settings['restore_migrations']=function(array $files){$this->load->library('Updater');return $this->updater->restoreMigrationFiles($files);};
             $settings['runtime']=Demo_runtime_builder::prepare($settings);
+            unset($settings['restore_migrations']);
             $provisioner=new Demo_workspace_provisioner($settings);$limits=$provisioner->checkHosting();
             if(isset($old['database_prefix'])&&$old['database_prefix']!==$limits['database_prefix'])throw new RuntimeException('The hosting database prefix changed. Ask the operator to migrate existing demo resources first.');
             $settings=array_merge($settings,$limits);$provisioner=new Demo_workspace_provisioner($settings);

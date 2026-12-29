@@ -136,7 +136,7 @@ class Storefront_order_email_model extends CI_Model {
 			'shipping_method'=>$order->shipping_method?:'N/A','order_items'=>$this->itemsHtml($emailItems,$currency),
 			'order_items_text'=>implode('',array_map(function($item)use($currency){return '- '.$item['item_name'].' x'.$item['qty'].' = '.$currency.' '.number_format((float)$item['total_price'],2)."\n";},$emailItems)),
 			'subtotal'=>$currency.' '.number_format($sub,2),'tax_amount'=>$tax>0?$currency.' '.number_format($tax,2):'None',
-			'delivery_fee'=>$shipping>0?$currency.' '.number_format($shipping,2):'Free','grand_total'=>$currency.' '.number_format($total,2),
+			'delivery_fee'=>$shipping>0?$currency.' '.number_format($shipping,2):(mp_order_is_pickup($order)?'Pickup — collect from the store':'Free'),'is_pickup'=>mp_order_is_pickup($order)?'1':'','grand_total'=>$currency.' '.number_format($total,2),
 			'order_link'=>mp_storefront_url($settings->store_slug??'','order_received/'.$order->order_code),
 			'dashboard_link'=>base_url('online_store/order_detail/'.(int)$order->id),'fulfilment_branch'=>'Store team',
 			'prescription_link'=>!empty($order->prescription_file)?base_url($order->prescription_file):'Not attached'

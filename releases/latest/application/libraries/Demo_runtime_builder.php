@@ -24,8 +24,19 @@ class Demo_runtime_builder {
         $required=array();
         foreach($registry as$files)foreach((array)$files as$file)$required[]='updates/migrations/'.$file;
         $missing=array();
-        foreach($required as$file)if(!is_file($root.'/'.$file)||!is_readable($root.'/'.$file))$missing[]=basename($file);
-        if($missing)throw new RuntimeException('The demo install is missing '.count($missing).' update file(s): '.implode(', ',array_slice($missing,0,5)).(count($missing)>5?', ...':'').'. Re-upload the release files, then try again. Existing demonstrations remain available.');
+        $findMissing=function()use($required,$root){$missing=array();foreach($required as$file)if(!is_file($root.'/'.$file)||!is_readable($root.'/'.$file))$missing[]=basename($file);return $missing;};
+        $missing=$findMissing();
+        // In-app updates run migrations without saving them, so fetch the gap
+        // from the same update channel instead of asking for a manual upload.
+        if($missing&&isset($settings['restore_migrations'])&&is_callable($settings['restore_migrations'])){
+            try{call_user_func($settings['restore_migrations'],$missing);}catch(Throwable $e){}
+            $missing=$findMissing();
+        }
+        if($missing){
+            $folder=$root.'/updates/migrations';
+            $found=is_dir($folder)?count(glob($folder.'/*.sql')?:array()):0;
+            throw new RuntimeException('The demo install is missing '.count($missing).' of '.count($required).' update file(s): '.implode(', ',array_slice($missing,0,5)).(count($missing)>5?', ...':'').'. Checked '.$folder.' ('.$found.' .sql files found) and could not download them from the update channel. Extract demo-update-files.zip in '.$root.', then try again. Existing demonstrations remain available.');
+        }
         $checkUpdate();$registryHash=hash_file('sha256',$root.'/application/config/migrations.php');
         $lock=fopen($private.'/runtime.lock','c');
         if (!$lock || !flock($lock,LOCK_EX)) throw new RuntimeException('Demo runtime preparation is busy.');

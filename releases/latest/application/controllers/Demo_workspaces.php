@@ -10,7 +10,9 @@ class Demo_workspaces extends MY_Controller {
         $settings['private_config_path']=$this->config->item('demo_private_config');
         if(!empty($settings['auto_runtime'])){
             require_once APPPATH.'libraries/Demo_runtime_builder.php';
+            $settings['restore_migrations']=function(array $files){$this->load->library('Updater');return $this->updater->restoreMigrationFiles($files);};
             $settings['runtime']=Demo_runtime_builder::prepare($settings);
+            unset($settings['restore_migrations']);
         }
         return array($settings,new Demo_workspace_registry($settings['state_dir']),new Demo_workspace_provisioner($settings));
     }

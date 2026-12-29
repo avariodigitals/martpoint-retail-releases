@@ -877,4 +877,8 @@ return [
 	// Offline desktop till, required open shift, phone close-shift, sign-off setting, Paystack webhook signatures.
 	'4.0.9.390v' => '4.0.9.390_offline_till_shift_controls.sql',
 	'4.0.9.391v' => '4.0.9.391_whatsapp_discount_approval_status.sql',
+	// Demo hub restores missing migration files from the update channel.
+	'4.0.9.392v' => '4.0.9.392_demo_migration_files_restore.sql',
+	// Pickup orders say Pickup instead of "Delivery: Free".
+	'4.0.9.393v' => '4.0.9.393_pickup_order_wording.sql',
 ];

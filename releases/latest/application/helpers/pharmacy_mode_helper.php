@@ -148,3 +148,13 @@ function mp_prescription_gate($storeId, $itemIds, $medicalNoteId = 0, $customerI
     }
     return $listless;
 }
+
+if (!function_exists('mp_order_is_pickup')) {
+    /** True when the customer collects the order instead of having it delivered. */
+    function mp_order_is_pickup($order) {
+        $order = (object)$order;
+        $type = strtolower(trim((string)($order->fulfilment_type ?? '')));
+        if ($type !== '') return $type === 'pickup';
+        return (bool)preg_match('/pick[\s_-]*up|collect/i', (string)($order->shipping_method ?? ''));
+    }
+}

@@ -421,7 +421,10 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
     if(row){
       if(fee > 0 || selectedShippingMethod || selectedCityIdx >= 0){
         row.style.display = 'flex';
-        document.getElementById('summary-shipping').textContent = fee > 0 ? formatMoney(fee) : 'Free';
+        const isPickupChoice = /pick[\s_-]*up|collect/i.test(selectedShippingMethod || '');
+        const shipLabel = row.querySelector('span');
+        if(shipLabel) shipLabel.textContent = isPickupChoice ? 'Pickup' : 'Shipping';
+        document.getElementById('summary-shipping').textContent = fee > 0 ? formatMoney(fee) : (isPickupChoice ? 'Collect from the store' : 'Free');
       } else {
         row.style.display = 'none';
       }
@@ -577,7 +580,7 @@ $mp_cart_outlets = !empty($outlets) && is_array($outlets) ? array_values($outlet
       const shipFee = getShippingFee();
       msg += '\nSubtotal: ' + formatMoney(total);
     if(selectedShippingMethod){
-        msg += '\nShipping: ' + selectedShippingMethod + (shipFee > 0 ? ' (' + formatMoney(shipFee) + ')' : ' (Free)');
+        msg += '\nShipping: ' + selectedShippingMethod + (shipFee > 0 ? ' (' + formatMoney(shipFee) + ')' : (/pick[\s_-]*up|collect/i.test(selectedShippingMethod) ? ' (customer collects)' : ' (Free)'));
       } else if(CITY_SHIPPING.length > 0 && selectedCityIdx >= 0){
         msg += '\nDelivery City: ' + CITY_SHIPPING[selectedCityIdx].city + (shipFee > 0 ? ' (' + formatMoney(shipFee) + ')' : ' (Free)');
       }

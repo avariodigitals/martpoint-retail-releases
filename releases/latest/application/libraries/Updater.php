@@ -3076,6 +3076,9 @@ subscription to receive updates.';
         if ($sql === null) {
             throw new Exception("Failed to fetch migration: {$migrationFile}");
         }
+        // Keep the file on disk too: the manifest never ships updates/migrations,
+        // and the demo hub builds new workspaces from the files found there.
+        $this->keepMigrationFile($migrationFile, $sql);
 
         $this->CI->db->trans_start();
         $statements = $this->splitSql($sql);
@@ -3460,6 +3463,102 @@ subscription to receive updates.';
         ]);
         $data = @file_get_contents($url, false, $ctx);
         return $data === false ? null : $data;
+    }
+
+    /**
+     * Download registered migration files that are missing from
+     * updates/migrations. In-app updates run each migration from the channel
+     * without saving it, so an install updated that way has none of the files
+     * released after it was first installed. Returns restored and failed names.
+     */
+    public function restoreMigrationFiles(array $files): array {
+        $restored = [];
+        $failed = [];
+        $channel = $this->getUpdateChannelUrl();
+        $ref = $this->resolveChannelRef($channel);
+        $todo = [];
+        foreach (array_unique($files) as $file) {
+            $file = (string) $file;
+            if (basename($file) !== $file || !preg_match('/^[A-Za-z0-9_.-]+\.sql$/D', $file)) {
+                $failed[] = $file;
+            } elseif (!is_file(FCPATH . 'updates/migrations/' . $file)) {
+                $todo[] = $file;
+            }
+        }
+        // Pinned to the channel commit first, then the moving path as a fallback.
+        $refs = $ref !== '' ? [$ref, ''] : [''];
+        foreach ($refs as $useRef) {
+            if (!$todo) break;
+            $urls = [];
+            foreach ($todo as $file) $urls[$file] = $this->channelFileUrl($channel, 'migrations/' . $file, $useRef);
+            $bodies = $this->httpGetMany($urls, 30);
+            $retry = [];
+            foreach ($todo as $file) {
+                if (isset($bodies[$file]) && $this->keepMigrationFile($file, $bodies[$file])) $restored[] = $file;
+                else $retry[] = $file;
+            }
+            $todo = $retry;
+        }
+        return ['restored' => $restored, 'failed' => array_merge($failed, $todo)];
+    }
+
+    /** Fetch several URLs, a few at a time. Returns key => body for each 2xx. */
+    protected function httpGetMany(array $urls, int $timeout, int $parallel = 12): array {
+        $out = [];
+        if (!function_exists('curl_multi_init')) {
+            foreach ($urls as $key => $url) {
+                $body = $this->httpGetOnce($url, $timeout);
+                if ($body !== null) $out[$key] = $body;
+            }
+            return $out;
+        }
+        foreach (array_chunk($urls, $parallel, true) as $chunk) {
+            $mh = curl_multi_init();
+            $handles = [];
+            foreach ($chunk as $key => $url) {
+                $ch = curl_init($url);
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_FOLLOWLOCATION => true,
+                    CURLOPT_TIMEOUT        => $timeout,
+                    CURLOPT_CONNECTTIMEOUT => min($timeout, 15),
+                    CURLOPT_SSL_VERIFYPEER => true,
+                    CURLOPT_SSL_VERIFYHOST => 2,
+                    CURLOPT_USERAGENT      => 'MartPointUpdater/1.0',
+                ]);
+                curl_multi_add_handle($mh, $ch);
+                $handles[$key] = $ch;
+            }
+            do {
+                $status = curl_multi_exec($mh, $running);
+                if ($running) curl_multi_select($mh, 1.0);
+            } while ($running && $status === CURLM_OK);
+            foreach ($handles as $key => $ch) {
+                $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $body = curl_multi_getcontent($ch);
+                if ($code >= 200 && $code < 300 && is_string($body)) $out[$key] = $body;
+                curl_multi_remove_handle($mh, $ch);
+                curl_close($ch);
+            }
+            curl_multi_close($mh);
+        }
+        return $out;
+    }
+
+    protected function keepMigrationFile(string $file, string $sql): bool {
+        if (basename($file) !== $file || !preg_match('/^[A-Za-z0-9_.-]+\.sql$/D', $file)) return false;
+        // An HTML error page served with 200 is not SQL.
+        $head = ltrim(substr($sql, 0, 200));
+        if ($head === '' || $head[0] === '<' || stripos($head, '<!doctype') !== false) return false;
+        $dir = FCPATH . 'updates/migrations';
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+        $path = $dir . '/' . $file;
+        if (is_file($path)) return true;
+        $tmp = $path . '.part' . bin2hex(random_bytes(4));
+        if (@file_put_contents($tmp, $sql) !== strlen($sql)) { @unlink($tmp); return false; }
+        @chmod($tmp, 0644);
+        if (!@rename($tmp, $path)) { @unlink($tmp); return false; }
+        return true;
     }
 
     protected function getUpdateChannelUrl(): string {
