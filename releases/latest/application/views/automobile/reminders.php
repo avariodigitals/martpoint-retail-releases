@@ -3,6 +3,7 @@
   $on = $cfg && (int) $cfg->enabled === 1;
   $emailOn = $cfg && (int) $cfg->email_enabled === 1;
   $smsOn = $cfg && (int) $cfg->sms_enabled === 1;
+  $whatsappOn = $cfg && (int) ($cfg->whatsapp_enabled ?? 0) === 1;
   $days = $cfg ? max(0, (int) $cfg->days_before) : 7;
 ?>
 <style>
@@ -19,7 +20,7 @@
   .veh-remind .mp-chk .s { font-size:12.5px; color:#6B7280; font-weight:400; }
   .veh-remind .mp-btn { display:inline-flex; align-items:center; gap:6px; padding:10px 22px; border-radius:8px; border:1px solid #D1D5DB; background:#fff; color:#374151; font-size:14px; font-weight:600; text-decoration:none; cursor:pointer; }
   .veh-remind .mp-btn.green { background:#10B981; border-color:#10B981; color:#fff; }
-  .veh-remind .mp-preview { background:#F9FAFB; border:1px dashed #D1D5DB; border-radius:10px; padding:12px 14px; font-size:13px; color:#374151; }
+  .veh-remind .mp-preview { display:block; margin-top:6px; background:#F9FAFB; border:1px dashed #D1D5DB; border-radius:10px; padding:12px 14px; font-size:13px; color:#374151; }
   .veh-remind .status-chip { display:inline-block; padding:4px 12px; border-radius:999px; font-size:13px; font-weight:700; }
   .veh-remind .status-chip.on { background:#D1FAE5; color:#065F46; }
   .veh-remind .status-chip.off { background:#F3F4F6; color:#6B7280; }
@@ -44,13 +45,13 @@
       <span class="status-chip <?= $on ? 'on' : 'off'; ?>"><?= $on ? 'On' : 'Off'; ?></span>
       <?php if ($on): ?>
         <span style="margin-left:10px;">
-          Email <?= $emailOn ? 'on' : 'off'; ?> · SMS <?= $smsOn ? 'on' : 'off'; ?> ·
+          WhatsApp <?= $whatsappOn ? 'on' : 'off'; ?> · Email <?= $emailOn ? 'on' : 'off'; ?> · SMS <?= $smsOn ? 'on' : 'off'; ?> ·
           reminding <b><?= (int) $due_count; ?></b> vehicle<?= $due_count === 1 ? '' : 's'; ?> due in the next <?= $days; ?> day(s)
         </span>
       <?php endif; ?>
     </p>
     <p class="text-muted" style="margin:0; font-size:13px;">
-      Reminders only go to customers whose vehicle has a <b>next due date</b> written on the service record — the date is always set by your staff, never guessed.
+      When a tyre sale names the vehicle, the next due date is filled in from the months below. For other work, staff set the date on the service record.
       Each vehicle is messaged once per due date; correcting the due date on the record re-arms it. Customers on your suppression list are never sent anything.
     </p>
   </div>
@@ -71,6 +72,22 @@
       <input type="number" name="days_before" id="rem-days" class="form-control" min="0" max="90" value="<?= (int) $days; ?>">
       <span class="text-muted" style="font-size:12px;">0 means the day the service falls due.</span>
     </div>
+    <?php if (isset($cfg->tyre_check_months)): ?>
+    <div class="form-group">
+      <label for="rem-check">Tyre check and rotation, months after the sale</label>
+      <input type="number" name="tyre_check_months" id="rem-check" class="form-control" min="0" max="60" value="<?= (int) $cfg->tyre_check_months; ?>">
+    </div>
+    <div class="form-group">
+      <label for="rem-replace">New tyres, months after the sale</label>
+      <input type="number" name="tyre_replace_months" id="rem-replace" class="form-control" min="0" max="120" value="<?= (int) $cfg->tyre_replace_months; ?>">
+      <span class="text-muted" style="font-size:12px;">0 turns that reminder off. A change applies to sales made from now on.</span>
+    </div>
+    <div class="mp-chk">
+      <input type="checkbox" name="whatsapp_enabled" value="1" <?= $whatsappOn && !empty($whatsapp_ready) ? 'checked' : ''; ?> <?= empty($whatsapp_ready) ? 'disabled' : ''; ?> id="rem-wa">
+      <div><label class="t" for="rem-wa">WhatsApp</label>
+        <div class="s"><?php if (!empty($whatsapp_ready)): ?>Sent from the WhatsApp number connected to this store. SMS is only used if WhatsApp fails.<?php else: ?>Automatic WhatsApp needs a connected WhatsApp number. Until then, send each message with one tap from <a href="<?= base_url('automobile/due'); ?>">Vehicles Due Back</a>.<?php endif; ?></div></div>
+    </div>
+    <?php endif; ?>
     <div class="mp-chk">
       <input type="checkbox" name="email_enabled" value="1" <?= $emailOn ? 'checked' : ''; ?> id="rem-mail">
       <div><label class="t" for="rem-mail">Email</label>

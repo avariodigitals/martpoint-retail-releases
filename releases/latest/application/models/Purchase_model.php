@@ -1564,8 +1564,9 @@ class Purchase_model extends CI_Model {
 			   <div class="mp-pi-advanced<?= $is_pharmacy_store ? ' expanded' : ''; ?>" id="row_<?=$rowcount;?>_batch">
                   <div class="mp-pi-advanced-grid">
                      <div class="mp-pi-field">
-                        <label>Batch/Lot</label>
-                        <input type="text" name="batch_lot_<?=$rowcount;?>" id="batch_lot_<?=$rowcount;?>" class="form-control" value="<?=$batch_lot;?>" placeholder="Batch/Lot">
+                        <?php $dot_entry = mp_vehicle_register_mode(); ?>
+                        <label><?= $dot_entry ? 'DOT code' : 'Batch/Lot'; ?></label>
+                        <input type="text" name="batch_lot_<?=$rowcount;?>" id="batch_lot_<?=$rowcount;?>" class="form-control" value="<?=$batch_lot;?>" placeholder="<?= $dot_entry ? 'Last 4 digits, e.g. 2324' : 'Batch/Lot'; ?>">
                      </div>
                      <div class="mp-pi-field">
                         <label>Barcode</label>

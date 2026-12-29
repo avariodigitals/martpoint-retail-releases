@@ -44,13 +44,13 @@
           <label>Stock rotation for dated batches</label>
           <?php
             $rotationMethod = strtoupper((string)($settings->rotation_method ?? 'MANUAL'));
-            $rotationLabels = ['MANUAL'=>'Manual — the clerk picks the batch','FEFO'=>'Earliest expiry first','FIFO'=>'Oldest received first'];
+            $rotationLabels = ['MANUAL'=>'Manual — the clerk picks the batch','FEFO'=>'Earliest expiry first','FIFO'=>'Oldest received first','DOT'=>'Oldest tyre first'];
           ?>
           <p class="mp-form-hint" style="margin-top:6px;">
             Current rule: <strong><?= htmlspecialchars($rotationLabels[$rotationMethod] ?? $rotationMethod); ?></strong>
             — change it under <a href="<?= base_url('business_profile/capabilities'); ?>">Business Profile → Capabilities → Stock rotation</a>.
           </p>
-          <p class="mp-form-hint">Automatic rotation requires purchase batches with correct received quantities, warehouse and expiry dates. Insufficient batch stock blocks the sale instead of guessing from total item stock.</p>
+          <?php if ($rotationMethod !== 'DOT'): ?><p class="mp-form-hint">Automatic rotation requires purchase batches with correct received quantities, warehouse and expiry dates. Insufficient batch stock blocks the sale instead of guessing from total item stock.</p><?php endif; ?>
         </div>
         <label style="display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer;margin-top:4px;">
           <input type="checkbox" id="email_alerts_enabled" name="email_alerts_enabled" value="1" <?= $settings->email_alerts_enabled ? 'checked' : ''; ?> style="width:18px;height:18px;accent-color:var(--mp-primary);">

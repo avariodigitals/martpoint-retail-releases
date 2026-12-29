@@ -293,7 +293,7 @@ if (!function_exists('mp_get_feature_sections')) {
             'counter'    => ['label'=>'Counter (POS)', 'blurb'=>'Switches that change what the till offers.'],
             'inventory'  => ['label'=>'Products & inventory', 'blurb'=>'How stock is recorded, packed and tracked.'],
             'pharmacy'   => ['label'=>'Pharmacy & dispensing', 'blurb'=>'Prescription checks and medicine safety.', 'families'=>['pharmacy']],
-            'rotation'   => ['label'=>'Stock rotation', 'blurb'=>'Choose which recorded batch is used when stock sells.', 'families'=>['pharmacy'], 'industries'=>['frozen_foods_retailer','supplements_wellness'], 'controls'=>['rotation_method']],
+            'rotation'   => ['label'=>'Stock rotation', 'blurb'=>'Choose which recorded batch is used when stock sells.', 'families'=>['pharmacy'], 'industries'=>['frozen_foods_retailer','supplements_wellness','tyre_shop'], 'controls'=>['rotation_method']],
             'clinical'   => ['label'=>'Clinic & patient care', 'blurb'=>'Patient records, episodes, plans and beds.', 'families'=>['clinical']],
             'services'   => ['label'=>'Services & appointments', 'blurb'=>'Work you book, quote and carry out for customers.', 'families'=>['services','clinical','beauty','auto']],
             'food'       => ['label'=>'Food & drink operations', 'blurb'=>'Kitchen, tables, tabs and service rounds.', 'families'=>['food']],
@@ -452,6 +452,12 @@ if (!function_exists('mp_get_rotation_methods')) {
      * so it is declared here and rendered as its own control.
      */
     function mp_get_rotation_methods() {
+        if ((mp_get_store_profile()['industry_type'] ?? '') === 'tyre_shop') {
+            return [
+                'DOT'    => ['label'=>'Oldest tyre first', 'blurb'=>'Each sale takes the tyre with the oldest DOT date. Tubes, parts and tyres without a DOT code sell as normal.'],
+                'MANUAL' => ['label'=>'Staff choose the DOT', 'blurb'=>'Nothing is taken off a DOT batch unless staff pick one at the counter.'],
+            ];
+        }
         return [
             'MANUAL' => ['label'=>'Manual — the clerk picks the batch', 'blurb'=>'Nothing is drawn from the batch ledger automatically. This is the safe default.'],
             'FEFO'   => ['label'=>'Earliest expiry first', 'blurb'=>'Sell the batch that expires soonest. Recommended once batch quantities match total stock.'],
@@ -475,6 +481,8 @@ if (!function_exists('mp_rotation_gap_count')) {
         if ($storeId <= 0) return 0;
         $ci->load->model('Inventory_rotation_model', 'rotation_gap');
         if ($ci->rotation_gap->method($storeId) !== 'MANUAL') return 0;
+        // Oldest-tyre-first never refuses a sale, so there is no risk to warn about.
+        if ((mp_get_store_profile($storeId)['industry_type'] ?? '') === 'tyre_shop') return 0;
         if (!$ci->db->table_exists('db_batch_reconciliations')) return 0;
         $ci->load->model('batch_reconciliation_model', 'recon_gap');
         return (int)$ci->recon_gap->readiness($storeId)['gaps'];

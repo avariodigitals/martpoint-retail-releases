@@ -2967,6 +2967,8 @@ class Mobile extends MY_Controller {
 				foreach($partRefColumns as $partRefColumn){
 					$this->db->or_like('a.'.$partRefColumn, $term);
 				}
+				$sizeDigits = mp_vehicle_register_mode() ? mp_tyre_size_digits($term) : '';
+				if($sizeDigits !== '') $this->db->or_where(mp_tyre_size_sql('a.item_name')." LIKE '%".$sizeDigits."%'", NULL, FALSE);
 				$escaped = $this->db->escape_like_str($term);
 				$this->db->or_where("EXISTS (SELECT 1 FROM db_item_selling_units su WHERE su.item_id = a.id AND su.store_id = a.store_id AND su.barcode LIKE '%".$escaped."%' ESCAPE '!')", NULL, FALSE);
 				$this->db->or_where("EXISTS (SELECT 1 FROM db_item_barcodes bc WHERE bc.item_id = a.id AND bc.status = 1 AND bc.barcode LIKE '%".$escaped."%' ESCAPE '!')", NULL, FALSE);
@@ -3691,6 +3693,7 @@ class Mobile extends MY_Controller {
 			$_POST['amount'] = number_format($paid, 2, '.', '');
 			$_POST['payment_type'] = $payment_type;
 			$_POST['payment_note'] = '';
+			$_POST['payment_reference'] = (string)($input['payment_rows'][0]['payment_reference'] ?? ($input['payment_reference'] ?? ''));
 			$_POST['account_id'] = $input['account_id'] ?? '';
 		}
 		$_POST['cheque_number'] = '';
@@ -5461,6 +5464,12 @@ class Mobile extends MY_Controller {
 				['title' => 'Stock Adjustments', 'desc' => 'View quantity adjustments', 'icon' => 'fa-sliders', 'url' => 'mobile/stock_adjustments', 'perm' => 'stock_adjustment_view', 'color' => 'teal'],
 				['title' => 'Record Wastage', 'desc' => 'Write off broken, spilled or expired stock', 'icon' => 'fa-exclamation-triangle', 'url' => 'mobile/record_wastage', 'perm' => 'stock_adjustment_add', 'feature' => 'wastage_reasons', 'color' => 'red'],
 				['title' => (mp_vehicle_register_mode() ? 'Customer Vehicles' : 'Vehicles'), 'desc' => (mp_vehicle_register_mode() ? 'Vehicles on file for fitting' : 'Automobile inventory'), 'icon' => 'fa-car', 'url' => 'mobile/automobile', 'perm' => 'items_view', 'color' => 'blue', 'feature' => 'automobile_workflow'],
+				['title' => 'Tyre Finder', 'desc' => 'Find by size, vehicle or plate', 'icon' => 'fa-search', 'url' => 'tyre_finder', 'perm' => 'items_view', 'color' => 'blue', 'feature' => mp_vehicle_register_mode() ? 'automobile_workflow' : 'tyre_finder_unavailable'],
+				['title' => 'Fitting Bay', 'desc' => 'Cars waiting, in progress and ready', 'icon' => 'fa-wrench', 'url' => 'tyre_suite/bay', 'perm' => 'sales_view', 'color' => 'blue', 'feature' => mp_vehicle_register_mode() ? 'automobile_workflow' : 'tyre_finder_unavailable'],
+				['title' => 'Vehicles Due Back', 'desc' => 'Customers to call back for tyres or service', 'icon' => 'fa-bell-o', 'url' => 'automobile/due', 'perm' => 'customers_view', 'color' => 'blue', 'feature' => mp_vehicle_register_mode() ? 'automobile_workflow' : 'tyre_finder_unavailable'],
+				['title' => 'Fleet Accounts', 'desc' => 'Monthly statement per company, by vehicle', 'icon' => 'fa-truck', 'url' => 'tyre_suite/fleets', 'perm' => 'customers_view', 'color' => 'blue', 'feature' => mp_vehicle_register_mode() ? 'automobile_workflow' : 'tyre_finder_unavailable'],
+				['title' => 'Tyre Claims', 'desc' => 'Warranty claims by DOT, with photos', 'icon' => 'fa-shield', 'url' => 'tyre_suite/claims', 'perm' => 'sales_view', 'color' => 'blue', 'feature' => mp_vehicle_register_mode() ? 'warranty_tracking' : 'tyre_finder_unavailable'],
+				['title' => 'Credit Companies', 'desc' => 'What StaggerPay and others still owe you', 'icon' => 'fa-calendar-check-o', 'url' => 'tyre_suite/provider_payments', 'perm' => 'sales_payment_view', 'color' => 'blue', 'feature' => mp_vehicle_register_mode() ? 'automobile_workflow' : 'tyre_finder_unavailable'],
 				['title' => 'Butchery', 'desc' => 'Carcass & cuts', 'icon' => 'fa-cut', 'url' => 'mobile/butchery', 'perm' => 'items_view', 'color' => 'red', 'feature' => 'meat_butchery_workflow'],
 				['title' => 'Perfume Lab', 'desc' => 'Blending, maceration & losses', 'icon' => 'fa-flask', 'url' => 'mobile/perfume', 'perm' => 'items_view', 'color' => 'purple', 'feature' => 'perfumery_workflow'],
 				['title' => 'Cold Chain', 'desc' => 'Freezers & temperature log', 'icon' => 'fa-snowflake-o', 'url' => 'mobile/butchery_coldchain', 'perm' => 'items_view', 'color' => 'blue', 'feature' => ['meat_butchery_workflow','frozen_food_cold_chain']],
@@ -7018,7 +7027,7 @@ class Mobile extends MY_Controller {
 				->join('db_items i','i.id=si.item_id AND i.store_id=si.store_id','left')->join('db_customers c','c.id=s.customer_id AND c.store_id=s.store_id','left')
 				->where('si.id',$unit_id)->where('si.store_id',(int)get_current_store_id())->where('s.sales_status','Final')->get()->row();
 		}
-		$data['_view']='mobile/warranty_claims'; $this->_mobile_render($data);
+		$data['_view']='warranty_claims'; $this->_mobile_render($data);
 	}
 
 	/* ---------- LAUNDRY ---------- */
@@ -8338,6 +8347,7 @@ class Mobile extends MY_Controller {
 					'tax_value' => (float) ($tax_map[$r->tax_id] ?? 0),
 					'tax_id' => $r->tax_id,
 					'tax_type' => $r->tax_type,
+					'batch_lot' => (string) ($r->batch_lot ?? ''),
 					'discount' => (float) $r->discount_input,
 				];
 			}

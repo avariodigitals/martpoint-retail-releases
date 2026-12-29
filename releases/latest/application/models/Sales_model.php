@@ -335,6 +335,12 @@ class Sales_model extends CI_Model {
 		// Guarded for un-migrated installs.
 		$vehicle_col = $this->db->field_exists('vehicle_id', 'db_sales');
 		$vehicle_id  = $vehicle_col ? (int)$this->input->post('vehicle_id', TRUE) : 0;
+		// An invoice made from a quotation keeps the vehicle that was quoted for.
+		if ($vehicle_col && $vehicle_id < 1 && (int)$this->input->post('quotation_id') > 0 && $this->db->field_exists('vehicle_id', 'db_quotation')) {
+			$quoted_vehicle = $this->db->select('vehicle_id')->where('id', (int)$this->input->post('quotation_id'))
+				->where('store_id', get_current_store_id())->get('db_quotation')->row();
+			$vehicle_id = $quoted_vehicle ? (int)$quoted_vehicle->vehicle_id : 0;
+		}
 		if ($vehicle_id > 0) {
 			if (!$this->db->table_exists('db_vehicles')) {
 				$vehicle_id = 0;
@@ -380,6 +386,7 @@ class Sales_model extends CI_Model {
 		if(empty($payment_type)){
 			$payment_type = null; // Keep it null for split payments, don't apply default
 		}
+		$payment_reference = mb_substr(mp_post_text('payment_reference'), 0, 100);
 		$payment_note = mp_post_text('payment_note');
 		$account_id = $this->input->post('account_id', TRUE);
 		$cheque_number = $this->input->post('cheque_number', TRUE);
@@ -1349,6 +1356,8 @@ class Sales_model extends CI_Model {
 				isset($audit_rx_before) ? $audit_rx_before : array());
 		}
 		$this->db->trans_commit(); $invoiceTransactionOpen=false;
+		$this->load->model('Vehicle_service_model', 'tyre_reminders');
+		$this->tyre_reminders->sync_sale($sales_id);
 
 		// Append sales_note to customer profile notes for tracking (works for all business types)
 		// Skip walk-in customers (they don't have persistent profiles)
@@ -1682,6 +1691,8 @@ class Sales_model extends CI_Model {
 			return ['ok'=>false,'message'=>'The invoice could not be cancelled. Nothing was changed.'];
 		}
 		$this->db->trans_commit();
+		$this->load->model('Vehicle_service_model', 'tyre_reminders');
+		$this->tyre_reminders->sync_sale($sale_id);
 		return ['ok'=>true,'message'=>'Invoice voided. It is removed from the customer balance and its stock has been returned.'];
 	}
 
@@ -1770,7 +1781,7 @@ class Sales_model extends CI_Model {
 
 
 
-		$q6=$this->db->query("select id from db_items where id in ('".$item_ids_first."')");
+		$q6=$this->db->query("select id from db_items where id in (".(implode(',', array_filter(array_map('intval', explode(',', $item_ids_first)))) ?: '0').")");
 		if($q6->num_rows()>0){			
 			$this->load->model('pos_model');
 			foreach ($q6->result() as $res6) {
@@ -1821,6 +1832,8 @@ class Sales_model extends CI_Model {
 
 
 		$this->db->trans_commit();
+		$this->load->model('Vehicle_service_model', 'tyre_reminders');
+		foreach (array_filter(array_map('intval', explode(',', (string)$ids))) as $goneSale) $this->tyre_reminders->sync_sale($goneSale);
 		if(function_exists('mp_audit_log')){
 			mp_audit_log('sales', 'delete', $ids, 'Deleted sale(s) '.$ids);
 		}

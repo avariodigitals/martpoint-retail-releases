@@ -80,6 +80,7 @@
           <span class="badge <?= $badge; ?>"><?= $status; ?></span>
         </div>
         <div class="row"><span class="label">Customer</span><span class="value"><?= $q->customer_name ?: 'Walk-in'; ?></span></div>
+        <?php if(($quote_vehicle = mp_quote_vehicle_label($q->id)) !== ''): ?><div class="row"><span class="label">Vehicle</span><span class="value"><?= htmlspecialchars($quote_vehicle, ENT_QUOTES, 'UTF-8'); ?></span></div><?php endif; ?>
         <?php if(!empty($q->mobile)): ?><div class="row"><span class="label">Phone</span><span class="value"><?= $q->mobile; ?></span></div><?php endif; ?>
         <div class="row"><span class="label">Date</span><span class="value"><?= show_date($q->quotation_date); ?></span></div>
         <?php if(!empty($q->expire_date)): ?><div class="row"><span class="label">Expires</span><span class="value"><?= show_date($q->expire_date); ?></span></div><?php endif; ?>

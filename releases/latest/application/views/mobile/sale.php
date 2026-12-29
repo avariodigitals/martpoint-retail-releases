@@ -597,6 +597,10 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
           <?php endforeach; ?>
         </select>
       </div>
+      <div class="form-group" id="payment_reference_group">
+        <label for="payment_reference">Reference</label>
+        <input type="text" class="form-control" id="payment_reference" maxlength="100" placeholder="Transfer, card or approval number">
+      </div>
       <div class="form-group" id="payment_amount_group">
         <label>Amount Paid</label>
         <input type="number" class="form-control" id="payment_amount_paid" value="" min="0" step="0.01" placeholder="Enter amount received">
@@ -1524,6 +1528,10 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
       else searchItems('');
     });
 
+    // Tyre Finder opens the till on the chosen tyre.
+    var findTerm = new URLSearchParams(window.location.search).get('find');
+    if(findTerm) $('#item_search').val(findTerm.slice(0, 100)).trigger('input');
+
     $('#item_search_btn').on('click', function(){
       searchItems($('#item_search').val().trim());
     });
@@ -1651,6 +1659,8 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
 
       if(action === 'pay'){
         $('#payment_title').text('Pay Sale');
+        $('#payment_reference').val('');
+        $('#payment_reference_group').show();
         $('#payment_mode_group').show();
         $('#payment_amount_group').show();
         $('#payment_account_group').show();
@@ -1664,6 +1674,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         initCustomSelect($('#account_id_select'));
       } else if(action === 'split'){
         $('#payment_title').text('Split Payment');
+        $('#payment_reference_group').hide();
         $('#payment_mode_group').hide();
         $('#payment_amount_group').hide();
         $('#payment_account_group').hide();
@@ -1676,6 +1687,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         $('#payment_confirm').text('Confirm Split');
       } else if(action === 'plan'){
         $('#payment_title').text('PayPlan');
+        $('#payment_reference_group').hide();
         $('#payment_mode_group').show();
         $('#payment_amount_group').hide();
         $('#payment_account_group').show();
@@ -1855,6 +1867,7 @@ $mp_mobile_palette = $mp_is_pharmacy ? [
         table_id: $('#table_id').val() || 0,
         tab_id: mpSelectedTabId(),
         payment_type: $('#payment_mode_select').val(),
+        payment_reference: action === 'pay' ? ($('#payment_reference').val() || '').trim() : '',
         account_id: $('#account_id_select').val(),
         action: action,
         martpoint_provider: action === 'martpoint' ? mobileMartpointProvider : '',

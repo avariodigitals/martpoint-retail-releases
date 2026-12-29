@@ -704,6 +704,8 @@ class Items extends MY_Controller {
 			if ($this->db->field_exists('manufacturer_part_no', 'db_items')) {
 				$part_ref_clause = " or LOWER(a.manufacturer_part_no) LIKE '%$name_sql%' or LOWER(a.oem_reference) LIKE '%$name_sql%' or LOWER(a.cross_reference) LIKE '%$name_sql%'";
 			}
+			$size_digits = mp_vehicle_register_mode() ? mp_tyre_size_digits($name) : '';
+			if ($size_digits !== '') $part_ref_clause .= ' or '.mp_tyre_size_sql('a.item_name')." LIKE '%$size_digits%'";
 			$this->db->where("(LOWER(a.custom_barcode) LIKE '%$name_sql%' or LOWER(a.item_name) LIKE '%$name_sql%' or LOWER(a.item_code) LIKE '%$name_sql%'$part_ref_clause)");
 		}
 

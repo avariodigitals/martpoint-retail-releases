@@ -281,6 +281,7 @@ $this->load->view('admin/desktop/_styles');
         $tyre_size_low_items = [];
         $fleet_count = 0;
         $fitments_30d = 0;
+        $vehicles_due = 0; $cars_in_bay = 0;
         $sizes_on_file = 0;
         $seasonal_rows = [];
         try {
@@ -309,6 +310,15 @@ $this->load->view('admin/desktop/_styles');
             $fleet_count = (int)$CI->db->where('store_id', $store_id)
               ->where('is_deleted', 0)->count_all_results('db_vehicles');
           }
+          if ($CI->permissions('sales_view')) {
+            $CI->load->model('Fitting_bay_model', 'bay_now');
+            $bay_branches = mp_allowed_warehouse_ids($store_id);
+            $cars_in_bay = array_sum(array_map('count', $CI->bay_now->board($store_id, $bay_branches === null ? null : array_map('intval', array_values($bay_branches)))));
+          }
+          if ($CI->permissions('customers_view')) {
+            $CI->load->model('Vehicle_service_model', 'vehicles_due_back');
+            $vehicles_due = count($CI->vehicles_due_back->due_list($store_id, 30));
+          }
           if ($CI->db->field_exists('vehicle_id', 'db_sales')) {
             $fitments_30d = (int)$CI->db->where('store_id', $store_id)
               ->where('vehicle_id >', 0)
@@ -316,7 +326,7 @@ $this->load->view('admin/desktop/_styles');
               ->count_all_results('db_sales');
           }
           // Seasonal analytics: monthly tyre (size-variant) quantity and revenue.
-          $season_from = date('Y-m-01', strtotime('-11 months'));
+          $season_from = date('Y-m-01', strtotime(date('Y-m-01') . ' -11 months'));
           $seasonal_q = $CI->db->select("DATE_FORMAT(s.sales_date, '%Y-%m') AS ym, SUM(si.sales_qty) AS qty, SUM(si.sales_qty * si.price_per_unit) AS amt")
             ->from('db_salesitems si')
             ->join('db_sales s', 's.id = si.sales_id')
@@ -344,13 +354,13 @@ $this->load->view('admin/desktop/_styles');
             <div class="mp-kpi-icon"><i class="fa fa-car"></i></div>
             <div class="mp-kpi-label">Vehicles on File</div>
             <div class="mp-kpi-value"><?= $fleet_count; ?></div>
-            <div class="mp-kpi-sub"><?= $fleet_count > 0 ? 'Customer & fleet vehicles' : 'Add vehicles to offer fit history' ?></div>
+            <div class="mp-kpi-sub"><?php if ($vehicles_due > 0): ?><a href="<?= base_url('automobile/due'); ?>"><?= $vehicles_due; ?> due back</a><?php else: ?><?= $fleet_count > 0 ? 'Customer & fleet vehicles' : 'Add vehicles to offer fit history' ?><?php endif; ?></div>
           </div>
           <div class="mp-kpi-card sales">
             <div class="mp-kpi-icon"><i class="fa fa-wrench"></i></div>
             <div class="mp-kpi-label">Fitments (Last 30 Days)</div>
             <div class="mp-kpi-value"><?= $fitments_30d; ?></div>
-            <div class="mp-kpi-sub">Sales billed to a vehicle</div>
+            <div class="mp-kpi-sub"><?php if ($cars_in_bay > 0): ?><a href="<?= base_url('tyre_suite/bay'); ?>"><?= $cars_in_bay; ?> in the bay now</a><?php else: ?>Sales billed to a vehicle<?php endif; ?></div>
           </div>
           <div class="mp-kpi-card warn">
             <div class="mp-kpi-icon"><i class="fa fa-exchange"></i></div>
@@ -386,7 +396,7 @@ $this->load->view('admin/desktop/_styles');
             $season_max = 0.0;
             $season_months = [];
             for ($sm = 11; $sm >= 0; $sm--) {
-              $key = date('Y-m', strtotime("-{$sm} months"));
+              $key = date('Y-m', strtotime(date('Y-m-01') . " -{$sm} months"));
               $season_months[$key] = $seasonal_rows[$key] ?? ['qty' => 0.0, 'amt' => 0.0];
               if ($season_months[$key]['qty'] > $season_max) { $season_max = (float)$season_months[$key]['qty']; }
             }
@@ -430,7 +440,20 @@ $this->load->view('admin/desktop/_styles');
           <div class="mp-card">
             <div class="mp-card-head"><h3>Aged Stock &amp; DOT Checks</h3><a href="<?= base_url('expired_items_report'); ?>" class="mp-card-link">View Report</a></div>
             <div class="mp-card-body" style="padding:0;">
-              <?php if(!$aged_available): ?>
+              <?php
+              // The DOT code says when a tyre was built; a typed expiry date is
+              // only the fallback for stock received without one.
+              $CI->load->model('Tyre_model', 'tyre_stock');
+              $dot_stock = $CI->tyre_stock->aged_stock($store_id);
+              if($dot_stock['dated'] > 0): ?>
+                <?php if(!$dot_stock['rows']): ?><div class="mp-empty-state" style="padding:24px;">No dated tyre is over 3 years old.</div><?php endif; ?>
+                <?php foreach($dot_stock['rows'] as $aged): ?>
+                <div class="mp-top-prod" style="padding:12px 20px;">
+                  <div class="mp-top-prod-info"><div class="mp-top-prod-name"><?= htmlspecialchars($aged['name']); ?></div><div class="mp-top-prod-meta">DOT week <?= (int)$aged['week']; ?>, <?= (int)$aged['year']; ?> — <?= (float)$aged['qty']; ?> left</div></div>
+                  <div class="mp-top-prod-amt" style="color:var(--mp-danger);"><?= htmlspecialchars($aged['age']); ?></div>
+                </div>
+                <?php endforeach; ?>
+              <?php elseif(!$aged_available): ?>
                 <div class="mp-empty-state" style="padding:24px;">Stock-age checks are not switched on for this store.</div>
               <?php elseif(($expired_count + $expiring_count) > 0): ?>
                 <div class="mp-top-prod" style="padding:14px 20px;">

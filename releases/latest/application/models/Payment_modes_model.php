@@ -113,6 +113,9 @@ class Payment_modes_model extends CI_Model {
 			'status' => 1
 		);
 
+		$settled_later = $this->input->post('settled_later', TRUE);
+		if($settled_later !== null && $this->db->field_exists('settled_later', $this->table)) $info['settled_later'] = (int)$settled_later === 1 ? 1 : 0;
+
 		// If this is set as default, unset any existing default
 		if($info['is_default'] == 1) {
 			$this->db->where('store_id', $store_id)->update($this->table, array('is_default' => 0));
@@ -164,6 +167,9 @@ class Payment_modes_model extends CI_Model {
 			'affects_cash_in_hand' => $affects_cash_in_hand ?? 0,
 			'icon_class' => $icon_class ?? '',
 		);
+
+		$settled_later = $this->input->post('settled_later', TRUE);
+		if($settled_later !== null && $this->db->field_exists('settled_later', $this->table)) $info['settled_later'] = (int)$settled_later === 1 ? 1 : 0;
 
 		// If this is set as default, unset any existing default
 		if($info['is_default'] == 1) {

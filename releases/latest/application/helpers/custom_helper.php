@@ -3,7 +3,7 @@
     return false;
   }
   function app_version(){
-    return '4.0.9.393';
+    return '4.0.9.397';
   }
 
   /** Read settings without consuming a query another screen is building. */
@@ -1439,7 +1439,8 @@
   }
   function get_current_store_language(){
     $CI =& get_instance();
-    return $CI->db->select("language_id")->where("id",get_current_store_id())->get("db_store")->row()->language_id;
+    $row=$CI->db->select("language_id")->where("id",get_current_store_id())->get("db_store")->row();
+    return ($row && !empty($row->language_id)) ? (int)$row->language_id : 1;
   }
 
   function get_price_level_price($customer_id,$price,$wholesale=null){

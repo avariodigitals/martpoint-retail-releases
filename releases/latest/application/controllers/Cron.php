@@ -700,7 +700,7 @@ class Cron extends CI_Controller {
 			return;
 		}
 		$this->load->model('vehicle_service_model','vsm');
-		$result = array('stores'=>0,'checked'=>0,'emailed'=>0,'texted'=>0,'skipped'=>0,'failed'=>0,'suppressed'=>0,'errors'=>array());
+		$result = array('stores'=>0,'checked'=>0,'emailed'=>0,'texted'=>0,'whatsapp'=>0,'skipped'=>0,'failed'=>0,'suppressed'=>0,'errors'=>array());
 		if(!$this->db->table_exists('db_vehicle_service_records') || !$this->db->table_exists('db_vehicle_reminder_config')){
 			if($isCli){ echo "Vehicle reminders: tables not installed yet\n"; }
 			else { header('Content-Type','application/json'); echo json_encode(array('status'=>'ok')+$result); }
@@ -737,12 +737,12 @@ class Cron extends CI_Controller {
 				if(!isset($by_vehicle[$vid])) $by_vehicle[$vid] = array();
 				$by_vehicle[$vid][] = $r;
 			}
-			$blocked = $this->_reminderSuppressions($sid);
+			$blocked = $this->vsm->suppressions($sid);
 			$anySent = false;
 			foreach($by_vehicle as $group){
 				$r = $group[0];
 				$slot = date('Y-m-d', strtotime($r->next_due_date));
-				$vehicleLabel = $this->_vehicleReminderLabel($r);
+				$vehicleLabel = $this->vsm->vehicle_label($r);
 				$data = array(
 					'customer_name' => (string)$r->customer_name,
 					'store_name'    => get_store_name($sid),
@@ -768,17 +768,16 @@ class Cron extends CI_Controller {
 						else { $failedHere = true; $result['failed']++; $result['errors'][] = "store {$sid} record {$r->id} email: ".$res['message']; }
 					}
 				}
-				if((int)$cfg->sms_enabled === 1 && !empty($r->mobile)){
-					$to = trim($r->mobile);
-					$smsBlocked = isset($blocked['sms'][$to]) || isset($blocked['all'][$to]) || isset($blocked['sms'][preg_replace('/\D+/','',$to)]);
-					if($smsBlocked){ $result['suppressed']++; }
-					else {
-						$msg = 'Hi '.(explode(' ', (string)$r->customer_name)[0] ?: 'there').', your '.$vehicleLabel
-							.' is due for service on '.$data['due_date'].' at '.$data['store_name'].'. Reply here or call to book a slot.';
-						$sres = $this->sms_model->send_sms($to, $msg, array('store_id'=>$sid,'message_category'=>'transactional','messaging_key'=>'vehsvc:'.$r->id.':'.$slot));
-						if($sres === 'success'){ $sentHere = true; $result['texted']++; }
-						else { $failedHere = true; $result['failed']++; $result['errors'][] = "store {$sid} record {$r->id} sms: ".$sres; }
-					}
+				// One text per customer: WhatsApp first, SMS only when it did not go.
+				foreach(array('whatsapp','sms') as $channel){
+					if((int)($cfg->{$channel.'_enabled'} ?? 0) !== 1 || empty($r->mobile)) continue;
+					$to = trim($r->mobile); $digits = preg_replace('/\D+/','',$to);
+					if(isset($blocked['sms'][$to]) || isset($blocked['all'][$to]) || isset($blocked['sms'][$digits]) || isset($blocked['all'][$digits])){ $result['suppressed']++; break; }
+					$options = array('store_id'=>$sid,'message_category'=>'transactional','messaging_key'=>'vehsvc:'.$r->id.':'.$slot);
+					if($channel === 'whatsapp'){ $options['channel'] = 'whatsapp'; $options['messaging_key'] .= ':wa'; }
+					$sres = $this->sms_model->send_sms($channel === 'whatsapp' ? mp_format_whatsapp_phone($to) : $to, $this->vsm->reminder_text($r, $data['store_name']), $options);
+					if($sres === 'success'){ $sentHere = true; $result[$channel === 'sms' ? 'texted' : 'whatsapp']++; break; }
+					$failedHere = true; $result['failed']++; $result['errors'][] = "store {$sid} record {$r->id} {$channel}: ".$sres;
 				}
 				if($sentHere){
 					// The due slot is closed once any channel reaches the
@@ -797,34 +796,12 @@ class Cron extends CI_Controller {
 			if($anySent){ $this->vsm->mark_sweep($sid, $today); }
 		}
 		if($isCli){
-			echo "Vehicle service reminders: stores={$result['stores']} checked={$result['checked']} emailed={$result['emailed']} texted={$result['texted']} skipped={$result['skipped']} suppressed={$result['suppressed']} failed={$result['failed']}\n";
+			echo "Vehicle service reminders: stores={$result['stores']} checked={$result['checked']} emailed={$result['emailed']} texted={$result['texted']} whatsapp={$result['whatsapp']} skipped={$result['skipped']} suppressed={$result['suppressed']} failed={$result['failed']}\n";
 			foreach($result['errors'] as $e){ echo "  - {$e}\n"; }
 		} else {
 			header('Content-Type','application/json');
 			echo json_encode(array('status'=>'ok')+$result);
 		}
-	}
-
-	/** Recipients this store has asked us never to message, per channel. */
-	private function _reminderSuppressions($sid){
-		$out = array('email'=>array(),'sms'=>array(),'all'=>array());
-		if(!$this->db->table_exists('db_marketing_suppressions')) return $out;
-		foreach($this->db->select('channel, recipient')->where('store_id',(int)$sid)->where_in('channel',array('email','sms','all'))->get('db_marketing_suppressions')->result() as $b){
-			$rec = trim((string)$b->recipient);
-			if($rec === '') continue;
-			$out[$b->channel][$rec] = true;
-			if($b->channel !== 'email') $out[$b->channel][preg_replace('/\D+/','',$rec)] = true;
-		}
-		return $out;
-	}
-
-	/** How a reminder should name the vehicle to its owner. */
-	private function _vehicleReminderLabel($r){
-		$label = trim($r->make.' '.$r->model);
-		if($label === '') $label = 'vehicle';
-		if(!empty($r->year)) $label .= ' '.substr((string)$r->year, -4);
-		if(!empty($r->license_plate)) $label .= (' ('.$r->license_plate.')');
-		return $label;
 	}
 
 	/**

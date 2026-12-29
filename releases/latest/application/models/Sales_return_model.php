@@ -569,6 +569,8 @@ class Sales_return_model extends CI_Model {
 
 		$this->_auditReturnSaved($return_store, $return_id, $shelf_before, $command === 'update');
 		$this->db->trans_commit();
+		$this->load->model('Vehicle_service_model', 'tyre_reminders');
+		$this->tyre_reminders->sync_sale($sales_id);
 		$this->session->set_flashdata('success', 'Success!! Record Saved Successfully! '.$sms_info);
 		return "success<<<###>>>$return_id";
 		
@@ -747,6 +749,7 @@ class Sales_return_model extends CI_Model {
 		$deleted_ids = array();
 		foreach(explode(',', (string)$ids) as $candidate){ if((int)$candidate > 0) $deleted_ids[] = (int)$candidate; }
 		$shelf_before = $this->_auditShelfForReturns($deleted_ids);
+		$returned_sales = $deleted_ids ? array_column($this->db->distinct()->select('sales_id')->where_in('id', $deleted_ids)->get('db_salesreturn')->result_array(), 'sales_id') : array();
 		if ($this->db->table_exists('db_salesreturn_batch_allocations')) {
 			$this->load->model('Inventory_rotation_model', 'inventory_rotation');
 			$returnLineIds = $this->db->select('id')->where("return_id in ($ids)")->get('db_salesitemsreturn')->result();
@@ -802,7 +805,7 @@ class Sales_return_model extends CI_Model {
 		$item_ids_first = get_in_comma_delimited($prev_item_ids);
 
 
-		$q6=$this->db->query("select id from db_items where id in ('".$item_ids_first."')");
+		$q6=$this->db->query("select id from db_items where id in (".(implode(',', array_filter(array_map('intval', explode(',', $item_ids_first)))) ?: '0').")");
 		if($q6->num_rows()>0){
 			$this->load->model('pos_model');				
 			foreach ($q6->result() as $res6) {
@@ -851,6 +854,8 @@ class Sales_return_model extends CI_Model {
 
 		$this->_auditReturnsDeleted($deleted_ids, $shelf_before);
 		$this->db->trans_commit();
+		$this->load->model('Vehicle_service_model', 'tyre_reminders');
+		foreach($returned_sales as $returned_sale) $this->tyre_reminders->sync_sale($returned_sale);
 		return "success";
 	}
 

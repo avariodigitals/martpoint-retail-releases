@@ -291,7 +291,7 @@
                     $batchLabel = trim((string)($saleBatch->batch_lot ?? ''));
                     $expiryLabel = trim((string)($saleBatch->expire_date ?? ''));
                     $batchParts = array();
-                    if ($batchLabel !== '') $batchParts[] = 'Batch ' . htmlspecialchars($batchLabel, ENT_QUOTES, 'UTF-8');
+                    if ($batchLabel !== '') $batchParts[] = (stripos($batchLabel, 'DOT') === 0 ? '' : 'Batch ') . htmlspecialchars($batchLabel, ENT_QUOTES, 'UTF-8');
                     if ($expiryLabel !== '' && $expiryLabel !== '0000-00-00') $batchParts[] = 'Exp ' . htmlspecialchars(show_date($expiryLabel), ENT_QUOTES, 'UTF-8');
                     if ($batchParts) {
                       echo "<br><small>" . implode(' · ', $batchParts)

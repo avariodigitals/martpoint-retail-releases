@@ -95,6 +95,51 @@
               <?php endforeach; ?>
             </select>
           </div>
+          <?php if(mp_vehicle_register_mode() && mp_feature_enabled('automobile_workflow') && $this->db->field_exists('vehicle_id', 'db_quotation')):
+            $quote_vehicle = $quotation_id ? $this->db->select('vehicle_id')->where('id', (int)$quotation_id)->where('store_id', get_current_store_id())->get('db_quotation')->row() : null; ?>
+          <div class="form-group" id="quoteVehicleWrap" hidden>
+            <label>Vehicle <small style="font-weight:400;color:var(--mp-muted)">(optional)</small></label>
+            <input type="hidden" name="vehicle_id" id="quote_vehicle_id" value="<?= (int)($quote_vehicle->vehicle_id ?? 0); ?>">
+            <div id="quoteVehicles" style="display:grid;gap:8px;max-height:220px;overflow-y:auto"></div>
+          </div>
+          <script>
+          document.addEventListener('DOMContentLoaded', function(){
+            var customer = document.getElementById('customer_id'), wrap = document.getElementById('quoteVehicleWrap');
+            var field = document.getElementById('quote_vehicle_id'), list = document.getElementById('quoteVehicles'), last = null;
+            function mark(){
+              Array.prototype.forEach.call(list.children, function(b){
+                var on = b.dataset.id === field.value;
+                b.setAttribute('aria-pressed', String(on));
+                b.style.borderColor = on ? 'var(--mp-primary, #2563eb)' : 'var(--mp-border, #d8dee8)';
+                b.style.fontWeight = on ? '700' : '400';
+              });
+            }
+            function load(){
+              if(customer.value === last) return;
+              if(last !== null) field.value = '0';
+              last = customer.value; list.textContent = ''; wrap.hidden = true;
+              if(!last) return;
+              var asked = last;
+              fetch('<?= base_url('automobile/customer_vehicles/'); ?>' + encodeURIComponent(asked), {credentials: 'same-origin'})
+                .then(function(r){ return r.json(); })
+                .then(function(res){
+                  if(asked !== customer.value) return;
+                  var rows = (res && res.vehicles) || [];
+                  if(!rows.length) return;
+                  [{id: 0, label: 'No vehicle'}].concat(rows).forEach(function(v){
+                    var b = document.createElement('button');
+                    b.type = 'button'; b.dataset.id = String(v.id); b.textContent = v.label;
+                    b.style.cssText = 'min-height:44px;padding:10px 12px;border:1px solid;border-radius:10px;background:none;color:inherit;text-align:left;font-size:14px';
+                    b.addEventListener('click', function(){ field.value = b.dataset.id; mark(); });
+                    list.appendChild(b);
+                  });
+                  wrap.hidden = false; mark();
+                }).catch(function(){ /* the quote can be saved without a vehicle */ });
+            }
+            customer.addEventListener('change', load); load();
+          });
+          </script>
+          <?php endif; ?>
           <?php if (function_exists('mp_get_store_profile') && (mp_get_store_profile()['industry_type'] ?? '') === 'oil_processing_plant'): ?>
           <div class="form-group">
             <label>Group heading <small style="font-weight:400;color:var(--mp-muted)">(optional)</small></label>

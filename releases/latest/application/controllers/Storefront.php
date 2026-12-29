@@ -78,7 +78,7 @@ class Storefront extends CI_Controller {
 		$canonical = base_url('store/' . $settings->store_slug);
 		$businessProfile = mp_get_store_profile($storeId);
 		$featuredVehicles = [];
-		if(in_array('automobile_workflow', $businessProfile['features'] ?? [])){
+		if(in_array('automobile_workflow', $businessProfile['features'] ?? []) && !mp_vehicle_register_mode($businessProfile['industry_type'] ?? '')){
 			$this->load->model('Automobile_model', 'automobile_m');
 			$featuredVehicles = $this->automobile_m->get_all($storeId, 'available', 6);
 		}
@@ -4909,6 +4909,8 @@ class Storefront extends CI_Controller {
 	public function vehicles($storeSlug = ''){
 		$settings = $this->_getSettingsOr404($storeSlug);
 		$storeId = $settings->store_id;
+		// Tyre and auto-parts shops hold customers' vehicles, never public listings.
+		if(mp_vehicle_register_mode(mp_get_store_profile($storeId)['industry_type'] ?? '')){ show_404(); return; }
 		$store = get_store_details($storeId);
 		$previewTheme = $this->_previewThemeForVisitor($settings);
 		$this->theme_engine->init($storeId, $previewTheme);
@@ -4940,6 +4942,8 @@ class Storefront extends CI_Controller {
 	public function vehicle($storeSlug = '', $vehicleId = 0){
 		$settings = $this->_getSettingsOr404($storeSlug);
 		$storeId = $settings->store_id;
+		// Tyre and auto-parts shops hold customers' vehicles, never public listings.
+		if(mp_vehicle_register_mode(mp_get_store_profile($storeId)['industry_type'] ?? '')){ show_404(); return; }
 		$store = get_store_details($storeId);
 		$previewTheme = $this->_previewThemeForVisitor($settings);
 		$this->theme_engine->init($storeId, $previewTheme);

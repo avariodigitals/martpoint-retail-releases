@@ -275,7 +275,7 @@
                     <?php if (empty($rotation_available)): ?>
                       <p class="cap-hint">Batch rotation is not installed on this store yet, so sales stay on Manual until the update is applied.</p>
                     <?php else: ?>
-                      <p class="cap-blurb">Which batch the counter draws when a medicine sells. This store only.</p>
+                      <p class="cap-blurb">Which batch the counter draws when stock sells. This store only.</p>
                       <?php foreach ($m_rotation_methods as $mk => $mm): ?>
                         <label class="rotation-option"><input type="radio" name="rotation_method" value="<?= $mk; ?>" <?= $m_rotation === $mk ? 'checked' : ''; ?>><span><?= htmlspecialchars($mm['label']); ?><small><?= htmlspecialchars($mm['blurb']); ?></small></span></label>
                       <?php endforeach; ?>

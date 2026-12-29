@@ -1666,6 +1666,18 @@ class Customers_model extends CI_Model {
 		return $singleCustomerData;
 	}
 
+	/** Confirmed payments on this customer's live invoices, oldest first. */
+	public function invoice_payments($customer_id, $store_id){
+		return $this->db->select("p.id, p.sales_id, p.payment, p.payment_date, p.payment_type, p.payment_reference, s.sales_code, COALESCE(NULLIF(m.name,''), p.payment_type) AS mode_name", false)
+			->from('db_salespayments p')
+			->join('db_sales s', 's.id = p.sales_id', 'inner')
+			->join('db_payment_modes m', 'm.id = p.payment_mode_id AND m.store_id = s.store_id', 'left')
+			->where('s.customer_id', (int)$customer_id)->where('s.store_id', (int)$store_id)
+			->where_in('s.sales_status', array('Final', 'Opening'))
+			->where('p.status', 1)->where('COALESCE(p.confirmation_status,1) = 1', null, false)
+			->order_by('p.payment_date', 'ASC')->order_by('p.id', 'ASC')->get()->result();
+	}
+
 	public function get_statement($customer_id, $store_id = null, $from = null, $to = null){
 		$store_id = $store_id ?: get_current_store_id();
 		$customer = $this->db->where('id', $customer_id)->where('store_id', $store_id)->get('db_customers')->row();
@@ -1685,8 +1697,11 @@ class Customers_model extends CI_Model {
 			'balance' => $opening
 		);
 
+		// The same sales the customer's balance is worked out from: a cancelled
+		// invoice, and whatever was paid on it, is not owed.
+		$counted = "(sales_status IS NULL OR sales_status IN ('Final','Opening'))";
 		$sales = $this->db->where('customer_id', $customer_id)
-						  ->where("(sales_status IS NULL OR sales_status <> 'Draft')")
+						  ->where($counted, null, false)
 						  ->where('store_id', $store_id)
 						  ->order_by('sales_date', 'ASC')
 						  ->get('db_sales')
@@ -1700,23 +1715,36 @@ class Customers_model extends CI_Model {
 				'reference' => $s->sales_code,
 				'debit' => (float)$s->grand_total,
 				'credit' => 0,
-				'balance' => 0
+				'balance' => 0,
+				'sales_id' => (int)$s->id
 			);
 		}
 
-		$payments = $this->db->where('customer_id', $customer_id)
-							 ->order_by('payment_date', 'ASC')
-							 ->get('db_customer_payments')
-							 ->result();
-		foreach($payments as $p){
+		foreach($this->invoice_payments($customer_id, $store_id) as $p){
 			$rows[] = array(
 				'date' => $p->payment_date,
 				'sort' => strtotime($p->payment_date) . '2',
 				'type' => 'payment',
-				'description' => 'Payment',
-				'reference' => ucfirst(str_replace('_', ' ', $p->payment_type)),
-				'debit' => 0,
-				'credit' => (float)($p->payment ?? $p->amount ?? 0),
+				'description' => $p->payment < 0 ? 'Payment reversed' : 'Payment for '.$p->sales_code,
+				'reference' => trim((string)$p->payment_reference) !== '' ? $p->mode_name.' '.$p->payment_reference : $p->mode_name,
+				'debit' => $p->payment < 0 ? abs((float)$p->payment) : 0,
+				'credit' => $p->payment > 0 ? (float)$p->payment : 0,
+				'balance' => 0
+			);
+		}
+
+		$refunds = $this->db->select('payment, payment_date, payment_type')->where('customer_id', $customer_id)
+							->where('store_id', $store_id)->where('status', 1)
+							->order_by('payment_date', 'ASC')->get('db_salespaymentsreturn')->result();
+		foreach($refunds as $f){
+			$rows[] = array(
+				'date' => $f->payment_date,
+				'sort' => strtotime($f->payment_date) . '4',
+				'type' => 'refund',
+				'description' => 'Refund paid to customer',
+				'reference' => ucfirst(str_replace('_', ' ', (string)$f->payment_type)),
+				'debit' => (float)$f->payment,
+				'credit' => 0,
 				'balance' => 0
 			);
 		}
@@ -1796,8 +1824,8 @@ class Customers_model extends CI_Model {
 		foreach($rows as &$row){
 			$balance += $row['debit'] - $row['credit'];
 			$row['balance'] = $balance;
-			$total_debit += $row['debit'];
-			$total_credit += $row['credit'];
+			if($row['type'] === 'sale') $total_debit += $row['debit'];
+			elseif($row['type'] !== 'opening') $total_credit += $row['credit'] - $row['debit'];
 		}
 
 		return array(
@@ -1805,7 +1833,7 @@ class Customers_model extends CI_Model {
 			'rows' => $rows,
 			'has_history' => !empty($history_rows),
 			'summary' => array(
-				'total_sales' => $total_debit - $opening,
+				'total_sales' => $total_debit,
 				'total_payments' => $total_credit,
 				'closing_balance' => $balance
 			)

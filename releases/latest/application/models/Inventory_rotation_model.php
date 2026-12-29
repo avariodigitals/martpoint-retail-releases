@@ -6,14 +6,22 @@ class Inventory_rotation_model extends CI_Model {
     const MANUAL = 'MANUAL';
     const FEFO = 'FEFO';
     const FIFO = 'FIFO';
+    /** Tyre shops: oldest build date first. Advisory, so it never refuses a sale. */
+    const DOT = 'DOT';
+    const METHODS = [self::MANUAL, self::FEFO, self::FIFO, self::DOT];
     const HOLDS_TABLE = 'db_onlineorder_batch_allocations';
 
     public function method($storeId = null) {
         $storeId = (int)($storeId ?: get_current_store_id());
         if (!$this->db->table_exists('db_inventory_rotation_settings')) return self::MANUAL;
         $row = $this->db->where('store_id', $storeId)->get('db_inventory_rotation_settings')->row();
-        $method = strtoupper((string)($row->rotation_method ?? self::MANUAL));
-        return in_array($method, [self::FEFO, self::FIFO], true) ? $method : self::MANUAL;
+        if (!$row) {
+            // A tyre shop that never chose a rule sells its oldest tyres first.
+            $profile = mp_get_store_profile($storeId);
+            return ($profile['industry_type'] ?? '') === 'tyre_shop' ? self::DOT : self::MANUAL;
+        }
+        $method = strtoupper((string)$row->rotation_method);
+        return in_array($method, self::METHODS, true) ? $method : self::MANUAL;
     }
 
     /**
@@ -31,10 +39,10 @@ class Inventory_rotation_model extends CI_Model {
     public function switch_guard($storeId, $method, $acknowledged = false) {
         $storeId = (int)$storeId;
         $method = strtoupper(trim((string)$method));
-        if (!in_array($method, [self::MANUAL, self::FEFO, self::FIFO], true)) {
+        if (!in_array($method, self::METHODS, true)) {
             return ['ok' => false, 'gaps' => 0, 'message' => 'That batch rotation method is not one of the choices.'];
         }
-        if ($method === self::MANUAL || $this->method($storeId) === $method) {
+        if ($method === self::MANUAL || $method === self::DOT || $this->method($storeId) === $method) {
             return ['ok' => true, 'gaps' => 0, 'message' => ''];
         }
         if (!$this->db->table_exists('db_batch_reconciliations')
@@ -54,7 +62,7 @@ class Inventory_rotation_model extends CI_Model {
     public function save_method($storeId, $method, $userId = null) {
         $storeId = (int)$storeId;
         $method = strtoupper(trim((string)$method));
-        if ($storeId <= 0 || !in_array($method, [self::MANUAL, self::FEFO, self::FIFO], true)) return false;
+        if ($storeId <= 0 || !in_array($method, self::METHODS, true)) return false;
         if (!$this->db->table_exists('db_inventory_rotation_settings')) return false;
         $existing = $this->db->where('store_id', $storeId)->get('db_inventory_rotation_settings')->row();
         $data = ['rotation_method' => $method, 'updated_by' => $userId ? (int)$userId : null];
@@ -79,6 +87,7 @@ class Inventory_rotation_model extends CI_Model {
                 self::MANUAL => 'Chosen at the counter',
                 self::FEFO   => 'The batch that runs out first leaves first',
                 self::FIFO   => 'The oldest stock leaves first',
+                self::DOT    => 'The oldest tyre leaves first',
             );
             $said = function ($value) use ($words) {
                 $key = strtoupper(trim((string)$value));
@@ -137,7 +146,7 @@ class Inventory_rotation_model extends CI_Model {
      */
     public function sells_from_lot_ledger($storeId = null) {
         $storeId = (int)($storeId ?: get_current_store_id());
-        if ($this->method($storeId) === self::MANUAL) return false;
+        if (in_array($this->method($storeId), [self::MANUAL, self::DOT], true)) return false;
         return $this->db->table_exists('db_item_barcodes');
     }
 
@@ -178,6 +187,10 @@ class Inventory_rotation_model extends CI_Model {
     public function allocate_sale_line($saleId, $saleItemId, $storeId, $warehouseId, $itemId, $baseQty, $serviceBit = 0) {
         $method = $this->method($storeId);
         if ($method === self::MANUAL || (int)$serviceBit === 1) return '';
+        // Tubes, rims, parts and tyres received without a DOT code still sell:
+        // only dated tyres are drawn down, and a short ledger is not a refusal.
+        $advisory = $method === self::DOT;
+        if ($advisory && ((int)$warehouseId <= 0 || !$this->db->table_exists('db_item_barcodes') || !$this->db->table_exists('db_salesitem_batch_allocations'))) return '';
         if ((int)$warehouseId <= 0) return 'Select a stock location before using automatic batch rotation.';
         if (!$this->db->table_exists('db_item_barcodes') || !$this->db->table_exists('db_salesitem_batch_allocations')) {
             return 'Batch rotation is not installed yet. Keep rotation on Manual until the update is applied.';
@@ -191,7 +204,7 @@ class Inventory_rotation_model extends CI_Model {
         if ($batches === null) return 'Could not check batch availability. No stock was changed.';
         $available = 0.0;
         foreach ($batches as $batch) $available += (float)$batch->qty;
-        if ($available + 0.00001 < $need) {
+        if (!$advisory && $available + 0.00001 < $need) {
             return 'Batch stock is short for this item (need ' . format_qty($need) . ', eligible batches ' . format_qty($available) . '). Reconcile the batch quantities or switch rotation to Manual before selling.';
         }
 
@@ -226,7 +239,7 @@ class Inventory_rotation_model extends CI_Model {
             if (!$inserted) return 'Could not record the batch allocation. Please retry the sale.';
             $remaining -= $take;
         }
-        return $remaining > 0.00001 ? 'Not enough batch stock was allocated. Please retry the sale.' : '';
+        return !$advisory && $remaining > 0.00001 ? 'Not enough batch stock was allocated. Please retry the sale.' : '';
     }
 
     /**
@@ -344,6 +357,8 @@ class Inventory_rotation_model extends CI_Model {
         if (!$hasSourceAllocation) return '';
         $sale = $this->db->select('store_id')->where('id', (int)$saleId)->get('db_sales')->row();
         $method = $this->method($sale->store_id ?? get_current_store_id());
+        // A faulty or warranty tyre must not go back among the dated ones.
+        if ($method === self::DOT && strtolower((string)$returnStatus) !== 'return') return '';
         if (strtolower((string)$returnStatus) !== 'return') {
             return 'This pharmacy return must be inspected and recorded as a regular Return before it can re-enter sellable batch stock.';
         }
@@ -368,7 +383,8 @@ class Inventory_rotation_model extends CI_Model {
             ])) return 'Could not record the returned batch. Please retry.';
             $remaining -= $restore;
         }
-        return $remaining > 0.00001
+        // Part of a tyre line may have been sold without a DOT code.
+        return $remaining > 0.00001 && $method !== self::DOT
             ? 'The source sale does not have enough unreturned batch allocations. No return was committed.'
             : '';
     }
@@ -397,12 +413,14 @@ class Inventory_rotation_model extends CI_Model {
         $order = $method === self::FEFO
             ? ' (expire_date IS NULL) ASC, expire_date ASC, created_date ASC, id ASC '
             : ' created_date ASC, id ASC ';
-        $sql = "SELECT id, item_id, warehouse_id, batch_lot, expire_date, qty"
+        $sql = "SELECT id, item_id, warehouse_id, batch_lot, expire_date, mfg_date, created_date, qty"
             . " FROM db_item_barcodes"
             . " WHERE item_id = ? AND warehouse_id = ? AND " . $this->lot_rules((int)$storeId)['eligible']
             . " ORDER BY {$order} FOR UPDATE";
         $query = $this->db->query($sql, [(int)$itemId, (int)$warehouseId]);
-        return $query ? $query->result() : null;
+        if (!$query) return null;
+        $lots = $query->result();
+        return $method === self::DOT ? mp_tyre_oldest_first($lots) : $lots;
     }
 
     /**
@@ -436,7 +454,7 @@ class Inventory_rotation_model extends CI_Model {
     public function reserve_lots($orderId, $orderItemId, $storeId, $warehouseId, $itemId, $need, $itemName = 'this product') {
         if (!$this->holds_installed()) return 'Online batch holding is not installed on this store yet. Please try again after the update has been applied.';
         $method = $this->method($storeId);
-        if ($method === self::MANUAL) return '';
+        if ($method === self::MANUAL || $method === self::DOT) return '';
         if ((int)$warehouseId <= 0) return 'This item cannot be ordered online yet because its stock location is not set. Please contact the store.';
         $need = round((float)$need, 4);
         if ($need <= 0) return '';

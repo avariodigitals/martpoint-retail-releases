@@ -166,10 +166,13 @@ class Stock_transfer_model extends CI_Model {
 		if (!$query) return 'Could not check batch stock in the source warehouse. No stock was moved.';
 		$lots = $query->result();
 		if (!$lots) return ''; // not a batch-tracked item; aggregate stock covers it
+		$this->load->model('Inventory_rotation_model', 'transfer_rotation');
+		$oldestTyreFirst = $this->transfer_rotation->method() === Inventory_rotation_model::DOT;
+		if ($oldestTyreFirst) $lots = mp_tyre_oldest_first($lots);
 
 		$available = 0.0;
 		foreach ($lots as $lot) $available += (float)$lot->qty;
-		if ($available + 0.00001 < $need) {
+		if (!$oldestTyreFirst && $available + 0.00001 < $need) {
 			return 'Batch stock in the source warehouse is short for this item (need '
 				.format_qty($need).', batched stock '.format_qty($available)
 				.'). Reconcile the batch quantities before transferring.';
@@ -204,7 +207,7 @@ class Stock_transfer_model extends CI_Model {
 			if (!$inserted) return 'Could not record the batch movement. Please retry the transfer.';
 			$remaining -= $take;
 		}
-		return $remaining > 0.00001 ? 'Not enough batch stock was moved. Please retry the transfer.' : '';
+		return !$oldestTyreFirst && $remaining > 0.00001 ? 'Not enough batch stock was moved. Please retry the transfer.' : '';
 	}
 
 	/** Add qty to the destination warehouse's matching lot, or create that lot. */

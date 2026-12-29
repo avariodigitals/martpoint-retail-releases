@@ -136,6 +136,30 @@ input#item_search.mp-form-control { border-radius: 0 !important; }
         <p class="mp-form-hint"><?= $this->lang->line('previous_due'); ?>: <span class="customer_previous_due text-red" style="font-size: 16px;">0.00</span></p>
       </div>
 
+      <?php if(mp_vehicle_register_mode() && mp_feature_enabled('automobile_workflow') && $this->db->field_exists('vehicle_id', 'db_quotation')):
+        $quote_vehicle_id = isset($quotation_id) ? (int)($q2->row()->vehicle_id ?? 0) : 0; ?>
+      <div class="mp-form-group">
+        <label for="quote_vehicle_id">Vehicle (optional)</label>
+        <select class="form-control mp-form-control" id="quote_vehicle_id" name="vehicle_id"><option value="0">No vehicle</option></select>
+        <p class="mp-form-hint">Lists the vehicles saved for this customer.</p>
+        <script>
+        document.addEventListener('DOMContentLoaded', function(){
+          var saved = <?= $quote_vehicle_id; ?>, last = null, list = document.getElementById('quote_vehicle_id');
+          function load(){
+            var customer = jQuery('#customer_id').val();
+            if(!customer || customer === last) return;
+            last = customer;
+            jQuery.getJSON('<?= base_url('automobile/customer_vehicles/'); ?>' + encodeURIComponent(customer), function(res){
+              list.options.length = 1;
+              (res.vehicles || []).forEach(function(v){ list.add(new Option(v.label, v.id, false, v.id === saved)); });
+            });
+          }
+          jQuery('#customer_id').on('change', load); setInterval(load, 1200);
+        });
+        </script>
+      </div>
+      <?php endif; ?>
+
       <div class="mp-form-group">
         <label for="quotation_date"><?= $this->lang->line('quotation_date'); ?> <span class="text-danger">*</span></label>
         <div class="input-group date">

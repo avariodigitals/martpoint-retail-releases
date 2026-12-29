@@ -565,6 +565,32 @@ class Automobile extends MY_Controller {
         return is_admin() || is_store_admin() || $this->permissions('debt_reminder_manage');
     }
 
+    /** Who to call back: due and overdue vehicles with a ready-written message. */
+    public function due() {
+        $this->_check_feature();
+        $this->permission_check('customers_view');
+        $window = 30;
+        $d = ['page_title' => 'Vehicles Due Back', 'due_window' => $window, 'due_rows' => $this->vehicle_service->due_list(get_current_store_id(), $window)];
+        if (is_mobile() || $this->input->get('mobile') === '1') {
+            $this->load->view('mobile/vehicles_due', array_merge($this->data ?? [], $d));
+            return;
+        }
+        $this->_render($d['page_title'], 'vehicles_due', $d);
+    }
+
+    public function due_done() {
+        $this->_check_feature();
+        $this->permission_check('customers_view');
+        if ($this->input->method() !== 'post') redirect(base_url('automobile/due'));
+        $done = 0;
+        foreach ((array) $this->input->post('record_ids') as $id) {
+            $record = $this->vehicle_service->get(get_current_store_id(), (int) $id);
+            if ($record && !empty($record->next_due_date) && $this->vehicle_service->mark_reminder_queued((int) $record->id, $record->next_due_date)) $done++;
+        }
+        $this->session->set_flashdata($done ? 'success' : 'error', $done ? 'Marked as contacted.' : 'That reminder could not be found.');
+        redirect(base_url('automobile/due'));
+    }
+
     /** Store-wide switch for the daily service-due reminder sweep. */
     public function reminders() {
         $this->_check_feature();
@@ -578,6 +604,7 @@ class Automobile extends MY_Controller {
         $this->_render('Service Reminders', 'automobile/reminders.php', [
             'cfg' => $cfg,
             'due_count' => $due_count,
+            'whatsapp_ready' => $this->vehicle_service->whatsapp_connected($store_id),
             'can_edit' => $this->_can_edit_reminders(),
             'tyre_ctx' => $this->_tyre_ctx(),
         ]);
@@ -597,11 +624,17 @@ class Automobile extends MY_Controller {
             'email_enabled' => $this->input->post('email_enabled', TRUE) ? 1 : 0,
             'sms_enabled'   => $this->input->post('sms_enabled', TRUE) ? 1 : 0,
         ];
-        if ($data['enabled'] && !$data['email_enabled'] && !$data['sms_enabled']) {
-            $this->session->set_flashdata('error', 'Choose at least one way to reach customers — email, SMS, or both.');
+        if ($this->db->field_exists('tyre_check_months', 'db_vehicle_reminder_config')) {
+            $data['whatsapp_enabled'] = $this->input->post('whatsapp_enabled', TRUE) && $this->vehicle_service->whatsapp_connected($store_id) ? 1 : 0;
+            $data['tyre_check_months'] = max(0, min(60, (int) $this->input->post('tyre_check_months', TRUE)));
+            $data['tyre_replace_months'] = max(0, min(120, (int) $this->input->post('tyre_replace_months', TRUE)));
+        }
+        $has_channel = $data['email_enabled'] || $data['sms_enabled'] || !empty($data['whatsapp_enabled']);
+        if ($data['enabled'] && !$has_channel) {
+            $this->session->set_flashdata('error', 'Choose at least one way to reach customers.');
             redirect(base_url('automobile/reminders'));
         }
-        if (!$data['email_enabled'] && !$data['sms_enabled']) {
+        if (!$has_channel) {
             // No channel left on: the switch cannot honestly say "on".
             $data['enabled'] = 0;
         }

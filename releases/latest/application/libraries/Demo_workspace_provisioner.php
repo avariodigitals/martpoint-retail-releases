@@ -132,6 +132,12 @@ class Demo_workspace_provisioner {
             $configTemplate=$zip->getFromName('setup/install/includes/config_file.php');
             if (!is_string($configTemplate)) throw new RuntimeException('Runtime lacks a clean installation configuration template.');
             $htaccess=$zip->getFromName('.htaccess');
+            // Installer lists fill starters that were exported without them.
+            $installerSql=array();
+            foreach(array('db.txt','db_install_extensions.sql','db_models_schema_part2.sql','db_models_schema_part3.sql','db_schema_catchup.sql') as $installerFile){
+                $text=$zip->getFromName('setup/install/includes/'.$installerFile);
+                if(is_string($text))$installerSql[$installerFile]=$text;
+            }
             if (!is_string($htaccess)) throw new RuntimeException('Runtime lacks routing rules.');
             for ($i=0;$i<$zip->numFiles;$i++) {
                 $name=$zip->getNameIndex($i);
@@ -176,6 +182,7 @@ class Demo_workspace_provisioner {
             foreach(Demo_fixture_sql::statements($sql) as $statement) $this->query($db,$statement);
             require_once APPPATH.'libraries/Demo_database_refresh.php';
             Demo_database_refresh::dates($db,$fixture);
+            Demo_database_refresh::references($db,$installerSql,$destination);
             Demo_database_refresh::schema($db,$destination,$this->settings['runtime']['version']);
             $storeId=(int)($fixture['store_id'] ?? 0); $userId=(int)($fixture['partner_user_id'] ?? 0);
             if ($storeId<2 || $userId<3) throw new RuntimeException('Invalid fixture identity.');

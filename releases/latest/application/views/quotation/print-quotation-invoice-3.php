@@ -214,6 +214,7 @@ $logo_data = mp_store_logo_round_base64($store_logo, 120);
         <?php if(!empty($customer_mobile)): ?><?= $this->lang->line('mobile'); ?>: <?= $customer_mobile; ?><?php endif; ?>
         <?php if(!empty($customer_mobile) && !empty($customer_email)): ?> | <?php endif; ?>
         <?php if(!empty($customer_email)): ?>Email: <?= $customer_email; ?><?php endif; ?>
+        <?php if(($quote_vehicle = mp_quote_vehicle_label($quotation_id)) !== ''): ?><br>Vehicle: <?= htmlspecialchars($quote_vehicle, ENT_QUOTES, 'UTF-8'); ?><?php endif; ?>
         <?php if(!empty($customer_gst_no) && gst_number()): ?> | <?= $this->lang->line('gst_number'); ?>: <?= $customer_gst_no; ?><?php endif; ?>
       </div>
     </td>

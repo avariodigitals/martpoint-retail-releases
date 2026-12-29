@@ -17,6 +17,7 @@ class Pos_model extends CI_Model {
 		if($this->db->field_exists('barcode','db_item_barcodes')) $select[] = 'barcode';
 		$hasCreatedDate = $this->db->field_exists('created_date','db_item_barcodes');
 		if($hasCreatedDate) $select[] = 'created_date';
+		if($this->db->field_exists('mfg_date','db_item_barcodes')) $select[] = 'mfg_date';
 		$this->db->select(implode(',', $select))->from('db_item_barcodes')
 			->where_in('item_id', $item_ids)->where('status',1)->where('qty >',0);
 		if($this->db->field_exists('warehouse_id','db_item_barcodes')) $this->db->where('warehouse_id',(int)$warehouse_id);
@@ -48,6 +49,7 @@ class Pos_model extends CI_Model {
 				}
 				return $cmp !== 0 ? $cmp : ((int)$a->id <=> (int)$b->id);
 			});
+			if($rotation === Inventory_rotation_model::DOT) $batches = mp_tyre_oldest_first($batches);
 
 			$eligible = array();
 			$expired = array();
@@ -1467,6 +1469,8 @@ class Pos_model extends CI_Model {
 			}
 		}
 		$this->db->trans_commit();
+		$this->load->model('Vehicle_service_model', 'tyre_reminders');
+		$this->tyre_reminders->sync_sale($sales_id);
 
 		log_message('error', "[POS SAVE] sales_id=$sales_id date=$sales_date status=Final store=$store_id grand_total=$tot_grand");
 		

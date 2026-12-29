@@ -182,6 +182,7 @@ $str2 = ($pos==1) ? 'pos/edit/' : 'quotation/update/';
           <ul class="invoice-meta">
             <li><strong><?= $this->lang->line('reference_no'); ?>:</strong> <?= htmlspecialchars($reference_no); ?></li>
             <li><strong><?= $this->lang->line('expire_date'); ?>:</strong> <?= $expire_date; ?></li>
+            <?php if(($quote_vehicle = mp_quote_vehicle_label($quotation_id)) !== ''): ?><li><strong>Vehicle:</strong> <?= htmlspecialchars($quote_vehicle, ENT_QUOTES, 'UTF-8'); ?></li><?php endif; ?>
             <?php if($quoteBankAccount): ?><li><strong>Account to receive payment:</strong> <?= htmlspecialchars($quoteBankAccount->account_name, ENT_QUOTES, 'UTF-8'); ?> · <?= htmlspecialchars($quoteBankAccount->bank_name, ENT_QUOTES, 'UTF-8'); ?> · <?= htmlspecialchars($quoteBankAccount->bank_account_number, ENT_QUOTES, 'UTF-8'); ?></li><?php endif; ?>
             <li><strong><?= $this->lang->line('payment_status'); ?>:</strong> <?= ucfirst($payment_status); ?></li>
             <?php if($sales_status=='Converted'){ ?>

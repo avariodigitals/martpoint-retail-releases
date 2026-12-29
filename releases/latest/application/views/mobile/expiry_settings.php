@@ -28,7 +28,7 @@
       <h2 style="margin-top:22px">Stock rotation</h2>
       <?php
         $rotationMethod = strtoupper((string)($settings->rotation_method ?? 'MANUAL'));
-        $rotationLabels = ['MANUAL'=>'Manual — the clerk picks the batch','FEFO'=>'Earliest expiry first','FIFO'=>'Oldest received first'];
+        $rotationLabels = ['MANUAL'=>'Manual — the clerk picks the batch','FEFO'=>'Earliest expiry first','FIFO'=>'Oldest received first','DOT'=>'Oldest tyre first'];
       ?>
       <p class="hint">Selected in Business Profile → Stock rotation: <strong><?= htmlspecialchars($rotationLabels[$rotationMethod] ?? $rotationMethod); ?></strong>.</p>
       <a class="btn secondary" href="<?= base_url('mobile/business_profile'); ?>">Change it in Business Profile → Stock rotation</a>

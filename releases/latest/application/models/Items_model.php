@@ -214,13 +214,27 @@ class Items_model extends CI_Model {
 	 * auto catalogue form; stores without that section keep stored values.
 	 */
 	private function _auto_part_identity_fields(){
-		if ($this->input->post('auto_part_identity_section') === false) return [];
+		$tyre = $this->_tyre_spec_fields();
+		if ($this->input->post('auto_part_identity_section') === false) return $tyre;
 		$limits = ['manufacturer_part_no' => 100, 'oem_reference' => 100, 'cross_reference' => 255];
 		$fields = [];
 		foreach ($limits as $col => $len) {
 			$val = trim((string) $this->input->post($col, TRUE));
 			$fields[$col] = ($val === '') ? null : substr($val, 0, $len);
 		}
+		return $fields + $tyre;
+	}
+
+	/** Tyre specifications are written only by a form that showed them. */
+	private function _tyre_spec_fields(){
+		if (!$this->input->post('tyre_spec_section')) return [];
+		$fields = [];
+		foreach (['tyre_pattern' => 80, 'tyre_load_index' => 12, 'tyre_speed_rating' => 4, 'tyre_ply' => 12] as $col => $len) {
+			$val = trim((string) $this->input->post($col, TRUE));
+			$fields[$col] = ($val === '') ? null : mb_substr($val, 0, $len);
+		}
+		$tier = (string) $this->input->post('tyre_tier', TRUE);
+		$fields['tyre_tier'] = isset(mp_tyre_tiers()[$tier]) ? $tier : null;
 		return $fields;
 	}
 
@@ -1359,6 +1373,7 @@ class Items_model extends CI_Model {
 			$data['manufacturer_part_no']=$query->manufacturer_part_no ?? '';
 			$data['oem_reference']=$query->oem_reference ?? '';
 			$data['cross_reference']=$query->cross_reference ?? '';
+			foreach(['tyre_pattern','tyre_load_index','tyre_speed_rating','tyre_ply','tyre_tier'] as $tyre_col) $data[$tyre_col]=$query->$tyre_col ?? '';
 			$data['description']=$query->description;
 			$data['laundry_service_type']=$query->laundry_service_type;
 			$data['item_group']=$query->item_group;

@@ -151,6 +151,27 @@
               <input type="text" name="sku" value="<?= htmlspecialchars($sku); ?>">
             </div>
           </div>
+          <?php if(mp_vehicle_register_mode() && $this->db->field_exists('tyre_pattern', 'db_items')):
+            $tyre_row = $q_id ? $this->db->select('tyre_pattern, tyre_load_index, tyre_speed_rating, tyre_ply, tyre_tier')->where('id', (int)$q_id)->where('store_id', get_current_store_id())->get('db_items')->row_array() : []; ?>
+          <input type="hidden" name="tyre_spec_section" value="1">
+          <?php foreach([['tyre_pattern' => ['Tread pattern', 'e.g. Energy XM2'], 'tyre_ply' => ['Ply rating', 'e.g. 8']], ['tyre_load_index' => ['Load index', 'e.g. 91'], 'tyre_speed_rating' => ['Speed rating', 'e.g. H']]] as $tyre_fields): ?>
+          <div class="form-row">
+            <?php foreach($tyre_fields as $tyre_col => $tyre_text): ?>
+            <div class="form-group">
+              <label><?= $tyre_text[0]; ?></label>
+              <input type="text" name="<?= $tyre_col; ?>" placeholder="<?= $tyre_text[1]; ?>" value="<?= htmlspecialchars((string)($tyre_row[$tyre_col] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+            </div>
+            <?php endforeach; ?>
+          </div>
+          <?php endforeach; ?>
+          <div class="form-group">
+            <label>Price range</label>
+            <select class="mp-select" name="tyre_tier">
+              <option value="">Not set</option>
+              <?php foreach(mp_tyre_tiers() as $tier_key => $tier_label): ?><option value="<?= $tier_key; ?>" <?= ($tyre_row['tyre_tier'] ?? '') === $tier_key ? 'selected' : ''; ?>><?= $tier_label; ?></option><?php endforeach; ?>
+            </select>
+          </div>
+          <?php endif; ?>
           <div class="form-group">
             <label><?= $is_plant ? 'Specification / Description' : 'Description'; ?></label>
             <textarea name="description" rows="2" <?= $is_plant ? 'placeholder="Machine model, dimensions, grade, or technical specification"' : ''; ?>><?= htmlspecialchars($description); ?></textarea>

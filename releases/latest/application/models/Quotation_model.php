@@ -326,6 +326,15 @@ class Quotation_model extends CI_Model {
 	}
 
 	//Save Quotation
+	/** A quote may only name a vehicle of this store that belongs to its customer. */
+	private function _quote_vehicle_id($customer_id){
+		$vehicle_id = (int)$this->input->post('vehicle_id', TRUE);
+		if($vehicle_id < 1) return null;
+		$owned = $this->db->where('id', $vehicle_id)->where('store_id', (int)get_current_store_id())
+			->where('customer_id', (int)$customer_id)->where('is_deleted', 0)->count_all_results('db_vehicles');
+		return $owned > 0 ? $vehicle_id : null;
+	}
+
 	public function verify_save_and_update(){
 		$CUR_DATE=date('Y-m-d');$CUR_TIME=date('h:i:s a');$CUR_USERNAME=$this->session->userdata('inv_username') ?: 'System';
 		$SYSTEM_IP=$_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';$SYSTEM_NAME=gethostname() ?: 'localhost';
@@ -407,6 +416,7 @@ class Quotation_model extends CI_Model {
 		    				'status' 					=> 1,
 		    			);
 		    if($this->db->field_exists('invoice_account_id', 'db_quotation')) $quotation_entry['invoice_account_id'] = $quote_account_id ?: null;
+			if($this->input->post('vehicle_id') !== null && $this->db->field_exists('vehicle_id', 'db_quotation')) $quotation_entry['vehicle_id'] = $this->_quote_vehicle_id($customer_id);
 		    $quotation_entry['store_id']=(store_module() && is_admin()) ? $store_id : get_current_store_id();  	
 		    $quotation_entry['warehouse_id']=(warehouse_module() && warehouse_count()>1) ? $warehouse_id : get_store_warehouse_id();
 			$q1 = $this->db->insert('db_quotation', $quotation_entry);
@@ -435,6 +445,7 @@ class Quotation_model extends CI_Model {
 		    				'quotation_note' 			=> $quotation_note,
 		    			);
 			if($this->db->field_exists('invoice_account_id', 'db_quotation')) $quotation_entry['invoice_account_id'] = $quote_account_id ?: null;
+			if($this->input->post('vehicle_id') !== null && $this->db->field_exists('vehicle_id', 'db_quotation')) $quotation_entry['vehicle_id'] = $this->_quote_vehicle_id($customer_id);
 			$quotation_entry['store_id']=(store_module() && is_admin()) ? $store_id : get_current_store_id();  	
 			$quotation_entry['warehouse_id']=(warehouse_module() && warehouse_count()>1) ? $warehouse_id : get_store_warehouse_id();
 			$before = $this->db->select('lifecycle_status')->where('id',$quotation_id)->where('store_id',$quotation_entry['store_id'])->get('db_quotation')->row();

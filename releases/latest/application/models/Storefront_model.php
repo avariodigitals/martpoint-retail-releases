@@ -730,6 +730,12 @@ class Storefront_model extends CI_Model {
 			$this->db->like('a.item_name', $search);
 			$this->db->or_like('a.item_code', $search);
 			$this->db->or_like('b.category_name', $search);
+			$sizeDigits = mp_tyre_size_digits($search);
+			if($sizeDigits !== '' && in_array(mp_get_store_profile($storeId)['industry_type'] ?? '', ['tyre_shop', 'auto_parts'], true)){
+				$this->db->or_where(mp_tyre_size_sql('a.item_name')." LIKE '%".$sizeDigits."%'", NULL, FALSE);
+				// A tyre line keeps its sizes on the options beneath it.
+				$this->db->or_where("EXISTS (SELECT 1 FROM db_items sz WHERE sz.parent_id = a.id AND sz.store_id = a.store_id AND ".mp_tyre_size_sql('sz.item_name')." LIKE '%".$sizeDigits."%')", NULL, FALSE);
+			}
 			$this->db->group_end();
 		}
 		foreach($this->_onlineSortColumns($sort, $storeId) as $column => $direction){

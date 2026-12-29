@@ -2769,6 +2769,13 @@ $pos_json = static function ($value) {
         if (catalogueSearchTimer) clearTimeout(catalogueSearchTimer);
         catalogueSearchTimer = setTimeout(() => loadCatalogueAt(0), 250);
       });
+      // Tyre Finder opens the till on the chosen tyre.
+      const findTerm = new URLSearchParams(window.location.search).get('find');
+      if (findTerm) {
+        const findInput = document.getElementById('searchInput');
+        findInput.value = findTerm.slice(0, 100);
+        findInput.dispatchEvent(new Event('input'));
+      }
       document.getElementById('searchInput').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -2915,8 +2922,10 @@ $pos_json = static function ($value) {
       showToast(isPharmacyPos ? 'Price basis changed' : 'Price type changed', 'Switched to ' + (isPharmacyPos ? (type === 'wholesale' ? 'trade' : 'standard') : type) + ' prices', 'success');
     }
 
+    const tyreSizeSearch = <?= mp_vehicle_register_mode() ? 'true' : 'false' ?>;
     function getFilteredProducts() {
       const q = searchQuery;
+      const sizeDigits = tyreSizeSearch && /^(lt|p)?\s*\d[\d\s\/.\-rxzc]{3,}$/i.test(q) ? q.replace(/\D/g, '') : '';
       return activeProductIds.map(id => products.find(p => Number(p.id) === Number(id))).filter(Boolean).filter(p => {
         const matchesCategory = selectedCategory === 'All' || (p.category || 'Uncategorized') === selectedCategory;
         const matchesSearch = !q ||
@@ -2926,6 +2935,7 @@ $pos_json = static function ($value) {
           // Tyre shops type a brand ("gondwana") or a size ("195/65") at the till.
           (p.brand && p.brand.toLowerCase().includes(q)) ||
           (p.variant_name && p.variant_name.toLowerCase().includes(q)) ||
+          (sizeDigits && [p.name, p.variant_name].some(v => v && v.toUpperCase().replace(/[\/\-. RXZ]/g, '').includes(sizeDigits))) ||
           // Auto parts counters type the number on the box, not the item name.
           (p.part_no && p.part_no.toLowerCase().includes(q)) ||
           (p.oem_ref && p.oem_ref.toLowerCase().includes(q)) ||
@@ -3138,7 +3148,7 @@ $pos_json = static function ($value) {
       backdrop.innerHTML = '<div class="batch-picker" role="dialog" aria-modal="true" aria-label="Select batch">'
         + '<h3>Choose the batch to pick</h3><p>' + escapeHtml(product.name) + ' · choose the same lot you will take from the shelf.</p>'
         + '<div class="batch-picker-options">' + options.map((batch, index) => {
-          const lot = batch.batch_lot ? 'Batch ' + batch.batch_lot : 'Stock lot #' + batch.id;
+          const lot = batch.dot || (batch.batch_lot ? 'Batch ' + batch.batch_lot : 'Stock lot #' + batch.id);
           const expiry = batch.expire_date ? ' · expires ' + batch.expire_date : '';
           return '<button type="button" class="batch-picker-option" data-index="' + index + '"><strong>' + escapeHtml(lot) + '</strong><span>' + escapeHtml('Available: ' + Number(batch.qty).toFixed(2).replace(/\.?0+$/, '') + expiry) + '</span></button>';
         }).join('') + '</div><button type="button" class="batch-picker-cancel">Cancel</button></div>';
@@ -3173,7 +3183,8 @@ $pos_json = static function ($value) {
         selectedUnit = product.selling_units[0];
       }
 
-      if (!selectedBatch && manualEntry && Array.isArray(product.batch_candidates) && product.batch_candidates.length) {
+      // Oldest-tyre-first picks the DOT itself and names it on the cart line.
+      if (!selectedBatch && manualEntry && product.batch_rotation_method !== 'DOT' && Array.isArray(product.batch_candidates) && product.batch_candidates.length) {
         openBatchPicker(product, batch => addToCart(id, selectedUnit, batch));
         return;
       }
@@ -3835,7 +3846,7 @@ $pos_json = static function ($value) {
                 if (remaining <= 0.00001) return;
                 const take = Math.min(remaining, Number(batch.qty || 0));
                 if (take <= 0) return;
-                const lot = batch.batch_lot ? 'Batch ' + batch.batch_lot : 'Stock lot #' + batch.id;
+                const lot = batch.dot || (batch.batch_lot ? 'Batch ' + batch.batch_lot : 'Stock lot #' + batch.id);
                 const expiry = batch.expire_date ? ' · exp ' + batch.expire_date : '';
                 const shownQty = Number(take).toFixed(2).replace(/\.?0+$/, '');
                 picks.push(escapeHtml(lot + ' × ' + shownQty + expiry));

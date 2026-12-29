@@ -326,6 +326,7 @@
     function round2(n){ return Math.round((n + Number.EPSILON) * 100) / 100; }
 
     var taxMap = {};
+    var dotEntry = <?= mp_vehicle_register_mode() ? 'true' : 'false'; ?>;
     <?php foreach($taxes as $t): ?>
       taxMap[<?= $t->id; ?>] = <?= (float) $t->tax; ?>;
     <?php endforeach; ?>
@@ -412,6 +413,7 @@
             '<div class="form-group"><label>Price</label><input type="number" step="0.01" class="cart-price" data-index="' + idx + '" value="' + it.price + '"></div>' +
             '<div class="form-group"><label>Disc %</label><input type="number" step="0.01" class="cart-discount" data-index="' + idx + '" value="' + it.discount + '" min="0"></div>' +
           '</div>' +
+          (dotEntry ? '<div class="form-group"><label>DOT code (tyres only)</label><input type="text" class="cart-dot" data-index="' + idx + '" value="' + escapeHtml(it.batch_lot || '') + '" placeholder="Last 4 digits, e.g. 2324" maxlength="30"></div>' : '') +
           '<div class="cart-meta">' + (it.tax_type) + ' tax ' + it.tax_value + '% · Line total <span class="cart-line" data-index="' + idx + '">0.00</span></div>' +
         '</div>';
       });
@@ -425,6 +427,9 @@
       });
       list.querySelectorAll('.cart-price').forEach(function(el){
         el.addEventListener('input', function(){ updateItem(parseInt(this.getAttribute('data-index')), 'price', this.value); });
+      });
+      list.querySelectorAll('.cart-dot').forEach(function(el){
+        el.addEventListener('input', function(){ cart[parseInt(this.getAttribute('data-index'))].batch_lot = this.value.trim(); compute(); });
       });
       list.querySelectorAll('.cart-discount').forEach(function(el){
         el.addEventListener('input', function(){ updateItem(parseInt(this.getAttribute('data-index')), 'discount', this.value); });
@@ -473,6 +478,7 @@
           ['description_' + i, it.name],
           ['received_qty_' + i, getStatus() === 'Received' ? qty : '']
         ];
+        if(dotEntry) fields.push(['batch_lot_' + i, it.batch_lot || '']);
         fields.forEach(function(f){
           var inp = document.createElement('input');
           inp.type = 'hidden';

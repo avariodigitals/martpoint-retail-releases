@@ -419,6 +419,7 @@ class Pos extends MY_Controller {
 						'barcode' => (string)($batch->barcode ?? ''),
 						'expire_date' => $batch->expire_date ?: null,
 						'qty' => (float)$batch->qty,
+						'dot' => mp_tyre_batch_label($batch),
 					];
 				}, $batch_map[$p['id']]['candidates'] ?? []);
 			} else {
@@ -633,11 +634,18 @@ class Pos extends MY_Controller {
 			$search_fields = array('a.item_name','a.sku','a.item_code','c.category_name');
 			if($has_brands) $search_fields[] = 'br.brand_name';
 			if($has_variants && (isset($variant_fields['variant_name']) || isset($variant_fields['attribute_value']))) $search_fields[] = $variant_name;
-			foreach(array($item_fields['manufacturer_part_no'] ?? null, $item_fields['oem_reference'] ?? null, $item_fields['cross_reference'] ?? null) as $optional_field){
-				if($optional_field) $search_fields[] = 'a.'.$optional_field;
+			foreach(array('manufacturer_part_no','oem_reference','cross_reference') as $optional_field){
+				if(isset($item_fields[$optional_field])) $search_fields[] = 'a.'.$optional_field;
 			}
 			$search_sql = array();
 			foreach($search_fields as $field){ $search_sql[] = "$field LIKE ?"; $params[] = $like; }
+			// "1956515" and "195 65 15" are how a tyre size gets typed at the till.
+			$size_digits = mp_vehicle_register_mode() ? mp_tyre_size_digits($search) : '';
+			if($size_digits !== ''){
+				foreach($has_variants ? array('a.item_name', $variant_name) : array('a.item_name') as $size_field){
+					$search_sql[] = mp_tyre_size_sql($size_field)." LIKE ?"; $params[] = '%'.$size_digits.'%';
+				}
+			}
 			if($this->db->table_exists('db_item_barcodes')
 				&& $this->db->field_exists('item_id','db_item_barcodes')
 				&& $this->db->field_exists('barcode','db_item_barcodes')){
@@ -792,7 +800,7 @@ class Pos extends MY_Controller {
 			$p['alert_qty']=(int)($p['alert_qty']??0);
 			if(!empty($batch_map[$p['id']]['has_batches'])){
 				$p['expire_date']=$batch_map[$p['id']]['batch']->expire_date; $p['batch_lot']=$batch_map[$p['id']]['batch']->batch_lot;
-				$p['batch_candidates']=array_map(function($batch){return array('id'=>(int)$batch->id,'batch_lot'=>(string)($batch->batch_lot??''),'barcode'=>(string)($batch->barcode??''),'expire_date'=>$batch->expire_date?:null,'qty'=>(float)$batch->qty);},$batch_map[$p['id']]['candidates']??array());
+				$p['batch_candidates']=array_map(function($batch){return array('id'=>(int)$batch->id,'batch_lot'=>(string)($batch->batch_lot??''),'barcode'=>(string)($batch->barcode??''),'expire_date'=>$batch->expire_date?:null,'qty'=>(float)$batch->qty,'dot'=>mp_tyre_batch_label($batch));},$batch_map[$p['id']]['candidates']??array());
 			}else $p['batch_candidates']=array();
 			$p['batch_rotation_method']=$rotation;
 			$p['barcodes']=array_values($barcode_map[$p['id']]??array());

@@ -376,6 +376,7 @@ class Demo_seeder extends CI_Model {
             $this->_seed_purchase($store_id, $suppliers, $items, $result, $key);
             $this->_seed_storefront($store_id, $data, $key);
             $this->_seed_storefront_posts($store_id, $data['posts'], $key, $result);
+            if ($key === 'tyre_shop') $this->_seed_tyre_catalogue($store_id, $result);
 
             if (!$this->db->trans_status()) throw new RuntimeException('Demo seed transaction failed.');
             $this->db->trans_commit();
@@ -1151,5 +1152,110 @@ class Demo_seeder extends CI_Model {
             $id = $this->_save('db_storefront_posts', array('store_id' => $store_id, 'slug' => $slug), $row);
             if ($id) $result['posts']++;
         }
+    }
+
+    /**
+     * Add the Bajaj range and product photos to an existing Tyre Shop demo
+     * without touching its login, sales or existing stock. Refuses any store
+     * whose saved business type is not tyre_shop.
+     */
+    public function seed_tyre_catalogue($store_id) {
+        $store_id = (int)$store_id;
+        $profile = $this->_row('db_store_business_profile', array('store_id' => $store_id));
+        if ($store_id < 1 || !$profile || $profile->industry_type !== 'tyre_shop') {
+            return array('ok' => false, 'error' => 'This store is not on the Tyre Shop business type.');
+        }
+        $result = array('ok' => true, 'products' => 0, 'images' => 0, 'fitments' => 0, 'vehicles' => 0);
+        $this->db->trans_begin();
+        try {
+            $this->_seed_tyre_catalogue($store_id, $result);
+            if (!$this->db->trans_status()) throw new RuntimeException('Tyre catalogue transaction failed.');
+            $this->db->trans_commit();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            log_message('error', 'Tyre catalogue seed failed for store '.$store_id.': '.$e->getMessage());
+            return array('ok' => false, 'error' => $e->getMessage());
+        }
+        return $result;
+    }
+
+    private function _seed_tyre_catalogue($store_id, &$result) {
+        $result += array('images' => 0, 'fitments' => 0, 'vehicles' => 0);
+        $catalogue = require APPPATH.'config/tyre_demo_catalogue.php';
+        $now = date('Y-m-d H:i:s');
+
+        foreach ($catalogue['images'] as $name => $photo) {
+            $item = $this->_row('db_items', array('store_id' => $store_id, 'item_name' => $name, 'created_by' => 'demo'));
+            if ($item) $this->_set_tyre_photo($store_id, $item, $photo, $result);
+        }
+
+        $categories = $this->_seed_categories($store_id, array_values($catalogue['categories']));
+        $unit = $this->_row('db_units', array('store_id' => $store_id, 'unit_name' => 'Piece'));
+        $warehouse = $this->db->where('store_id', $store_id)->order_by('id', 'ASC')->get('db_warehouse')->row();
+        $makeId = $this->_save('db_vehicle_makes', array('store_id' => $store_id, 'name' => 'Bajaj'), array('store_id' => $store_id, 'name' => 'Bajaj', 'status' => 1, 'updated_at' => $now));
+
+        foreach ($catalogue['products'] as $product) {
+            list($name, $categoryKey, $brand, $size, $sales, $cost, $stock, $photo, $vehiclePhoto, $models, $description) = $product;
+            $brandId = $this->_save('db_brands', array('store_id' => $store_id, 'brand_name' => $brand), array('store_id' => $store_id, 'brand_name' => $brand, 'status' => 1));
+            $variantId = $this->_save('db_variants', array('store_id' => $store_id, 'variant_name' => $size), array('store_id' => $store_id, 'variant_name' => $size, 'attribute_type' => 'size', 'attribute_value' => $size, 'status' => 1));
+            if ($variantId) $this->_save('db_variant_attributes', array('store_id' => $store_id, 'variant_id' => $variantId), array('store_id' => $store_id, 'variant_id' => $variantId, 'attribute_type' => 'size', 'attribute_value' => $size, 'sort_order' => 1, 'created_date' => date('Y-m-d')));
+
+            $where = array('store_id' => $store_id, 'item_name' => $name, 'created_by' => 'demo');
+            $data = array('category_id' => $categories[$catalogue['categories'][$categoryKey]] ?? 0, 'unit_id' => $unit ? (int)$unit->id : 0, 'brand_id' => $brandId, 'variant_id' => $variantId, 'alert_qty' => 5, 'purchase_price' => $cost, 'price' => $cost, 'sales_price' => $sales, 'description' => $description, 'status' => 1, 'publish_online' => 1, 'online_excluded' => 0, 'is_featured' => 1, 'is_new_arrival' => 1);
+            if (!$this->_row('db_items', $where)) {
+                $count = $this->_next_count('db_items', $store_id);
+                $data += $where + array('count_id' => $count, 'item_code' => 'IT/'.$store_id.'/'.str_pad($count, 4, '0', STR_PAD_LEFT), 'sku' => 'ZONAT-'.$store_id.'-'.$count, 'stock' => 0, 'created_date' => date('Y-m-d'), 'created_time' => date('h:i:s a'), 'item_group' => 'Single', 'service_bit' => 0, 'product_type' => 'physical', 'discount_type' => 'Percentage', 'discount' => 0);
+            }
+            $itemId = $this->_save('db_items', $where, $data);
+            if (!$itemId) throw new RuntimeException('Could not save demo tyre: '.$name);
+            $result['products']++;
+
+            $this->_set_tyre_photo($store_id, $this->_row('db_items', array('id' => $itemId)), $photo, $result);
+            $gallery = $vehiclePhoto !== '' ? $this->_copy_tyre_photo($store_id, $vehiclePhoto) : '';
+            if ($gallery !== '') $this->_save('db_item_images', array('store_id' => $store_id, 'item_id' => $itemId, 'image_path' => $gallery), array('store_id' => $store_id, 'item_id' => $itemId, 'image_path' => $gallery, 'sort_order' => 1, 'created_at' => $now));
+
+            foreach ($models as $model) {
+                if ($makeId) $this->_save('db_vehicle_models', array('store_id' => $store_id, 'make_id' => $makeId, 'name' => $model), array('store_id' => $store_id, 'make_id' => $makeId, 'name' => $model, 'status' => 1, 'updated_at' => $now));
+                if ($this->_save('db_item_vehicle_compat', array('store_id' => $store_id, 'item_id' => $itemId, 'model' => $model), array('store_id' => $store_id, 'item_id' => $itemId, 'make' => 'BAJAJ', 'model' => $model, 'note' => 'Size '.$size.'; confirm on the sidewall before fitting', 'created_date' => date('Y-m-d'), 'created_time' => date('H:i:s')))) $result['fitments']++;
+            }
+            if ($warehouse) $this->_seed_tyre_opening_stock($store_id, (int)$warehouse->id, $itemId, $stock);
+        }
+
+        foreach ($catalogue['vehicles'] as $index => $vehicle) {
+            list($customerName, $model, $year, $mileage, $plate) = $vehicle;
+            $customer = $this->_row('db_customers', array('store_id' => $store_id, 'customer_name' => $customerName, 'status' => 1));
+            if (!$customer) continue;
+            if ($this->_save('db_vehicles', array('store_id' => $store_id, 'license_plate' => $plate), array('store_id' => $store_id, 'vehicle_code' => 'VH-BAJAJ-'.($index + 1), 'make' => 'Bajaj', 'model' => $model, 'year' => $year, 'mileage' => $mileage, 'vehicle_condition' => 'used', 'license_plate' => $plate, 'status' => 'available', 'customer_id' => (int)$customer->id, 'customer_name' => $customerName, 'price' => 0, 'cost' => 0, 'amount_paid' => 0, 'is_deleted' => 0, 'created_date' => date('Y-m-d')))) $result['vehicles']++;
+        }
+    }
+
+    /** Copy a bundled photo and its thumbnail into this store's own uploads. */
+    private function _copy_tyre_photo($store_id, $photo) {
+        $dir = 'uploads/storefront/'.(int)$store_id.'/tyre-demo/';
+        if (!is_dir(FCPATH.$dir) && !@mkdir(FCPATH.$dir, 0755, true)) return '';
+        foreach (array($photo.'.jpg', $photo.'_thumb.jpg') as $file) {
+            $source = FCPATH.'theme/images/demo/tyres/'.$file;
+            if (!is_file(FCPATH.$dir.$file) && (!is_file($source) || !@copy($source, FCPATH.$dir.$file))) return '';
+        }
+        return $dir.$photo.'.jpg';
+    }
+
+    /** Merchant-uploaded photography always wins over the demo photo. */
+    private function _set_tyre_photo($store_id, $item, $photo, &$result) {
+        if (!$item || !empty($item->item_image)) return;
+        $path = $this->_copy_tyre_photo($store_id, $photo);
+        if ($path === '') return;
+        $this->db->where('id', (int)$item->id)->where('store_id', $store_id)->update('db_items', array('item_image' => $path));
+        $result['images']++;
+    }
+
+    /** Stock is recomputed from movements, so opening quantities need one. */
+    private function _seed_tyre_opening_stock($store_id, $warehouse_id, $item_id, $qty) {
+        $note = 'Demo opening stock (tyre_shop Bajaj range)';
+        $adjustmentId = $this->_save('db_stockadjustment', array('store_id' => $store_id, 'adjustment_note' => $note), array('store_id' => $store_id, 'warehouse_id' => $warehouse_id, 'reference_no' => 'SA-'.$store_id.'-BAJAJ', 'adjustment_date' => date('Y-m-d'), 'adjustment_note' => $note, 'created_date' => date('Y-m-d'), 'created_time' => date('h:i:s a'), 'created_by' => 'demo', 'status' => 1));
+        $this->_save('db_stockadjustmentitems', array('store_id' => $store_id, 'adjustment_id' => $adjustmentId, 'item_id' => $item_id), array('store_id' => $store_id, 'warehouse_id' => $warehouse_id, 'adjustment_id' => $adjustmentId, 'item_id' => $item_id, 'adjustment_qty' => $qty, 'description' => 'Opening stock', 'status' => 1));
+        $this->load->model('pos_model');
+        $this->pos_model->update_items_quantity($item_id);
+        update_warehousewise_items_qty($item_id, $warehouse_id, $store_id);
     }
 }

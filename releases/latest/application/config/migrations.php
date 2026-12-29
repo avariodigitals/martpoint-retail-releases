@@ -881,4 +881,12 @@ return [
 	'4.0.9.392v' => '4.0.9.392_demo_migration_files_restore.sql',
 	// Pickup orders say Pickup instead of "Delivery: Free".
 	'4.0.9.393v' => '4.0.9.393_pickup_order_wording.sql',
+	// Missing store language falls back to English; demos fill empty lookup lists.
+	'4.0.9.394v' => '4.0.9.394_demo_language_reference_lists.sql',
+	// Tyre Finder, tyre specifications and the vehicle a quote was prepared for.
+	'4.0.9.395v' => '4.0.9.395_tyre_business_tools.sql',
+	// Tyre sales file their own check and replacement reminders; WhatsApp channel.
+	'4.0.9.396v' => '4.0.9.396_tyre_rotation_reminders.sql',
+	// Fitting bay, tyre warranty claims with photos, payments owed by credit providers.
+	'4.0.9.397v' => '4.0.9.397_tyre_suite.sql',
 ];

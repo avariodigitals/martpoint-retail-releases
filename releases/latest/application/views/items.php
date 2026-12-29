@@ -419,6 +419,23 @@ body.mp-mode-service .mp-service-only.mp-form-group { display: flex !important; 
         <input class="mp-form-control" id="cross_reference" name="cross_reference" placeholder="e.g. BPR2A, Nippondenso 29129" type="text" value="<?php print htmlspecialchars($cross_reference); ?>">
         <p class="mp-form-hint">Separate alternatives with commas — any of them will find this part in a search.</p>
       </div>
+      <?php if(mp_vehicle_register_mode() && $this->db->field_exists('tyre_pattern', 'db_items')): ?>
+      <input type="hidden" name="tyre_spec_section" value="1">
+      <?php foreach(['tyre_pattern' => ['Tread pattern', 'e.g. Energy XM2'], 'tyre_load_index' => ['Load index', 'e.g. 91'], 'tyre_speed_rating' => ['Speed rating', 'e.g. H'], 'tyre_ply' => ['Ply rating', 'e.g. 8']] as $tyre_col => $tyre_text): ?>
+      <div class="mp-form-group mp-item-only">
+        <label for="<?= $tyre_col; ?>"><?= $tyre_text[0]; ?> (tyres only)</label>
+        <input class="mp-form-control" id="<?= $tyre_col; ?>" name="<?= $tyre_col; ?>" placeholder="<?= $tyre_text[1]; ?>" type="text" value="<?= htmlspecialchars((string)($$tyre_col ?? '')); ?>">
+      </div>
+      <?php endforeach; ?>
+      <div class="mp-form-group mp-item-only">
+        <label for="tyre_tier">Price range (tyres only)</label>
+        <select class="mp-form-control" id="tyre_tier" name="tyre_tier">
+          <option value="">Not set</option>
+          <?php foreach(mp_tyre_tiers() as $tier_key => $tier_label): ?><option value="<?= $tier_key; ?>" <?= ($tyre_tier ?? '') === $tier_key ? 'selected' : ''; ?>><?= $tier_label; ?></option><?php endforeach; ?>
+        </select>
+        <p class="mp-form-hint">Shown when you compare options for a customer in Tyre Finder.</p>
+      </div>
+      <?php endif; ?>
       <?php endif; ?>
       <?php if(mp_feature_enabled('kitchen_workflow')): ?>
       <div class="mp-form-group mp-item-only">

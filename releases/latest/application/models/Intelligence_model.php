@@ -516,9 +516,10 @@ class Intelligence_model extends CI_Model {
         $rows = $this->db->select('i.item_name, i.stock, i.alert_qty, i.reorder_point,
                 COALESCE(SUM(si.sales_qty),0) AS sold')
             ->from('db_items i')
-            ->join('db_salesitems si', 'si.item_id = i.id', 'left')
-            ->join('db_sales s', 's.id = si.sales_id AND s.sales_status = "Final"', 'left', false)
+            ->join('db_salesitems si', 'si.item_id = i.id', 'inner')
+            ->join('db_sales s', 's.id = si.sales_id AND s.sales_status = "Final" AND s.sales_date >= "' . date('Y-m-d', strtotime('-' . self::WINDOW_DAYS . ' days')) . '"', 'inner', false)
             ->where('i.store_id', $store_id)
+            ->where('i.status', 1)
             ->where('i.stock >', 0)
             ->group_by('i.id, i.item_name, i.stock, i.alert_qty, i.reorder_point')
             ->having('sold >', 0)
@@ -685,6 +686,7 @@ class Intelligence_model extends CI_Model {
         $row = $this->db->select('COUNT(*) AS n, COALESCE(SUM(stock * purchase_price),0) AS tied')
             ->from('db_items i')
             ->where('i.store_id', $store_id)
+            ->where('i.status', 1)
             ->where('i.stock >', 0)
             ->where('NOT EXISTS (
                 SELECT 1 FROM db_salesitems si

@@ -1,0 +1,38 @@
+.tf { color: #0F172A; }
+.tf [hidden] { display: none !important; }
+.tf label { font-weight: 600; font-size: 13px; }
+.tf-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.tf-row input { flex: 1 1 220px; min-width: 0; height: 46px; padding: 0 14px; font-size: 16px; border: 1px solid #CBD5E1; border-radius: 10px; background: #fff; color: #0F172A; }
+.tf-row button { height: 46px; padding: 0 18px; border: 0; border-radius: 10px; background: #0057FF; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tf-row button:disabled { opacity: .5; cursor: default; }
+.tf button:focus-visible, .tf input:focus-visible, .tf a:focus-visible { outline: 3px solid #93C5FD; outline-offset: 2px; }
+.tf-status { margin: 14px 0 10px; font-size: 14px; color: #475569; }
+.tf-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; }
+.tf-card { display: flex; flex-direction: column; gap: 10px; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px; background: #fff; }
+.tf-card.is-picked { border-color: #0057FF; box-shadow: 0 0 0 1px #0057FF; }
+.tf-card.is-out { background: #F8FAFC; }
+.tf-top { display: flex; gap: 12px; }
+.tf-top img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; background: #F1F5F9; flex: 0 0 auto; }
+.tf-top > div { min-width: 0; }
+.tf-name { font-size: 14px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.tf-meta { font-size: 12.5px; color: #475569; margin-top: 3px; }
+.tf-price { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tf-stock { font-size: 13px; color: #334155; }
+.tf-stock strong.none, .tf-aged { color: #B91C1C; }
+.tf-actions { display: flex; gap: 8px; margin-top: auto; }
+.tf-actions button, .tf-actions a { flex: 1; min-height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 9px; border: 1px solid #CBD5E1; background: #fff; color: #0F172A; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.tf-actions button[aria-pressed="true"] { background: #0057FF; border-color: #0057FF; color: #fff; }
+.tf-quote { margin-top: 18px; padding-top: 16px; border-top: 1px solid #E2E8F0; }
+.tf-quote h3 { margin: 0 0 10px; font-size: 16px; }
+.tf-qty { display: flex; flex-wrap: wrap; gap: 8px; }
+.tf-qty button { min-height: 40px; padding: 0 14px; border: 1px solid #CBD5E1; border-radius: 9px; background: #fff; color: #0F172A; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tf-qty button[aria-pressed="true"] { background: #0F172A; border-color: #0F172A; color: #fff; }
+.tf-services { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 16px; margin-top: 12px; }
+.tf-services label { display: flex; align-items: center; gap: 8px; min-height: 38px; margin: 0; font-weight: 500; }
+.tf-services span { margin-left: auto; color: #475569; font-variant-numeric: tabular-nums; }
+.tf-totals { margin: 12px 0; }
+.tf-totals div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid #F1F5F9; font-size: 14px; }
+.tf-totals strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tf-note { margin: 10px 0 0; font-size: 12.5px; color: #64748B; }
+
+.tf-basis { margin-top: 8px; }

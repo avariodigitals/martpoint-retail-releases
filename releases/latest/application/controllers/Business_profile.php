@@ -157,7 +157,7 @@ class Business_profile extends MY_Controller {
         // different tab must not reset it.
         $rotation_method = strtoupper(trim((string)$this->input->post('rotation_method', TRUE)));
         $rotation_error = '';
-        if (in_array($rotation_method, ['MANUAL', 'FEFO', 'FIFO'], true)) {
+        if (in_array($rotation_method, ['MANUAL', 'FEFO', 'FIFO', 'DOT'], true)) {
             $this->load->model('Inventory_rotation_model', 'rotation_model');
             // Switching onto batch selling with unbalanced lots blocks the
             // counter medicine by medicine, so the change needs a second,
