@@ -15,6 +15,13 @@
 .quick-wa-location input { margin-top:3px; }
 .quick-wa-location strong,.quick-wa-location small { display:block; }
 .quick-wa-location small { margin-top:3px; color:var(--mp-muted); }
+.qw-discount-grid { display:grid; grid-template-columns:minmax(220px,320px) minmax(260px,1fr); gap:24px; align-items:start; }
+.qw-summary-row { display:flex; justify-content:space-between; gap:12px; padding:6px 0; color:var(--mp-muted); }
+.qw-summary-row strong { color:var(--mp-ink); font-variant-numeric:tabular-nums; }
+.qw-summary-row.discount strong { color:#047857; }
+.qw-summary-row.total { margin-top:6px; padding-top:10px; border-top:1px dashed var(--mp-border); color:var(--mp-ink); font-weight:700; font-size:16px; }
+.qw-discount-msg { margin:10px 0 0; padding:10px 12px; border-radius:8px; background:#FEF3F2; color:#B42318; font-weight:600; }
+@media (max-width:800px){ .qw-discount-grid { grid-template-columns:1fr; } }
 </style>
 
 <div class="mp-page-head">
@@ -40,7 +47,7 @@
 </div>
 <?php endif; ?>
 
-<form action="<?= base_url('online_store/quick_wa_save'); ?>" method="post">
+<form id="quick-wa-form" action="<?= base_url('online_store/quick_wa_save'); ?>" method="post">
   <input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>">
 
   <div class="mp-card-form">
@@ -99,7 +106,7 @@
             <select class="mp-form-control" name="product_id[]" required>
               <option value="">— Select a product —</option>
               <?php foreach($products as $p): ?>
-              <option value="<?= (int)$p->id; ?>">
+              <option value="<?= (int)$p->id; ?>" data-unit-price="<?= htmlspecialchars(number_format((float)($p->quick_order_price ?? $p->sales_price), 4, '.', ''), ENT_QUOTES, 'UTF-8'); ?>">
                 <?= htmlspecialchars($p->item_name); ?> (<?= store_number_format($p->quick_order_price ?? $p->sales_price); ?>) — <?= (int)$p->stock; ?> in stock
               </option>
               <?php endforeach; ?>
@@ -114,6 +121,26 @@
       </div>
       <button type="button" id="quick-wa-add" class="mp-qa-btn" style="border:1px solid var(--mp-border);background:var(--mp-surface);color:var(--mp-ink);"><i class="fa fa-plus"></i> Add another product</button>
       <p class="mp-page-sub" style="margin:12px 0 0;">Add every product and quantity from the customer's WhatsApp message.</p>
+    </div>
+  </div>
+
+  <div class="mp-card-form" style="margin-top:20px!important;">
+    <div class="mp-card-head"><h3><i class="fa fa-tag"></i> Discount and Total</h3></div>
+    <div class="mp-card-body">
+      <div class="qw-discount-grid">
+        <div class="mp-form-group">
+          <label for="qw-discount">Discount (amount)</label>
+          <input type="text" class="mp-form-control" id="qw-discount" name="discount" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="0.00" aria-describedby="qw-discount-help">
+          <small id="qw-discount-help" class="mp-page-sub">Optional. The amount taken off the whole order. A large discount may need a manager's PIN. Payments are then recorded against the discounted total.</small>
+          <input type="hidden" id="qw-discount-approval" name="discount_approval_log" value="">
+          <p id="qw-discount-msg" class="qw-discount-msg" role="alert" style="display:none"></p>
+        </div>
+        <div aria-live="polite">
+          <div class="qw-summary-row"><span>Subtotal</span><strong id="qw-subtotal">0.00</strong></div>
+          <div class="qw-summary-row discount"><span>Discount</span><strong id="qw-discount-shown">0.00</strong></div>
+          <div class="qw-summary-row total"><span>Total to pay</span><strong id="qw-total">0.00</strong></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -144,3 +171,4 @@
   updateRemoveButtons();
 })();
 </script>
+<?php $this->load->view('online_store/_quick_wa_discount'); ?>

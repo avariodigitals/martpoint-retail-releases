@@ -16,6 +16,7 @@
 .quick-wa-item{padding:12px;border:1px solid var(--line);border-radius:14px;background:#fbfdff;margin:10px 0 12px}.product-search-wrap{position:relative}.product-search{padding-left:40px!important}.product-search-icon{position:absolute;left:14px;top:15px;color:#64748b;pointer-events:none}.product-results{display:none;position:relative;margin-top:5px;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:230px;overflow:auto;overscroll-behavior:contain;box-shadow:0 8px 20px rgba(15,23,42,.08);z-index:3}.product-search-wrap.open .product-results{display:block}.product-option{padding:12px;border-bottom:1px solid #edf1f6;cursor:pointer;line-height:1.35}.product-option:last-child{border-bottom:0}.product-option:active,.product-option[aria-selected="true"]{background:#eff6ff}.product-option-name{font-weight:700}.product-option-meta{display:block;color:var(--muted);font-size:12px;margin-top:3px}.selected-product{display:none;color:#1e40af;background:#eff6ff;border-radius:9px;padding:8px 10px;margin-top:7px;font-size:12px;line-height:1.4}.selected-product.show{display:block}.product-select{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}
 .item-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}.quantity-field{margin:0;min-width:0}.quantity-field input{min-height:46px}.remove-item{min-height:46px;min-width:94px;padding:0 14px;border:1px solid #f1c5c2;background:#fff;color:var(--danger);border-radius:11px;font:inherit;font-weight:700}.remove-item:disabled{opacity:.45;color:var(--muted);border-color:var(--line)}
 .add-item{width:100%;min-height:48px;border:1px dashed #94a3b8;border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-weight:700}.submit{width:100%;min-height:52px;border:0;border-radius:12px;background:#25d366;color:#fff;font-weight:750;font-size:16px}.note{font-size:12px;color:var(--muted);line-height:1.5;margin:12px 0 0}.alert{padding:12px;border-radius:12px;background:#fff7ed;color:#9a3412;margin-bottom:12px}.guide{background:#eff6ff;border-color:#bfdbfe}.guide ol{margin:0;padding-left:20px;color:var(--ink);line-height:1.65}
+.qw-summary{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.qw-summary-row{display:flex;justify-content:space-between;gap:12px;padding:5px 0;color:var(--muted);font-size:14px}.qw-summary-row strong{color:var(--ink);font-variant-numeric:tabular-nums}.qw-summary-row.total{margin-top:6px;padding-top:10px;border-top:1px dashed var(--line);color:var(--ink);font-weight:750;font-size:17px}.qw-summary-row.discount strong{color:#047857}.discount-msg{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:#fef3f2;color:var(--danger);font-size:13px;line-height:1.45}
 .location-choice{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:9px 0;background:#fff}.location-choice input{margin:4px 0 0;accent-color:var(--p)}.location-choice strong,.location-choice small{display:block}.location-choice small{margin-top:3px;color:var(--muted);line-height:1.4}
 </style>
 </head>
@@ -23,7 +24,7 @@
 <main class="screen">
   <header class="topbar"><a class="back" href="<?= base_url('mobile/online_store/orders'); ?>" aria-label="Back to orders"><i class="fa fa-chevron-left"></i></a><div class="titles"><div class="store"><?= htmlspecialchars($store_name ?: 'MartPoint'); ?></div><h1>Create WhatsApp Order</h1></div></header>
   <?php if($this->session->flashdata('error')): ?><div class="alert"><?= htmlspecialchars($this->session->flashdata('error')); ?></div><?php endif; ?>
-  <section class="card guide"><h2><i class="fa fa-info-circle" aria-hidden="true"></i> Quick guide</h2><ol><li>Enter the customer's name, phone number and delivery note.</li><li>Search for each product and set its quantity. Add another row for every item.</li><li>Review the order and tap <strong>Create order</strong>. Stock is reserved until the order is cancelled or fulfilled.</li><li>Open the order to record and confirm money received.</li></ol><p class="note">This is manual order entry. WhatsApp ordering does not need to be enabled in Online Store settings.</p></section>
+  <section class="card guide"><h2><i class="fa fa-info-circle" aria-hidden="true"></i> Quick guide</h2><ol><li>Enter the customer's name, phone number and delivery note.</li><li>Search for each product and set its quantity. Add another row for every item.</li><li>Enter a discount if you agreed one with the customer. The total to pay updates as you type.</li><li>Review the order and tap <strong>Create order</strong>. Stock is reserved until the order is cancelled or fulfilled.</li><li>Open the order to record and confirm money received against the discounted total.</li></ol><p class="note">This is manual order entry. WhatsApp ordering does not need to be enabled in Online Store settings.</p></section>
   <form id="quick-wa-form" method="post" action="<?= base_url('online_store/quick_wa_save'); ?>" novalidate>
     <input type="hidden" name="screen" value="mobile"><input type="hidden" name="<?= $this->security->get_csrf_token_name(); ?>" value="<?= $this->security->get_csrf_hash(); ?>">
     <section class="card"><h2>Customer</h2>
@@ -44,7 +45,7 @@
       <div id="quick-wa-items">
         <div class="quick-wa-item">
           <div class="field"><label>Find a published product</label><div class="product-search-wrap"><i class="fa fa-search product-search-icon" aria-hidden="true"></i><input class="product-search" type="search" autocomplete="off" placeholder="Search by product name" aria-label="Search published products"><div class="product-results" role="listbox"></div></div>
-            <select name="product_id[]" class="product-select" tabindex="-1" aria-hidden="true"><option value="">Choose a product</option><?php foreach($products as $p): ?><option value="<?= (int)$p->id; ?>" data-name="<?= htmlspecialchars($p->item_name, ENT_QUOTES, 'UTF-8'); ?>" data-price="<?= htmlspecialchars(store_number_format($p->quick_order_price), ENT_QUOTES, 'UTF-8'); ?>" data-stock="<?= htmlspecialchars(number_format((float)$p->stock,0), ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($p->item_name); ?> · <?= store_number_format($p->quick_order_price); ?> · <?= number_format((float)$p->stock,0); ?> in stock</option><?php endforeach; ?></select>
+            <select name="product_id[]" class="product-select" tabindex="-1" aria-hidden="true"><option value="">Choose a product</option><?php foreach($products as $p): ?><option value="<?= (int)$p->id; ?>" data-name="<?= htmlspecialchars($p->item_name, ENT_QUOTES, 'UTF-8'); ?>" data-unit-price="<?= htmlspecialchars(number_format((float)$p->quick_order_price, 4, '.', ''), ENT_QUOTES, 'UTF-8'); ?>" data-price="<?= htmlspecialchars(store_number_format($p->quick_order_price), ENT_QUOTES, 'UTF-8'); ?>" data-stock="<?= htmlspecialchars(number_format((float)$p->stock,0), ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($p->item_name); ?> · <?= store_number_format($p->quick_order_price); ?> · <?= number_format((float)$p->stock,0); ?> in stock</option><?php endforeach; ?></select>
             <div class="selected-product" aria-live="polite"></div>
           </div>
           <div class="item-controls"><div class="field quantity-field"><label>Quantity</label><input name="qty[]" type="number" min="1" step="1" value="1" inputmode="numeric"></div><button type="button" class="remove-item">Remove</button></div>
@@ -53,10 +54,17 @@
       <button type="button" id="add-item" class="add-item"><i class="fa fa-plus" aria-hidden="true"></i> Add another product</button>
       <p class="note">Prices use the current storefront price. Stock is reserved for this order and released if it is cancelled.</p>
     </section>
+    <section class="card"><h2>Discount and total</h2>
+      <div class="field"><label for="qw-discount">Discount (amount)</label><input id="qw-discount" name="discount" type="text" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="0.00" aria-describedby="qw-discount-help"><p id="qw-discount-help" class="lookup-help">Optional. The amount taken off the whole order, for example 500. A large discount may need a manager's PIN.</p></div>
+      <input type="hidden" id="qw-discount-approval" name="discount_approval_log" value="">
+      <p id="qw-discount-msg" class="discount-msg" role="alert" style="display:none"></p>
+      <div class="qw-summary" aria-live="polite"><div class="qw-summary-row"><span>Subtotal</span><strong id="qw-subtotal">0.00</strong></div><div class="qw-summary-row discount"><span>Discount</span><strong id="qw-discount-shown">0.00</strong></div><div class="qw-summary-row total"><span>Total to pay</span><strong id="qw-total">0.00</strong></div></div>
+    </section>
     <button class="submit" type="submit"><i class="fa fa-whatsapp" aria-hidden="true"></i> Create order</button>
   </form>
 </main>
 <?php $this->load->view('mobile/bottom_nav',['active'=>'more']); ?>
+<?php $this->load->view('mobile/mp_alert'); ?>
 <?php $this->load->view('mobile/chat'); ?>
 <script>
 (function(){
@@ -103,5 +111,6 @@
   });
 })();
 </script>
+<?php $this->load->view('online_store/_quick_wa_discount'); ?>
 </body>
 </html>

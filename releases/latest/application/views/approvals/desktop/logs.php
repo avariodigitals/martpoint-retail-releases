@@ -80,13 +80,17 @@
           <?php foreach($logs as $log): ?>
           <?php
           $badgeClass = ['pending'=>'warn','approved'=>'ok','rejected'=>'danger','cancelled'=>'muted'][$log->status] ?? 'muted';
+          // Used, replaced and applied approvals are finished, not pending. Older rows may be blank.
+          $statusLabels = ['consumed'=>'Used','superseded'=>'Replaced','applied'=>'Applied','withdrawn'=>'Withdrawn','expired'=>'Expired',''=>'Closed'];
+          $statusLabel = $statusLabels[(string)$log->status] ?? ucfirst((string)$log->status);
+          if(in_array((string)$log->status, ['consumed','applied'], true)) $badgeClass = 'ok';
           ?>
           <tr>
             <td><?= date('Y-m-d H:i', strtotime($log->created_at)); ?></td>
             <td><?= $approval_types[$log->approval_type] ?? $log->approval_type; ?></td>
             <td><?= htmlspecialchars($log->requesting_user_name); ?></td>
             <td><?= htmlspecialchars($log->approving_user_name ?: '-'); ?></td>
-            <td><span class="mp-status-pill-inline <?= $badgeClass; ?>"><?= ucfirst($log->status); ?></span></td>
+            <td><span class="mp-status-pill-inline <?= $badgeClass; ?>"><?= htmlspecialchars($statusLabel); ?></span></td>
             <td><?= htmlspecialchars($log->reason ?: '-'); ?></td>
             <td class="text-right amt"><?= $log->amount ? number_format($log->amount, 2) : '-'; ?></td>
           </tr>

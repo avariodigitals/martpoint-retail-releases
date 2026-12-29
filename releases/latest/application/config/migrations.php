@@ -876,4 +876,5 @@ return [
 	'4.0.9.389v' => '4.0.9.389_fresh_install_resumable_batches.sql',
 	// Offline desktop till, required open shift, phone close-shift, sign-off setting, Paystack webhook signatures.
 	'4.0.9.390v' => '4.0.9.390_offline_till_shift_controls.sql',
+	'4.0.9.391v' => '4.0.9.391_whatsapp_discount_approval_status.sql',
 ];

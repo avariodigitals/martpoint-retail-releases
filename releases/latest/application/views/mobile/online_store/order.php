@@ -131,7 +131,9 @@
           </div>
         <?php endforeach; ?>
         <?php if($can_edit): ?>
-          <?php if(!$money['covered']): ?>
+          <?php if(!$money['covered'] && empty($online_payment_account_ready)): ?>
+            <div class="money-intro" role="status" style="background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;border-radius:10px;padding:12px;"><strong>Choose a receiving account first.</strong> Money recorded on an order cannot reach Sales or the Account Book until Online Store settings has an account for online order payments. <a href="<?= base_url('mobile/online_store/settings'); ?>" style="font-weight:700;">Open settings</a></div>
+          <?php elseif(!$money['covered']): ?>
             <p class="money-intro">Enter the amount received. Bank transfers and card payments are confirmed only after you verify the money reached the account. Cash is recorded as received.</p>
             <form class="money-entry" id="moneyEntry" method="post" action="<?= base_url('online_store/mobile_order_action'); ?>">
               <input type="hidden" name="mobile_action" value="record_payment">
@@ -257,6 +259,12 @@
           <div class="item" style="justify-content:space-between;">
             <span class="item-meta"><?= $order->shipping_method ? 'Shipping' : 'Delivery'; ?></span>
             <span class="item-total"><?= store_number_format($order->delivery_fee); ?></span>
+          </div>
+        <?php endif; ?>
+        <?php $orderDiscount=(float)($order->coupon_discount??0); if($orderDiscount>0): ?>
+          <div class="item" style="justify-content:space-between;">
+            <span class="item-meta"><?= trim((string)($order->coupon_code??''))!=='' ? 'Coupon ('.htmlspecialchars((string)$order->coupon_code).')' : 'Discount'; ?></span>
+            <span class="item-total">&minus;<?= store_number_format($orderDiscount); ?></span>
           </div>
         <?php endif; ?>
         <div class="total-row"><span>Grand Total</span><span><?= store_number_format($order->grand_total); ?></span></div>

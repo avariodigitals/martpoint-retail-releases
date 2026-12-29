@@ -7,6 +7,9 @@ defined('BASEPATH') OR exit('No direct script access allowed');
  */
 class Online_store extends MY_Controller {
 
+	/** Shown wherever money is recorded on an order while no receiving account is set. */
+	const RECEIVING_ACCOUNT_MESSAGE = 'Choose the account that receives online order payments first: Online Store → Settings → Checkout & payments. Until then, money recorded on an order cannot reach Sales or the Account Book.';
+
 	private function _can_edit(){
 		return $this->permissions('online_store_edit') || is_admin() || is_store_admin() || $this->session->userdata('role_id') == 1;
 	}
@@ -1659,6 +1662,7 @@ class Online_store extends MY_Controller {
 		if(!in_array($status, ['paid', 'partially_paid'], true)) return '';
 		$this->load->model('online_payments_model', 'onlinepay');
 		if(!$this->onlinepay->available()) return '';
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id)) return ' — but the money itself was not recorded. '.self::RECEIVING_ACCOUNT_MESSAGE;
 		$box = $this->onlinepay->summaryFor($order);
 		$amount = parse_amount($this->input->post('paid_amount', TRUE));
 		if($amount <= 0 && $status === 'paid'){
@@ -1703,6 +1707,13 @@ class Online_store extends MY_Controller {
 		$this->load->model('online_payments_model', 'onlinepay');
 		if(!$this->onlinepay->available()){
 			echo json_encode(['status' => 'error', 'message' => 'Money tracking is not set up on this server yet. Ask your administrator to run the current update.']);
+			return;
+		}
+		// Money recorded without a receiving account never reaches the sale or
+		// the Account Book: the order looks paid while Sales says Unpaid. Ask for
+		// the account first, exactly as online checkout already does.
+		if(!$this->onlinepay->onlinePaymentAccountReady((int)$order->store_id)){
+			echo json_encode(['status' => 'error', 'account_required' => true, 'message' => self::RECEIVING_ACCOUNT_MESSAGE]);
 			return;
 		}
 		// The UI hides the form once verified payments cover the invoice. Keep
@@ -2040,6 +2051,31 @@ class Online_store extends MY_Controller {
 			$orderItems[] = ['product' => $product, 'qty' => $qty, 'price' => $price, 'total' => $lineTotal];
 		}
 		$subtotal = round($subtotal, 2);
+
+		// Manual WhatsApp orders can carry a fixed discount agreed in the chat.
+		// The customer then owes subtotal minus discount: payments, the sales
+		// ledger and the invoice all work from that grand total.
+		$discount = round(max(0, (float)parse_amount((string)$this->input->post('discount', TRUE))), 2);
+		if($discount > 0){
+			if($discount >= $subtotal){
+				$this->session->set_flashdata('error', 'The discount must be less than the order subtotal of '.store_number_format($subtotal).'.');
+				redirect($formUrl);
+				return;
+			}
+			// The same limit and manager approval as a till discount, enforced
+			// here rather than in the browser. An approval is used only once.
+			$this->load->helper('approval');
+			$gate = mp_discount_approval_gate($discount, $subtotal);
+			if($gate['required']){
+				$approvalLog = (int)$this->input->post('discount_approval_log');
+				if(!$approvalLog || !mp_redeem_discount_approval($approvalLog, $discount, (int)$storeId)){
+					$this->session->set_flashdata('error', 'This discount is over the '.rtrim(rtrim(number_format((float)$gate['threshold'], 2, '.', ''), '0'), '.').'% limit and needs a manager\'s approval. Enter the discount again and have a manager approve it.');
+					redirect($formUrl);
+					return;
+				}
+			}
+		}
+		$grandTotal = round($subtotal - $discount, 2);
 		$token = bin2hex(random_bytes(16));
 
 		$orderData = [
@@ -2056,7 +2092,8 @@ class Online_store extends MY_Controller {
 			'shipping_method'    => null,
 			'delivery_fee'       => 0,
 			'subtotal'           => $subtotal,
-			'grand_total'        => $subtotal,
+			'coupon_discount'    => $discount,
+			'grand_total'        => $grandTotal,
 			'order_status'       => 'pending',
 			'payment_status'     => 'unpaid',
 			'source_channel'     => 'whatsapp',

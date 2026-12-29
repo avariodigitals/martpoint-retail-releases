@@ -177,6 +177,9 @@
               <?php if($order->delivery_fee > 0): ?>
               <tr><th colspan="<?= (!empty($batch_tracking_enabled) || !empty($has_order_batch_picks)) ? '5' : '4'; ?>" class="text-right"><?= $order->shipping_method ? 'Shipping Fee' : 'Delivery Fee'; ?></th><th class="amt"><?= $orderMoney($order->transaction_delivery_fee??$order->delivery_fee); ?></th></tr>
               <?php endif; ?>
+              <?php $orderDiscount=(float)($order->transaction_coupon_discount??$order->coupon_discount??0); if($orderDiscount>0): ?>
+              <tr><th colspan="<?= (!empty($batch_tracking_enabled) || !empty($has_order_batch_picks)) ? '5' : '4'; ?>" class="text-right"><?= trim((string)($order->coupon_code??''))!=='' ? 'Coupon ('.htmlspecialchars((string)$order->coupon_code).')' : 'Discount'; ?></th><th class="amt">&minus;<?= $orderMoney($orderDiscount); ?></th></tr>
+              <?php endif; ?>
               <tr><th colspan="<?= (!empty($batch_tracking_enabled) || !empty($has_order_batch_picks)) ? '5' : '4'; ?>" class="text-right">Grand Total</th><th class="amt"><?= $orderMoney($order->transaction_grand_total??$order->grand_total); ?></th></tr>
             </tfoot>
           </table>
@@ -242,7 +245,12 @@
           <p class="os-money-empty">Nothing has been recorded against this order yet.</p>
         <?php endif; ?>
 
-        <?php if(!empty($can_record_money) && empty($money['covered'])): ?>
+        <?php if(!empty($can_record_money) && empty($money['covered']) && empty($online_payment_account_ready)): ?>
+        <div class="os-money-account-missing" role="status" style="margin-top:14px;padding:12px 14px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;line-height:1.5;">
+          <strong>Choose a receiving account before recording money.</strong><br>Money recorded on an order cannot reach Sales or the Account Book until Online Store settings has an account for online order payments.
+          <a href="<?= base_url('online_store/settings'); ?>" style="font-weight:700;">Open Online Store settings</a>
+        </div>
+        <?php elseif(!empty($can_record_money) && empty($money['covered'])): ?>
         <div class="os-money-form">
           <div class="mp-form-group">
             <label for="money_amount">Amount that came in</label>

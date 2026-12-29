@@ -1173,6 +1173,15 @@ class Storefront_model extends CI_Model {
 			'paid_amount' => 0, 'created_date' => date('Y-m-d'), 'created_time' => date('H:i:s'),
 			'created_by' => 'OnlineStore', 'status' => 1, 'table_id' => 0,
 		];
+		// A discount staff typed on a manual (WhatsApp) order has no coupon behind
+		// it. Post it as the sale's fixed discount, as the till does, so the invoice
+		// shows it and subtotal minus discount equals the total the customer pays.
+		$manualDiscount = round((float)($locked->coupon_discount ?? 0), 2);
+		if($manualDiscount > 0 && trim((string)($locked->coupon_code ?? '')) === ''){
+			$sale['discount_to_all_input'] = $manualDiscount;
+			$sale['discount_to_all_type'] = 'in_fixed';
+			$sale['tot_discount_to_all_amt'] = $manualDiscount;
+		}
 		$this->db->insert('db_sales', $sale);
 		$salesId = (int)$this->db->insert_id();
 		if(!$salesId){ $this->db->trans_rollback(); return false; }

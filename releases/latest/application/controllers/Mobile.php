@@ -7567,6 +7567,7 @@ class Mobile extends MY_Controller {
 				$data['can_edit'] = !empty($data['can_edit_orders']);
 				$this->load->model('online_payments_model', 'onlinepay');
 				$data['money_box'] = $this->onlinepay->summaryFor($order);
+				$data['online_payment_account_ready'] = $this->onlinepay->onlinePaymentAccountReady((int)$order->store_id);
 				$data['trail'] = $this->storefront_model->orderTrail((int)$order->store_id, $order_id, 8);
 				$data['delivery_box'] = [
 					'collection' => $this->storefront_model->orderIsCollection($order),

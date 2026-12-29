@@ -77,8 +77,12 @@
                 <td>
                   <?php
                   $badgeClass = ['pending'=>'warning','approved'=>'success','rejected'=>'danger','cancelled'=>'default'][$log->status] ?? 'default';
+          // Used, replaced and applied approvals are finished, not pending. Older rows may be blank.
+          $statusLabels = ['consumed'=>'Used','superseded'=>'Replaced','applied'=>'Applied','withdrawn'=>'Withdrawn','expired'=>'Expired',''=>'Closed'];
+          $statusLabel = $statusLabels[(string)$log->status] ?? ucfirst((string)$log->status);
+          if(in_array((string)$log->status, ['consumed','applied'], true)) $badgeClass = 'success';
                   ?>
-                  <span class="label label-<?= $badgeClass ?>"><?= ucfirst($log->status) ?></span>
+                  <span class="label label-<?= $badgeClass ?>"><?= htmlspecialchars($statusLabel) ?></span>
                 </td>
                 <td><?= htmlspecialchars($log->reason ?: '-') ?></td>
                 <td><?= $log->amount ? number_format($log->amount, 2) : '-' ?></td>
