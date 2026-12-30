@@ -167,6 +167,10 @@
             <td class="text-right text-bold exp_total"><?php echo $CI->currency(number_format(0,2,'.','')); ?></td>
           </tr>
           <tr>
+            <td>Stock Losses<br><small class="text-primary">(Written off with a reason, by Purchase Price)</small></td>
+            <td class="text-right text-bold stock_loss_total"><?php echo $CI->currency(number_format(0,2,'.','')); ?></td>
+          </tr>
+          <tr>
             <td colspan="2" class="text-bold font-italic text-primary"><?= $this->lang->line('sales'); ?></td>
           </tr>
           <tr>

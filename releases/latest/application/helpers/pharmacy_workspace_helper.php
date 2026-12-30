@@ -49,6 +49,7 @@ function pharmacy_workspace_tools() {
             ['sales_report', 'reports/sales_and_payments', 'Sales report', 'All sales and payment activity'],
             ['stock_report', 'reports/stock', 'Stock report', 'Medicine availability and stock value'],
             ['profit_report', 'reports/profit_loss', 'Profit & loss', 'Recorded income, costs and profitability'],
+            ['profit_report', 'reports/selling_cost_profit', 'Selling, cost & profit', 'Selling, cost and profit by week, month or item'],
             ['purchase_report', 'reports/purchase', 'Purchase report', 'Supplier purchasing and receipts'],
             ['expense_report', 'reports/expense', 'Expense report', 'Recorded pharmacy operating expenses'],
         ],

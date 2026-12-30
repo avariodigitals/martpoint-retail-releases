@@ -310,6 +310,7 @@
         {label:'Purchase', value:data.pur_total || '0'},
         {label:'Purchase Return', value:data.pur_return_total || '0'},
         {label:'Expense', value:data.exp_total || '0'},
+        {label:'Stock Losses', value:data.stock_loss_total || '0'},
         {label:'Gross Profit', value:data.gross_profit || '0'},
         {label:'Net Profit', value:data.tot_net_profit || '0'}
       ];
@@ -374,6 +375,7 @@
           ['Purchase', reportData.pur_total || '0'],
           ['Purchase Return', reportData.pur_return_total || '0'],
           ['Expense', reportData.exp_total || '0'],
+          ['Stock Losses', reportData.stock_loss_total || '0'],
           ['Gross Profit', reportData.gross_profit || '0'],
           ['Net Profit', reportData.tot_net_profit || '0']
         ];
@@ -475,6 +477,7 @@
         msg += 'Purchase: ' + (reportData.pur_total || 0) + '\n';
         msg += 'Purchase Return: ' + (reportData.pur_return_total || 0) + '\n';
         msg += 'Expense: ' + (reportData.exp_total || 0) + '\n';
+        msg += 'Stock Losses: ' + (reportData.stock_loss_total || 0) + '\n';
         msg += 'Gross Profit: ' + (reportData.gross_profit || 0) + '\n';
         msg += 'Net Profit: ' + (reportData.tot_net_profit || 0) + '\n';
       } else if(reportType === 'cash_flow' && reportData){

@@ -47,6 +47,7 @@ function bm_workspace_tools() {
             ['expense_view','expense','Expenses','Operating and project expenditure'],
             ['accounts_view','accounts','Accounts','Bank, cash and ledger accounts','accounts'],
             ['profit_report','reports/profit_loss','Profit & loss','Recorded income, costs and profitability'],
+            ['profit_report','reports/selling_cost_profit','Selling, cost & profit','Selling, cost and profit by week, month or item'],
             ['sales_report','reports/sales_and_payments','Invoice & payment report','Billing and collections'],
             ['receivables_aging_report','reports/receivables_aging','Receivables ageing','Unpaid invoices and overdue customer balances'],
             ['purchase_report','reports/purchase','Procurement spend','Supplier purchasing report'],

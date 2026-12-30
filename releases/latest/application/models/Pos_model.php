@@ -1010,7 +1010,14 @@ class Pos_model extends CI_Model {
 				// Use the item's cost (purchase_price with tax) when no barcode, or the barcode's cost when a unit is selected
 				if($barcode_id > 0){
 					$barcode_rec = $this->db->where('id',$barcode_id)->get('db_item_barcodes')->row();
-					$purchase_price = ($barcode_rec && !empty($barcode_rec->purchase_price)) ? $barcode_rec->purchase_price : 0;
+					if($barcode_rec && (float)$barcode_rec->purchase_price > 0){
+						$purchase_price = $barcode_rec->purchase_price;
+					} else {
+						// No cost on this unit: item cost x number of base units it holds
+						$cost_factor = isset($_REQUEST['conversion_factor_'.$i]) ? (float)$_REQUEST['conversion_factor_'.$i] : 1;
+						if($cost_factor <= 0){ $cost_factor = 1; }
+						$purchase_price = (((float)$item_details->purchase_price > 0) ? $item_details->purchase_price : $item_details->price) * $cost_factor;
+					}
 				} else {
 					$purchase_price = (!empty($item_details->purchase_price) && $item_details->purchase_price > 0) ? $item_details->purchase_price : $item_details->price;
 				}

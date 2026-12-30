@@ -1,7 +1,7 @@
 {
-    "version": "4.0.9.397",
-    "previous_version": "4.0.9.389",
-    "release_date": "2026-12-29",
+    "version": "4.0.9.398",
+    "previous_version": "4.0.9.397",
+    "release_date": "2026-12-30",
     "fleet_url": "https://central.martpoint.com.ng/",
     "files": [
         {
@@ -691,8 +691,8 @@
         },
         {
             "path": "application/views/sidebar.php",
-            "hash": "4ef496df06ffac5e3c99f7258dcb88ac4ec62f7613f427b848df272d0eca35aa",
-            "size": 96896
+            "hash": "89eadd7c5ff59bfc6aebac3386c42577422bf6f322620dce52bd5ec26b42bb66",
+            "size": 97100
         },
         {
             "path": "application/views/building_projects/create.php",
@@ -3125,6 +3125,11 @@
             "size": 12172
         },
         {
+            "path": "application/views/mobile/reports/selling_cost_profit.php",
+            "hash": "b965a23dd9d0e0ea521b8f7d4b4dc6ceccbf216de593018995aca49900758e67",
+            "size": 7332
+        },
+        {
             "path": "application/views/mobile/warranty_claims.php",
             "hash": "adb5e9b5553003d2972dea5e2b64ad036d7ff5e91fbcd23a5beb241b414a74e0",
             "size": 6958
@@ -3316,8 +3321,8 @@
         },
         {
             "path": "application/views/mobile/report_viewer.php",
-            "hash": "00b0a642de353a5ee83e61c0d2d80e25213bac376abb98fcfa723c64cfffba90",
-            "size": 28401
+            "hash": "a43372b368cda6bff936636a85a8e210230ab928133bd115416c427358f3fd04",
+            "size": 28610
         },
         {
             "path": "application/views/mobile/op_membership_assign.php",
@@ -4645,6 +4650,11 @@
             "size": 7128
         },
         {
+            "path": "application/views/reports/desktop/selling_cost_profit.php",
+            "hash": "b2f40778e1e2b62cd696b4b7ee334dfb49f191eec1da8a504c3e384759c813ca",
+            "size": 3721
+        },
+        {
             "path": "application/views/reports/desktop/purchase_return.php",
             "hash": "e4bd867653401443428e8de5397326d038165ac7dbd5daca2d8721fcb4d3de5e",
             "size": 5448
@@ -4706,8 +4716,8 @@
         },
         {
             "path": "application/views/reports/desktop/profit_loss.php",
-            "hash": "a46fb17c7364d3acff865ad471aedb18e688186db749997fd03bedbb4f9af476",
-            "size": 15222
+            "hash": "4443007f5463fa29f9bcda33205e67d67323dc22e9abad86267acd05ffd238a0",
+            "size": 15496
         },
         {
             "path": "application/views/reports/desktop/receivables_aging.php",
@@ -4793,6 +4803,16 @@
             "path": "application/views/reports/desktop/reorder_suggestion.php",
             "hash": "2448af4c951dc7500dd37ffafd9b2472ebdc98d236f66b74bd0612000a18a78c",
             "size": 4409
+        },
+        {
+            "path": "application/views/reports/shared/selling_cost_profit_js.php",
+            "hash": "50bb5226ad119c60dd87d3f13e8768c8103b3f584717c34eea4f5cfc0414f72c",
+            "size": 3876
+        },
+        {
+            "path": "application/views/reports/shared/selling_cost_profit_fields.php",
+            "hash": "a52b6230dac4a3392e655b17ccba42aa01565778501440f3ec00044d0f390365",
+            "size": 2294
         },
         {
             "path": "application/views/report-recipe-costing.php",
@@ -5556,8 +5576,8 @@
         },
         {
             "path": "application/views/mp_sidebar.php",
-            "hash": "7d57d4d96330bd05243df2ae9cf57a62905cb02ae8960315b304c052d07c0686",
-            "size": 132196
+            "hash": "91dcefa70cb4950eb35a61ac5810bf50190e4ff098844b40b29156ff6a7d792c",
+            "size": 132753
         },
         {
             "path": "application/views/report-stock.php",
@@ -5706,8 +5726,8 @@
         },
         {
             "path": "application/views/report-profit-loss.php",
-            "hash": "2be0e71c035b667bd0a33be76bfdc95fb1c91cc6294400df152bcb2b129bee3b",
-            "size": 32518
+            "hash": "3c789b7f2f18aba10d0024c82ab08bbd07b763e3a55aa7c13fe4ff12c22e8d9b",
+            "size": 32788
         },
         {
             "path": "application/views/report-variant-attribute.php",
@@ -7456,8 +7476,8 @@
         },
         {
             "path": "application/config/migrations.php",
-            "hash": "eda719d45653ab3f2470750b345a24d369253b9ac36b1120760175c82343cf59",
-            "size": 60925
+            "hash": "2ef9c804e9393cc3e058df2b2c269bef02b0e060a16cd9173918facbd5ca9e7a",
+            "size": 61084
         },
         {
             "path": "application/config/routes.php",
@@ -7936,8 +7956,8 @@
         },
         {
             "path": "application/models/Pos_model.php",
-            "hash": "5d3878a61f3698c836102b0c2c1714c90a1125e67bd6c71d065aa9270b70905f",
-            "size": 97743
+            "hash": "e7250b27a21e44a609d2af39d5c0e1b09ab455a13d9f3a6d512b4d98a7b45315",
+            "size": 98144
         },
         {
             "path": "application/models/Patient_billing_model.php",
@@ -7966,8 +7986,8 @@
         },
         {
             "path": "application/models/Sales_return_model.php",
-            "hash": "abe1e17f5ded73e405cbf3f04adbbfcb7f8d58dbd404239565901d2affca1796",
-            "size": 68770
+            "hash": "778064fce483852eff50aa500632e6af080495ab62d4c1263d042aef1b37bf3f",
+            "size": 69426
         },
         {
             "path": "application/models/Bulksmsng_model.php",
@@ -8360,6 +8380,11 @@
             "size": 49458
         },
         {
+            "path": "application/models/Selling_cost_profit_model.php",
+            "hash": "ef280cb27f10768b487549dfe4e3c0568d519dfa6d68c26501ab81ed4294487e",
+            "size": 8124
+        },
+        {
             "path": "application/models/Communication_review_model.php",
             "hash": "155a3ca651b56f3b9e0e0375e883ad1744d87736e5772c0e36c7e69f245e278b",
             "size": 12842
@@ -8566,8 +8591,8 @@
         },
         {
             "path": "application/models/Sales_model.php",
-            "hash": "2d329ce223212b4cc014ec8e9d7ebbb354eef2949e5c777fe374147542c81f7d",
-            "size": 144072
+            "hash": "96ffd5b57ce0b81f03c03cff7d7cc031eace8e9169e342f1b1a8f4b2c402692d",
+            "size": 144100
         },
         {
             "path": "application/models/Butchery_model.php",
@@ -8641,8 +8666,8 @@
         },
         {
             "path": "application/models/Reports_model.php",
-            "hash": "c26725ec598ca16a394f3308494148567edd32841fcb5585207081a0a2acc864",
-            "size": 171500
+            "hash": "f86867afd846e181aec055d0cff675180b9016bae1d96c652da77e9ed4f6b4d4",
+            "size": 174333
         },
         {
             "path": "application/models/Intelligence_model.php",
@@ -8781,8 +8806,8 @@
         },
         {
             "path": "application/controllers/Reports.php",
-            "hash": "65707d23b66b019a0423be599c1b68bdb7b6917d65a65b2b446e4983c0149fe1",
-            "size": 29914
+            "hash": "494d3d7b42e1943f025f60446dc943889d9a2fb76646f9e5f42ea8d6e29b9b32",
+            "size": 36942
         },
         {
             "path": "application/controllers/System_updates.php",
@@ -9446,8 +9471,8 @@
         },
         {
             "path": "application/controllers/Mobile.php",
-            "hash": "344a8f9c954dab3301d75a44ca9b22f8faa02d2a2a98449b444a272e0c36b4a8",
-            "size": 473350
+            "hash": "75dbe120723cacda1f6fd9074c85bcadb80ea1bbb545321d4136079d5ce6ee94",
+            "size": 473862
         },
         {
             "path": "application/controllers/Migrate.php",
@@ -14156,7 +14181,7 @@
         },
         {
             "path": "application/helpers/custom_helper.php",
-            "hash": "b8fb61bddd472b506d33ebf240d53bce0a3065a15f111970c6e9288df24be136",
+            "hash": "9deab2b2636968c13a282864da0c06ba18606b128751d29eb42d3da556d39e71",
             "size": 138418
         },
         {
@@ -14211,8 +14236,8 @@
         },
         {
             "path": "application/helpers/building_workspace_helper.php",
-            "hash": "8f3854b3d6532d81145167d08e68f07a5f7a0cb02a0b4d2b682a706a8ee9e821",
-            "size": 7303
+            "hash": "105b726803823a9654e055fe5fdec367d4fa5bbd6078eedfac7e130277e4e200",
+            "size": 7439
         },
         {
             "path": "application/helpers/storefront_url_helper.php",
@@ -14226,8 +14251,8 @@
         },
         {
             "path": "application/helpers/pharmacy_workspace_helper.php",
-            "hash": "e5bf368181d12a21e032c23d605e5616544da5576363589eec390629bfe82e05",
-            "size": 11748
+            "hash": "71cbd0c4d53abcddd96d0c2bb009b88463470c72c1f78cdb8efdcba52c8b4aad",
+            "size": 11887
         },
         {
             "path": "application/helpers/invoice_logo_helper.php",
@@ -14326,8 +14351,8 @@
         },
         {
             "path": "application/helpers/industry_guide_helper.php",
-            "hash": "afebec334c7c9a802c5224d0a7e47aef90146bb6e632ac19cb382632bcabd0e0",
-            "size": 4415
+            "hash": "72cda883018e9ccdedad61c26d4067e55928e1822cfcf8a9e46fc37a36e893e0",
+            "size": 4470
         },
         {
             "path": "application/helpers/building_content_helper.php",
@@ -14336,8 +14361,8 @@
         },
         {
             "path": "application/helpers/garden_helper.php",
-            "hash": "10d912795aaa9a907156c62a744a820055692a1446483258f3102b3d595e4fb5",
-            "size": 20836
+            "hash": "a3e1e2fdbcb64d07651f3f9b87763a83723593bf1e6ede09b916d4f48b570a42",
+            "size": 20938
         },
         {
             "path": "application/helpers/branch_document_helper.php",
@@ -20825,6 +20850,11 @@
             "size": 144559
         },
         {
+            "path": "docs/product-design/customer-guide/tyre-shop-customer-guide.pdf",
+            "hash": "3b77c0b5bccf616255d47a3fa50d91e402ef66c2efe221e72ae202039b98e0af",
+            "size": 1215075
+        },
+        {
             "path": "docs/product-design/customer-guide/automobile-customer-guide.html",
             "hash": "c437eedcbd4da37299601e79af97d75cb88086fe6761350cc1d71bd421869a4d",
             "size": 25570
@@ -20966,13 +20996,13 @@
         },
         {
             "path": "docs/product-design/customer-guide/index.html",
-            "hash": "d54b588f5953e8d1fd8c730f6b0d95abe025f95e39445c5ffa2c19b028c8ea05",
-            "size": 11085
+            "hash": "a5889379c5353a203201237e5188466677d5b9d04dd634186b1825d0ee7eb8a1",
+            "size": 11057
         },
         {
             "path": "docs/product-design/customer-guide/tyre-shop-customer-guide.html",
-            "hash": "48fb5ee203bd16bb0957a019b0a2223a3c1de24f480fa6541d4289fe31ee9578",
-            "size": 28964
+            "hash": "03c13dbf80a5e858a2b1d8e60a3dd506301e194dc98e6e2716009f3366cea513",
+            "size": 20622
         },
         {
             "path": "docs/product-design/customer-guide/electronics-customer-guide.html",
@@ -21424,7 +21454,8 @@
         "4.0.9.394_demo_language_reference_lists.sql",
         "4.0.9.395_tyre_business_tools.sql",
         "4.0.9.396_tyre_rotation_reminders.sql",
-        "4.0.9.397_tyre_suite.sql"
+        "4.0.9.397_tyre_suite.sql",
+        "4.0.9.398_selling_cost_profit.sql"
     ],
     "protected_paths": [
         "application/config/database.php",
@@ -21434,6 +21465,6 @@
         "backups/",
         "demo-runs/"
     ],
-    "signature": "3c2ef2820e20c65248fbb11ee699ed14c715f4de5160dd2e7ef0e96af39e5bfbabe8a995c13daf756ad0508a4b2ef2a14c95563a0475e1481a52059e4bf41105",
-    "changelog": "Release 4.0.9.397"
+    "signature": "d042901eae5e9f5e7ba32ba043fb6e650226e9c43db21f207436da29c34bedd91066dcb3e098ecf79fa7e117473970d9b4eed87321ee3d957db90d113cbb8e09",
+    "changelog": "Release 4.0.9.398"
 }

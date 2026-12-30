@@ -889,4 +889,6 @@ return [
 	'4.0.9.396v' => '4.0.9.396_tyre_rotation_reminders.sql',
 	// Fitting bay, tyre warranty claims with photos, payments owed by credit providers.
 	'4.0.9.397v' => '4.0.9.397_tyre_suite.sql',
+	// Selling, Cost & Profit Summary report; Profit & Loss counts final sales, discounts and stock losses.
+	'4.0.9.398v' => '4.0.9.398_selling_cost_profit.sql',
 ];

@@ -171,6 +171,7 @@ function mp_garden_navigation_groups() {
   ['dashboard_view','dashboard/daily_summary','Daily garden summary','fa-calendar-o',null,null],
   ['sales_report','garden/sales_report','Sales & Collections','fa-line-chart',null,null],
   ['profit_report','reports/profit_loss','Profit & loss','fa-bar-chart',null,null],
+  ['profit_report','reports/selling_cost_profit','Selling, cost & profit','fa-calculator',null,null],
   ['cash_flow_report','reports/cash_flow','Cash flow','fa-exchange',null,null],
   ['receivables_aging_report','reports/receivables_aging','Receivables ageing','fa-clock-o',null,null],
   ['stock_report','reports/stock','Stock report','fa-cubes',null,null],

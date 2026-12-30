@@ -375,7 +375,19 @@ class Sales_return_model extends CI_Model {
 				if($total_cost=='' || $total_cost==0){$total_cost=null;}
 				
 				$item_details = get_item_details($item_id);
-				$purchase_price = $item_details->price;
+				// Reverse the cost recorded on the original sale line, so a return cancels
+				// exactly what the sale added. Fall back to the item's cost.
+				$sold_line = null;
+				if(!empty($sales_id)){
+					$this->db->where('sales_id',$sales_id)->where('item_id',$item_id);
+					if($barcode_id > 0) $this->db->where('barcode_id',$barcode_id);
+					$sold_line = $this->db->order_by('id','desc')->get('db_salesitems')->row();
+				}
+				if($sold_line && (float)$sold_line->purchase_price > 0){
+					$purchase_price = $sold_line->purchase_price;
+				} else {
+					$purchase_price = (((float)$item_details->purchase_price > 0) ? $item_details->purchase_price : $item_details->price) * $conversion_factor;
+				}
 
 			
 				$salesitems_entry = array(

@@ -964,7 +964,7 @@ class Sales_model extends CI_Model {
 						$this->db->trans_rollback();
 						return "The selected batch of {$item_name} expired on {$bc_row->expire_date} and cannot be sold.";
 					}
-					$purchase_price = !empty($bc_row->purchase_price) ? $bc_row->purchase_price : ((!empty($item_details->purchase_price) && $item_details->purchase_price > 0) ? $item_details->purchase_price : $item_details->price);
+					$purchase_price = ((float)$bc_row->purchase_price > 0) ? $bc_row->purchase_price : (((!empty($item_details->purchase_price) && $item_details->purchase_price > 0) ? $item_details->purchase_price : $item_details->price) * $conversion_factor);
 				} else {
 					// Use the item's cost (purchase_price with tax) preferentially, falling back to base price before tax
 					$purchase_price = (!empty($item_details->purchase_price) && $item_details->purchase_price > 0) ? $item_details->purchase_price : $item_details->price;

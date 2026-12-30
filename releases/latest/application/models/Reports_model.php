@@ -1579,10 +1579,10 @@ class Reports_model extends CI_Model {
 	function _create_query($store_id,$table_name,$table_column,$from_date,$to_date){
 		$ids = array();
 
-		if($table_column=='db_purchase'){
+		if($table_name=='db_purchase'){
 			$this->db->where("purchase_status IN ('Received','Partially Received')");
 		}
-		else if($table_column=='db_sales'){
+		else if($table_name=='db_sales'){
 			$this->db->where("sales_status='Final'");
 		}
 
@@ -1809,6 +1809,7 @@ class Reports_model extends CI_Model {
 
             //Discount Amount
             $sales_discount_amt+=$query->tot_discount_to_all_amt;
+            $sales_bill_discount = (float)$query->tot_discount_to_all_amt + (float)$query->coupon_amt;
             $info['sales_discount_amt']=(store_number_format($sales_discount_amt));
             
             
@@ -1871,6 +1872,7 @@ class Reports_model extends CI_Model {
 
             //Discount 
             $sales_return_discount_amt+=$query->tot_discount_to_all_amt;
+            $return_bill_discount = (float)$query->tot_discount_to_all_amt + (float)$query->coupon_amt;
             $info['sales_return_discount_amt']=(store_number_format($sales_return_discount_amt));
             
             //sales Return Paid Amount;
@@ -1894,6 +1896,8 @@ class Reports_model extends CI_Model {
             $sal_item_sales = $sales_details['sales_price'];
             $sal_shipping = $sales_details['shipping_fee'];
             $sal_tax_amt = $sales_details['tax_amt'];
+            // Whole-bill discounts and coupons live on db_sales, not on the item lines
+            $sal_item_sales -= $sales_bill_discount;
             // The delivery fee is takings — it joins Total Sales — but it rides on
             // the courier, so it must not inflate gross/net profit.
             $sal_cost = $sal_item_sales+$sal_shipping;
@@ -1904,6 +1908,8 @@ class Reports_model extends CI_Model {
             $ret_item_pur_price = $return_details['purchase_price'];
             $ret_cost = $return_details['return_price'];
             $ret_tax_amt = $return_details['tax_amt'];
+            // The refund was reduced by the same kind of whole-bill discount
+            $ret_cost -= $return_bill_discount;
             $net_return = $ret_cost - $ret_item_pur_price;//ACTUAL RETURN VALUE
             
 
@@ -1925,8 +1931,10 @@ class Reports_model extends CI_Model {
             //Now you got valid tax
 
             //To find net profit now need to deduct valid tax from gross profit
-            //also deduct expenses
-            $net_profit = ($gross_profit - $tot_tax) - $exp_total;
+            //also deduct expenses and stock written off as lost
+            $stock_loss_total = $this->_get_stock_loss_cost($store_id,$from_date,$to_date);
+            $info['stock_loss_total']=(store_number_format($stock_loss_total));
+            $net_profit = ($gross_profit - $tot_tax) - $exp_total - $stock_loss_total;
             $info['tot_net_profit']=(store_number_format($net_profit));
 
             //Find purchase price of the sales item
@@ -1936,13 +1944,51 @@ class Reports_model extends CI_Model {
 	}
 
 
+	/**
+	 * Cost of stock written off as lost in the period.
+	 *
+	 * Only recorded losses count. Other negative adjustments (recipe usage,
+	 * production, bundles, online orders) are not losses, and their cost
+	 * already reaches profit through the sale.
+	 */
+	private function _get_stock_loss_cost($store_id,$from_date,$to_date){
+		$is_loss = array();
+		if($this->db->field_exists('reason_code','db_stockadjustmentitems')){
+			$codes = array_map(array($this->db,'escape'), array_keys(mp_get_wastage_reasons()));
+			$is_loss[] = "a.reason_code IN (".implode(',',$codes).")";
+		}
+		if($this->db->table_exists('db_garden_stock_events')){
+			$is_loss[] = "a.adjustment_id IN (SELECT adjustment_id FROM db_garden_stock_events WHERE adjustment_id IS NOT NULL)";
+		}
+		if($this->db->table_exists('db_perfume_wastage')){
+			$is_loss[] = "a.adjustment_id IN (SELECT stock_adjustment_id FROM db_perfume_wastage WHERE stock_adjustment_id IS NOT NULL)";
+		}
+		if(empty($is_loss)) return 0;
+
+		$this->db->select("COALESCE(SUM(-a.adjustment_qty * COALESCE(i.purchase_price,0)),0) AS loss_cost", FALSE);
+		$this->db->from('db_stockadjustmentitems a');
+		$this->db->join('db_stockadjustment b','b.id=a.adjustment_id');
+		$this->db->join('db_items i','i.id=a.item_id');
+		$this->db->where('a.adjustment_qty <',0);
+		$this->db->where('b.adjustment_date >=',$from_date);
+		$this->db->where('b.adjustment_date <=',$to_date);
+		if(is_admin()){
+			if(!empty($store_id)) $this->db->where('b.store_id',$store_id);
+		}else{
+			$this->db->where('b.store_id',get_current_store_id());
+		}
+		$this->db->where('('.implode(' OR ',$is_loss).')', NULL, FALSE);
+		return (float)$this->db->get()->row()->loss_cost;
+	}
+
 	public function get_sales_item_sum($sales_ids){
-		$this->db->select("a.sales_qty,a.purchase_price,a.total_cost,a.tax_amt,a.tax_type");
-		$this->db->select("b.tax");
+		$this->db->select("a.sales_qty,a.base_unit_qty,a.purchase_price,a.total_cost,a.tax_amt,a.tax_type");
+		$this->db->select("b.tax,i.purchase_price AS item_cost");
 		$this->db->from('db_salesitems a');
 		$this->db->where("a.sales_id in (".$sales_ids.")");
 
 		$this->db->join('db_tax b','b.id=a.tax_id','left');
+		$this->db->join('db_items i','i.id=a.item_id','left');
 		
 
 		$Q1 = $this->db->get();
@@ -1954,6 +2000,12 @@ class Reports_model extends CI_Model {
 
 				$sales_tax_amt = $res1->tax_amt;
 				$sales_qty = $res1->sales_qty;
+
+				// Sale saved without a cost: use the item's cost (per base unit), as the dashboard does
+				if((float)$res1->purchase_price <= 0 && (float)$sales_qty > 0){
+					$base_qty = ((float)$res1->base_unit_qty > 0) ? (float)$res1->base_unit_qty : (float)$sales_qty;
+					$res1->purchase_price = (float)$res1->item_cost * $base_qty / (float)$sales_qty;
+				}
 
 				$purchase_price = ($res1->tax_type == 'Exclusive') ? $res1->purchase_price : original_cost($res1->purchase_price,$res1->tax,'Inclusive');
 

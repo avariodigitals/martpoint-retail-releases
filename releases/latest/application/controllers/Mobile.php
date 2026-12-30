@@ -5556,6 +5556,7 @@ class Mobile extends MY_Controller {
 			'Reports' => [
 				['title' => 'Quotation Report', 'desc' => 'Quotation status summary', 'icon' => 'fa-quote-left', 'url' => 'mobile/quotation_report', 'perm' => 'quotation_view', 'color' => 'purple'],
 				['title' => 'Profit & Loss Report', 'desc' => 'Income, expenses & profit', 'icon' => 'fa-line-chart', 'url' => 'mobile/report/profit_loss', 'perm' => 'profit_report', 'color' => 'blue'],
+				['title' => 'Selling, Cost & Profit Summary', 'desc' => 'Selling, cost and profit by week, month or item', 'icon' => 'fa-calculator', 'url' => 'reports/selling_cost_profit?screen=mobile', 'perm' => 'profit_report', 'color' => 'green'],
 				['title' => 'Daily Business Summary', 'desc' => 'Daily sales overview', 'icon' => 'fa-calendar', 'url' => 'mobile/report/sales_summary', 'perm' => 'sales_summary_report', 'color' => 'green'],
 				['title' => 'Receivables Aging', 'desc' => 'Customer dues by age', 'icon' => 'fa-hourglass', 'url' => 'mobile/report/receivables_aging', 'perm' => 'receivables_aging_report', 'color' => 'red'],
 				['title' => 'Inventory Aging', 'desc' => 'Dead and slow stock', 'icon' => 'fa-cubes', 'url' => 'mobile/report/inventory_aging', 'perm' => 'inventory_aging_report', 'color' => 'teal'],
@@ -7734,6 +7735,7 @@ class Mobile extends MY_Controller {
 			['type' => 'stock_transfer', 'title' => 'Stock Transfer Report', 'desc' => 'Branch-to-branch transfers', 'icon' => 'fa-exchange', 'perm' => 'stock_transfer_report', 'color' => 'teal'],
 			['type' => 'expired_items', 'title' => 'Expired Items Report', 'desc' => 'Expired and near-expiry stock', 'icon' => 'fa-files-o', 'perm' => 'expired_items_report', 'color' => 'red'],
 			['type' => 'profit_loss', 'title' => 'Profit & Loss Report', 'desc' => 'Income, expenses & profit', 'icon' => 'fa-line-chart', 'perm' => 'profit_report', 'color' => 'blue'],
+			['type' => 'selling_cost_profit', 'title' => 'Selling, Cost & Profit Summary', 'desc' => 'Selling, cost and profit by week, month or item', 'icon' => 'fa-calculator', 'perm' => 'profit_report', 'color' => 'green', 'url' => 'reports/selling_cost_profit?screen=mobile'],
 			['type' => 'sales_summary', 'title' => 'Daily Business Summary', 'desc' => 'Daily sales overview', 'icon' => 'fa-calendar', 'perm' => 'sales_summary_report', 'color' => 'green'],
 			['type' => 'receivables_aging', 'title' => 'Receivables Aging', 'desc' => 'Customer dues by age', 'icon' => 'fa-hourglass', 'perm' => 'receivables_aging_report', 'color' => 'red'],
 			['type' => 'inventory_aging', 'title' => 'Inventory Aging', 'desc' => 'Dead and slow stock', 'icon' => 'fa-cubes', 'perm' => 'inventory_aging_report', 'color' => 'teal'],

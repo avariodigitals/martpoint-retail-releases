@@ -570,6 +570,7 @@
           <ul class="treeview-menu">
             <?php if($CI->permissions('profit_report')) { ?>
             <li class="report-profit-loss-active-li"><a href="<?php echo $base_url; ?>reports/profit_loss" ><i class="fa fa-files-o "></i> <span><?= $this->lang->line('profit_and_loss_report'); ?></span></a></li>
+            <li class="report-selling-cost-profit-active-li"><a href="<?php echo $base_url; ?>reports/selling_cost_profit" ><i class="fa fa-files-o "></i> <span>Selling, Cost &amp; Profit</span></a></li>
             <?php } ?>
             <?php if($CI->permissions('dashboard_view')) { ?>
             <li class="report-daily-summary-active-li"><a href="<?php echo $base_url; ?>dashboard/daily_summary" ><i class="fa fa-files-o "></i> <span>Daily Business Summary</span></a></li>

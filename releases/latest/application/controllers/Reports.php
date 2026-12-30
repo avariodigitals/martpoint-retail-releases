@@ -255,6 +255,99 @@ class Reports extends MY_Controller {
 		$data['content'] = $this->load->view('reports/desktop/profit_loss', $data, TRUE);
 		$this->load->view('mp_layout', $data);
 	}
+	/** Selling, Cost & Profit Summary: Selling - Cost = Profit by period, item, category or invoice. */
+	public function selling_cost_profit(){
+		$this->permission_check('profit_report');
+		$this->load->model('selling_cost_profit_model', 'scp');
+		$data = $this->data;
+		$store_id = get_current_store_id();
+		$data['page_title'] = 'Selling, Cost & Profit Summary';
+		$data['scp_filters'] = $this->scp->clean_filters([]);
+		$data['scp_groups'] = Selling_cost_profit_model::GROUPS;
+		$data['scp_warehouses'] = $this->scp->warehouses($store_id);
+		$data['scp_categories'] = $this->scp->categories($store_id);
+		$screen = $this->input->get('screen');
+		if($screen === 'mobile' || ($screen !== 'desktop' && is_mobile())){
+			$data['SITE_TITLE'] = ($data['store_name'] ?? '') ?: ($this->session->userdata('store_name') ?: 'MartPoint');
+			$this->load->view('mobile/reports/selling_cost_profit', $data);
+			return;
+		}
+		$data['content'] = $this->load->view('reports/desktop/selling_cost_profit', $data, TRUE);
+		$this->load->view('mp_layout', $data);
+	}
+	public function selling_cost_profit_data(){
+		$this->permission_check_with_msg('profit_report');
+		$this->load->model('selling_cost_profit_model', 'scp');
+		$filters = $this->scp->clean_filters($this->input->get());
+		$report = $this->scp->report(get_current_store_id(), $filters);
+		$report['heading'] = Selling_cost_profit_model::GROUPS[$filters['group_by']];
+		$report['period'] = date('j M Y', strtotime($filters['from_date'])).' to '.date('j M Y', strtotime($filters['to_date']));
+		$this->output->set_content_type('application/json')->set_output(json_encode($report));
+	}
+	public function selling_cost_profit_export($format = ''){
+		$this->permission_check('profit_report');
+		if(!in_array($format, ['csv','excel','pdf'], TRUE)) show_404();
+		$this->load->model('selling_cost_profit_model', 'scp');
+		$filters = $this->scp->clean_filters($this->input->get());
+		$store_id = get_current_store_id();
+		$report = $this->scp->report($store_id, $filters);
+		if($format === 'pdf' && count($report['rows']) > 2000){
+			$this->output->set_status_header(413)->set_content_type('text/plain')->set_output('This report has more than 2,000 rows, which is too long for a PDF. Use Excel or CSV, or choose a shorter period.');
+			return;
+		}
+		$x = function($v){ return htmlspecialchars((string)$v, ENT_XML1|ENT_QUOTES, 'UTF-8'); };
+		$title = 'Selling, Cost & Profit Summary';
+		$store = html_entity_decode((string)($this->data['store_name'] ?? ''), ENT_QUOTES, 'UTF-8');
+		$about = 'Period: '.date('j M Y', strtotime($filters['from_date'])).' to '.date('j M Y', strtotime($filters['to_date']));
+		foreach($this->scp->warehouses($store_id) as $w) if((int)$w->id === $filters['warehouse_id']) $about .= ' | Branch: '.$w->warehouse_name;
+		foreach($this->scp->categories($store_id) as $c) if((int)$c->id === $filters['category_id']) $about .= ' | Category: '.html_entity_decode($c->category_name, ENT_QUOTES, 'UTF-8');
+		if($filters['search'] !== '') $about .= ' | Search: '.$filters['search'];
+		$note = 'Selling is after returns, discounts and tax. Expenses are not deducted.';
+		$headers = [Selling_cost_profit_model::GROUPS[$filters['group_by']], 'Quantity', 'Selling', 'Cost', 'Profit', 'Margin %'];
+		$lines = array_map('array_values', array_merge($report['rows'], [$report['total']]));
+		$filename = 'selling-cost-profit-'.$filters['from_date'].'-to-'.$filters['to_date'];
+
+		if($format === 'csv'){
+			// A leading quote stops spreadsheets running a name such as "=cmd" as a formula
+			$safe = function($v){ return is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v; };
+			$fp = fopen('php://temp', 'w+');
+			fwrite($fp, "\xEF\xBB\xBF");
+			foreach(array_merge([[$store], [$title], [$about], [$note], $headers], $lines) as $line) fputcsv($fp, array_map($safe, $line));
+			rewind($fp); $csv = stream_get_contents($fp); fclose($fp);
+			$this->output->set_content_type('text/csv', 'UTF-8')->set_header('Content-Disposition: attachment; filename="'.$filename.'.csv"')->set_output($csv);
+			return;
+		}
+		if($format === 'excel'){
+			$cell = function($v, $bold = false) use ($x){
+				if($v === null) return '<Cell><Data ss:Type="String"></Data></Cell>';
+				return '<Cell'.($bold ? ' ss:StyleID="b"' : (is_string($v) ? '' : ' ss:StyleID="n"')).'><Data ss:Type="'.(is_string($v) ? 'String' : 'Number').'">'.$x($v).'</Data></Cell>';
+			};
+			$xml = '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+				.'<Styles><Style ss:ID="b"><Font ss:Bold="1"/><NumberFormat ss:Format="#,##0.00"/></Style><Style ss:ID="n"><NumberFormat ss:Format="#,##0.00"/></Style></Styles>'
+				.'<Worksheet ss:Name="Selling Cost Profit"><Table><Column ss:Width="220"/><Column ss:Width="80"/><Column ss:Width="110"/><Column ss:Width="110"/><Column ss:Width="110"/><Column ss:Width="70"/>';
+			foreach([$store, $title, $about, $note] as $i => $text) $xml .= '<Row>'.$cell($text, $i < 2).'</Row>';
+			$xml .= '<Row>'; foreach($headers as $header) $xml .= $cell($header, true); $xml .= '</Row>';
+			foreach($lines as $i => $line){
+				$xml .= '<Row>'; foreach($line as $v) $xml .= $cell($v, $i === count($lines) - 1); $xml .= '</Row>';
+			}
+			$xml .= '</Table></Worksheet></Workbook>';
+			$this->output->set_content_type('application/vnd.ms-excel', 'UTF-8')->set_header('Content-Disposition: attachment; filename="'.$filename.'.xls"')->set_output($xml);
+			return;
+		}
+		$html = '<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:DejaVu Sans,sans-serif;font-size:10px;color:#172033}h1{font-size:17px;margin:2px 0}p{color:#536176;margin:3px 0}table{width:100%;border-collapse:collapse;margin-top:12px}th{background:#123b67;color:#fff}th,td{border:1px solid #d5dce5;padding:6px;text-align:right}th:first-child,td:first-child{text-align:left}tr.total td{font-weight:bold;background:#eef3f8}</style></head><body>';
+		$html .= '<strong>'.$x($store).'</strong><h1>'.$x($title).'</h1><p>'.$x($about).'</p><p>'.$x($note).' Amounts in '.$x(html_entity_decode((string)$this->currency(), ENT_QUOTES, 'UTF-8')).'. Generated '.date('j M Y H:i').'.</p><table><thead><tr>';
+		foreach($headers as $header) $html .= '<th>'.$x($header).'</th>';
+		$html .= '</tr></thead><tbody>';
+		foreach($lines as $i => $line){
+			$html .= '<tr'.($i === count($lines) - 1 ? ' class="total"' : '').'>';
+			foreach($line as $j => $v) $html .= '<td>'.($j === 0 ? $x($v) : ($v === null ? '-' : number_format($v, $j === 5 ? 1 : 2))).'</td>';
+			$html .= '</tr>';
+		}
+		$html .= '</tbody></table></body></html>';
+		$options = new \Dompdf\Options(); $options->set('isRemoteEnabled', false);
+		$pdf = new \Dompdf\Dompdf($options); $pdf->loadHtml($html, 'UTF-8'); $pdf->setPaper('A4', 'portrait'); $pdf->render();
+		$this->output->set_content_type('application/pdf')->set_header('Content-Disposition: attachment; filename="'.$filename.'.pdf"')->set_output($pdf->output());
+	}
 	public function get_profit_by_item(){
 		echo $this->reports->get_profit_by_item();
 	}
